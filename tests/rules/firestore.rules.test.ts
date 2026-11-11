@@ -29,13 +29,15 @@ let env: RulesTestEnvironment;
 const SUPER = 'uid-super';
 const SELLER_A = 'uid-seller-a';
 const SELLER_B = 'uid-seller-b';
+const SELLER_C = 'uid-seller-c';
 const BUYER = 'uid-buyer';
 
 const as = {
   guest: () => env.unauthenticatedContext().firestore(),
   buyer: () => env.authenticatedContext(BUYER, { role: 'pelanggan' }).firestore(),
-  sellerA: () => env.authenticatedContext(SELLER_A, { role: 'seller' }).firestore(),
-  sellerB: () => env.authenticatedContext(SELLER_B, { role: 'seller' }).firestore(),
+  sellerA: () => env.authenticatedContext(SELLER_A, { role: 'seller', business_id: 'toko-a' }).firestore(),
+  sellerB: () => env.authenticatedContext(SELLER_B, { role: 'seller', business_id: 'toko-b' }).firestore(),
+  sellerC: () => env.authenticatedContext(SELLER_C, { role: 'seller', business_id: 'toko-off' }).firestore(),
   superadmin: () => env.authenticatedContext(SUPER, { role: 'superadmin' }).firestore(),
   // Role lama `admin` tidak lagi dikenali.
   legacyAdmin: () => env.authenticatedContext('uid-legacy', { role: 'admin' }).firestore(),
@@ -61,7 +63,10 @@ beforeEach(async () => {
     await setDoc(doc(db, 'bisnis', 'toko-a'), { business_name: 'Toko A', owner_uid: SELLER_A, is_active: true });
     await setDoc(doc(db, 'bisnis', 'toko-b'), { business_name: 'Toko B', owner_uid: SELLER_B, is_active: true });
     await setDoc(doc(db, 'bisnis', 'toko-lama'), { business_name: 'UMKM Lama', owner_uid: null, is_active: true });
-    await setDoc(doc(db, 'bisnis', 'toko-off'), { business_name: 'Nonaktif', owner_uid: SELLER_A, is_active: false });
+    await setDoc(doc(db, 'bisnis', 'toko-off'), { business_name: 'Nonaktif', owner_uid: SELLER_C, is_active: false });
+    // Data salah: owner_uid seller A tertaut ke toko kedua (claim business_id tetap toko-a).
+    await setDoc(doc(db, 'bisnis', 'toko-a2'), { business_name: 'Toko A kedua', owner_uid: SELLER_A, is_active: true });
+    await setDoc(doc(db, 'produk', 'p-a2'), { product_name: 'Produk A2', business_id: 'toko-a2', is_active: true });
     await setDoc(doc(db, 'produk', 'p-a'), { product_name: 'Kopi A', business_id: 'toko-a', is_active: true, clickCount: 3, like_count: 2 });
     await setDoc(doc(db, 'produk', 'p-a-off'), { product_name: 'Draft A', business_id: 'toko-a', is_active: false });
     await setDoc(doc(db, 'produk', 'p-b'), { product_name: 'Teh B', business_id: 'toko-b', is_active: true });
@@ -120,7 +125,8 @@ describe('katalog: baca publik hanya yang aktif', () => {
   it('bisnis & kategori nonaktif tidak terbaca publik', async () => {
     await assertFails(getDoc(doc(as.guest(), 'bisnis', 'toko-off')));
     await assertFails(getDoc(doc(as.guest(), 'kategori', 'k-off')));
-    await assertSucceeds(getDoc(doc(as.sellerA(), 'bisnis', 'toko-off')));
+    await assertSucceeds(getDoc(doc(as.sellerC(), 'bisnis', 'toko-off')));
+    await assertFails(getDoc(doc(as.sellerA(), 'bisnis', 'toko-off')));
   });
 });
 
@@ -162,6 +168,25 @@ describe('katalog: tulis hanya pemilik toko atau superadmin', () => {
   });
   it('seller tidak bisa mengubah kategori global', async () => {
     await assertFails(updateDoc(doc(as.sellerA(), 'kategori', 'k1'), { category_name: 'X' }));
+  });
+});
+
+describe('satu seller satu toko', () => {
+  it('seller tidak bisa mengelola toko kedua walau owner_uid-nya tertaut', async () => {
+    await assertFails(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-a2'), { business_phone: '0812' }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a2'), { product_price: 1 }));
+    await assertFails(setDoc(doc(as.sellerA(), 'produk', 'p-a2-baru'), { product_name: 'X', business_id: 'toko-a2', is_active: true }));
+  });
+  it('seller tanpa claim business_id tidak bisa mengelola toko mana pun', async () => {
+    const noClaim = env.authenticatedContext(SELLER_A, { role: 'seller' }).firestore();
+    await assertFails(updateDoc(doc(noClaim, 'bisnis', 'toko-a'), { business_phone: '0812' }));
+    await assertFails(updateDoc(doc(noClaim, 'produk', 'p-a'), { product_price: 1 }));
+  });
+  it('owner_uid tidak bisa diisi/diubah dari browser, termasuk oleh superadmin', async () => {
+    await assertFails(updateDoc(doc(as.superadmin(), 'bisnis', 'toko-lama'), { owner_uid: SELLER_A }));
+    await assertFails(updateDoc(doc(as.superadmin(), 'bisnis', 'toko-a'), { owner_uid: null }));
+    await assertFails(setDoc(doc(as.superadmin(), 'bisnis', 'toko-d'), { business_name: 'D', owner_uid: SELLER_A, is_active: true }));
+    await assertSucceeds(updateDoc(doc(as.superadmin(), 'bisnis', 'toko-lama'), { business_phone: '0812' }));
   });
 });
 

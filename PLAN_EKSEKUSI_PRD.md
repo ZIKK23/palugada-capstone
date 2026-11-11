@@ -19,6 +19,7 @@
    - *Semua yang menyangkut uang, stok, role, atau data lintas pihak*: endpoint server di `app/api/...`. Server memverifikasi ID token Firebase, mengambil role dan toko dari data server (bukan dari kiriman browser), lalu menjalankan transaksi Firestore.
 2. **Role otoritatif.** Role (`pelanggan`, `seller`, `superadmin`) disimpan di `users/{uid}` dan di custom claims Firebase Auth. Hanya server yang boleh mengubahnya. Saat ini `createUserDocument()` menulis role dari browser; itu ditutup lewat Rules di Fase 1.
 3. **Kepemilikan toko.** `bisnis/{id}.owner_uid` adalah satu-satunya sumber kebenaran "toko milik siapa". Setiap data seller membawa `business_id`, dan server/Rules mencocokkannya dengan `owner_uid`.
+   **Satu seller satu toko** (keputusan user 2026-11-11): akses seller harus cocok dengan `owner_uid` DAN claim `business_id` (satu nilai). `owner_uid` tidak bisa diubah dari browser oleh siapa pun; hanya endpoint server yang menautkan, dalam satu transaksi yang memastikan akun belum punya toko (`users.business_id == null`) dan toko belum punya pemilik (`owner_uid == null`).
 4. **Anti-ganda (idempoten).** Pesanan, mutasi stok, dan jurnal memakai ID dokumen deterministik (misal `ledger/order_{orderId}_payment`) sehingga tindakan yang diulang tidak membuat entri kedua.
 5. **Riwayat tidak dihapus.** Perubahan status, penyesuaian stok, dan koreksi keuangan ditulis sebagai entri baru (jurnal balik), bukan menimpa entri lama.
 6. **Rules dan indeks ada di repo** (`firestore.rules`, `firestore.indexes.json`, `storage.rules`) dan di-deploy ke dua project supaya selalu sama.
@@ -93,7 +94,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 - Form **Mulai Berjualan** di Profil (nama usaha, WhatsApp, alamat, logo) dengan validasi.
 - Status pengajuan di Profil (belum, menunggu, disetujui, ditolak + alasan, boleh ajukan ulang atau tidak).
 - Antrean **Pengajuan Seller** di superadmin: detail, setujui, tolak dengan alasan.
-- Endpoint persetujuan dalam satu transaksi: ubah status, buat atau tautkan `bisnis`, set role + claim, tulis audit. Diulang tidak membuat toko kedua.
+- Endpoint persetujuan dalam satu transaksi: ubah status, buat atau tautkan `bisnis`, set role + claim, tulis audit. Diulang tidak membuat toko kedua. Ditolak bila akun sudah punya toko atau toko yang dipilih sudah punya pemilik (satu seller satu toko).
 - Menu **Toko Saya** muncul setelah disetujui.
 
 **Selesai jika:** pengajuan yang belum disetujui tidak memberi akses seller; persetujuan mengaktifkan Toko Saya hanya untuk akun yang benar.

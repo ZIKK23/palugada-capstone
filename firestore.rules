@@ -21,10 +21,13 @@ service cloud.firestore {
       return signedIn() && request.auth.token.get('role', '') == 'superadmin';
     }
     // Seller pemilik toko businessId (dicek ke bisnis.owner_uid, bukan dari kiriman browser).
+    // SATU SELLER SATU TOKO: toko harus sama dengan claim business_id (satu nilai),
+    // jadi walau owner_uid salah tertaut ke dua toko, hanya satu yang bisa dikelola.
     function ownsBusiness(businessId) {
       return signedIn()
         && request.auth.token.get('role', '') == 'seller'
         && businessId is string
+        && request.auth.token.get('business_id', '') == businessId
         && exists(/databases/$(database)/documents/bisnis/$(businessId))
         && get(/databases/$(database)/documents/bisnis/$(businessId)).data.get('owner_uid', null) == request.auth.uid;
     }
@@ -80,12 +83,13 @@ service cloud.firestore {
 
     // ---------- bisnis (toko) ----------
     match /bisnis/{id} {
-      allow read: if isActive() || isSuperadmin()
-        || (signedIn() && resource.data.get('owner_uid', null) == request.auth.uid);
-      allow create, delete: if isSuperadmin();
-      // Seller boleh mengubah tokonya sendiri, kecuali pemiliknya.
-      allow update: if isSuperadmin()
-        || (ownsBusiness(id) && !changed().hasAny(['owner_uid']));
+      allow read: if isActive() || isSuperadmin() || ownsBusiness(id);
+      // owner_uid TIDAK bisa diisi/diubah dari browser oleh siapa pun (termasuk superadmin).
+      // Penautan pemilik hanya lewat server (Fase 2), yang memastikan satu akun = satu toko.
+      allow create: if isSuperadmin() && request.resource.data.get('owner_uid', null) == null;
+      allow delete: if isSuperadmin();
+      allow update: if (isSuperadmin() || ownsBusiness(id))
+        && !changed().hasAny(['owner_uid']);
     }
 
     // ---------- kategori ----------
