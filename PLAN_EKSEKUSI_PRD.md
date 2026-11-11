@@ -68,7 +68,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 - `git init` dan commit awal (folder ini belum berupa repo).
 - Buat project Firebase nonprod; `.env.local` menunjuk ke sana; tambah `.env.example`.
 - ✅ (dilakukan manual oleh user) Salin data prod → nonprod.
-- ✅ (kerangka 2026-11-11, belum dites dengan kredensial) `lib/server/admin.ts` (inisialisasi `firebase-admin` dari env) dan `lib/server/session.ts` (verifikasi ID token).
+- ✅ (selesai 2026-11-11, dites ke nonprod) `lib/server/admin.ts` (inisialisasi `firebase-admin` dari env) dan `lib/server/session.ts` (verifikasi ID token).
 - ✅ (selesai 2026-11-11) Tambah `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`; Rules dari Console disalin apa adanya sebagai titik awal.
 - ✅ (selesai 2026-11-11) Bersih-bersih keamanan: hapus `seedAdmin` dari halaman login dan kredensial yang tertulis di `lib/seedAdmin.ts`, `testAuth.mjs`, `testLogin.mjs`, `scripts/clear-analytics.mjs`.
 - ✅ (selesai 2026-11-11) Mock data dihapus total; Firestore kosong/error tampil sebagai daftar kosong atau 404.
@@ -164,7 +164,7 @@ Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir
 | # | Pertanyaan | Saran gua | Menahan |
 |---|---|---|---|
 | K1 | Upload logo, QRIS, bukti bayar disimpan di mana? | Firebase Storage, karena bukti bayar harus privat. Setahu gua project baru perlu paket Blaze untuk mengaktifkannya; kalau itu masalah, alternatifnya Base64 seperti sekarang. | Fase 2 |
-| K2 | Situs asli di-deploy di mana (Vercel atau lainnya)? Server Next.js butuh hosting yang menjalankan server. | - | Fase 0 |
+| K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | - | - |
 | K3 | UMKM/produk lama: ditautkan superadmin ke akun pemilik, atau seller mulai dari nol? (PRD 15 no. 6) | Superadmin menautkan saat menyetujui pengajuan. | Fase 1 |
 | K4 | Apakah seller juga mengelola **jasa** miliknya? PRD hanya menyebut produk, tapi superadmin tidak lagi mengelola jasa. | Ya, seller mengelola jasa (tanpa checkout). | Fase 3 |
 | K5 | Tombol WhatsApp/marketplace di detail produk tetap ada berdampingan dengan keranjang? | Tetap ada. | Fase 4 |
