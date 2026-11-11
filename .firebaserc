@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "palugada-nonprod",
+    "prod": "ecommerce-banjarsari"
+  }
+}

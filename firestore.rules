@@ -1,0 +1,66 @@
+// ============================================================
+// Firestore Security Rules — PALUGADA
+//
+// Titik awal Fase 0: salinan apa adanya dari Rules yang sedang aktif di
+// Firebase Console (diterima 2026-11-11). Belum ada perubahan isi.
+//
+// Celah yang DIKETAHUI dan akan ditutup di Fase 1 (PLAN_EKSEKUSI_PRD.md):
+//   - users/{uid}: pemilik bisa menulis field `role` sendiri, jadi akun
+//     mana pun bisa menjadikan dirinya admin.
+//   - produk/jasa/bisnis/kategori: SEMUA user yang login bisa menulis,
+//     bukan hanya admin/pemilik toko.
+//   - analytics_events: semua user login bisa update/hapus event.
+//   - ulasan: semua user login bisa mengubah/menghapus ulasan orang lain.
+//
+// Deploy: firebase deploy --only firestore:rules            (nonprod)
+//         firebase deploy --only firestore:rules -P prod    (prod, hati-hati)
+// ============================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Koleksi Users
+    // Hanya user bersangkutan yang bisa membaca/menulis data profilnya sendiri
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    
+    // 2. Koleksi Publik (Produk, Jasa, Bisnis, Kategori)
+    // - Pengunjung umum (belum login) harus bisa MEMBACA/MELIHAT katalog produk
+    // - Hanya user yang sudah login (Admin) yang bisa MENULIS/MENGEDIT data
+    match /produk/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /jasa/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /bisnis/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    match /kategori/{id} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    
+    // 3. Koleksi Analytics Events
+    // - Pengunjung biasa harus bisa MENCATAT/MENULIS event tracking (klik WA, dll)
+    // - Hanya user yang login (Admin) yang bisa MEMBACA dashboard data statistik
+    match /analytics_events/{id} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null;
+    }
+    
+    // 4. Aturan untuk Koleksi Ulasan & Rating
+    // - Siapa saja bisa melihat/membaca ulasan
+    // - User login bisa membuat ulasan
+    // - User login (Admin) bisa menghapus ulasan (delete) & mengedit ulasan (update)
+    match /ulasan/{reviewId} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null;
+    }
+  }
+}

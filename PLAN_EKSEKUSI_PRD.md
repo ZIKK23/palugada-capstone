@@ -69,7 +69,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 - Buat project Firebase nonprod; `.env.local` menunjuk ke sana; tambah `.env.example`.
 - Skrip salin data prod → nonprod (hanya membaca prod), termasuk koleksi `users`.
 - `lib/server/admin.ts` (inisialisasi `firebase-admin` dari env) dan helper verifikasi ID token.
-- Tambah `firebase.json`, `firestore.rules`, `firestore.indexes.json`; salin Rules prod saat ini sebagai titik awal.
+- ✅ (selesai 2026-11-11) Tambah `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`; Rules dari Console disalin apa adanya sebagai titik awal.
 - ✅ (selesai 2026-11-11) Bersih-bersih keamanan: hapus `seedAdmin` dari halaman login dan kredensial yang tertulis di `lib/seedAdmin.ts`, `testAuth.mjs`, `testLogin.mjs`, `scripts/clear-analytics.mjs`.
 - Mock data hanya aktif bila env khusus dinyalakan, supaya error koneksi tidak tersamar.
 
