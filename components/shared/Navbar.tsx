@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useRef, useEffect, Suspense } from 'react';
 import { Icons } from './Icons';
 import { useAuth } from '@/context/AuthContext';
+import { Store } from 'lucide-react';
 
 import { trackClickEvent } from '@/lib/firestore/analytics';
 
@@ -51,7 +52,7 @@ function NavLinks({ onLinkClick }: { onLinkClick?: () => void }) {
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading, logout, photoURL, displayName } = useAuth();
+  const { user, role, loading, logout, photoURL, displayName } = useAuth();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -279,6 +280,29 @@ export default function Navbar() {
                               Profil Saya
                             </Link>
 
+                            {role === 'seller' && (
+                              <Link
+                                href="/toko"
+                                id="navbar-toko-link"
+                                onClick={() => setDropdownOpen(false)}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 10,
+                                  padding: '10px 16px',
+                                  fontSize: 14,
+                                  fontWeight: 600,
+                                  color: 'var(--dark)',
+                                  transition: 'background 0.12s',
+                                }}
+                                onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
+                                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                              >
+                                <Store size={16} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+                                Toko Saya
+                              </Link>
+                            )}
+
                             <button
                               id="navbar-logout-btn"
                               onClick={handleLogout}
@@ -474,6 +498,16 @@ export default function Navbar() {
               <Icons.User style={{ width: 16, height: 16 }} />
               Profil Saya
             </Link>
+            {role === 'seller' && (
+              <Link
+                href="/toko"
+                className="mobile-drawer-action-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Store size={16} />
+                Toko Saya
+              </Link>
+            )}
             <button className="mobile-drawer-action-link danger" onClick={handleLogout}>
               <Icons.LogOut style={{ width: 16, height: 16 }} />
               Keluar

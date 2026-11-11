@@ -245,6 +245,80 @@ describe('analytics_events', () => {
   });
 });
 
+describe('seller_applications (Fase 2)', () => {
+  const LOGO = 'data:image/webp;base64,UklGRg==';
+  const app = (over: Record<string, unknown> = {}) => ({
+    business_name: 'Warung Budi',
+    business_phone: '081234567890',
+    business_address: 'Jl. Banjarsari No. 1, RT 01',
+    business_logo_url: LOGO,
+    status: 'menunggu',
+    submittedAt: serverTimestamp(),
+    ...over,
+  });
+  const seedApp = (uid: string, data: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'seller_applications', uid), data));
+
+  it('pelanggan bisa mengajukan atas nama sendiri dengan data valid', async () => {
+    await assertSucceeds(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app()));
+  });
+  it('tidak bisa mengajukan atas nama orang lain atau tanpa login', async () => {
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', 'uid-lain'), app()));
+    await assertFails(setDoc(doc(as.guest(), 'seller_applications', BUYER), app()));
+  });
+  it('pemohon tidak bisa menyetujui diri sendiri atau mengisi field keputusan', async () => {
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ status: 'disetujui' })));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_id: 'toko-lama' })));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ can_reapply: true })));
+  });
+  it('validasi field wajib, nomor, dan gambar', async () => {
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_name: 'ab' })));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_phone: '12345' })));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_phone: '0812-3456-7890' })));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_address: 'pendek' })));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_logo_url: 'https://x.id/a.png' })));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_logo_url: 'data:text/html;base64,PGI+' })));
+  });
+  it('seller dan superadmin tidak bisa mengajukan', async () => {
+    await assertFails(setDoc(doc(as.sellerA(), 'seller_applications', SELLER_A), app()));
+    await assertFails(setDoc(doc(as.superadmin(), 'seller_applications', SUPER), app()));
+  });
+  it('pengajuan yang menunggu tidak bisa diubah pemohon', async () => {
+    await seedApp(BUYER, { ...app(), submittedAt: new Date() });
+    await assertFails(updateDoc(doc(as.buyer(), 'seller_applications', BUYER), { status: 'disetujui' }));
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ business_name: 'Ganti Nama' })));
+  });
+  it('ditolak + boleh ajukan ulang: pemohon bisa mengirim ulang sebagai menunggu', async () => {
+    await seedApp(BUYER, { ...app(), submittedAt: new Date(), status: 'ditolak', can_reapply: true, decision_note: 'Logo buram', business_id: null });
+    await assertFails(updateDoc(doc(as.buyer(), 'seller_applications', BUYER), { status: 'disetujui', submittedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(as.buyer(), 'seller_applications', BUYER), { status: 'menunggu', submittedAt: serverTimestamp(), can_reapply: false }));
+    await assertSucceeds(updateDoc(doc(as.buyer(), 'seller_applications', BUYER), {
+      business_name: 'Warung Budi Baru', business_logo_url: LOGO, status: 'menunggu', submittedAt: serverTimestamp(),
+    }));
+  });
+  it('ditolak tanpa izin ajukan ulang: pemohon tidak bisa mengirim ulang', async () => {
+    await seedApp(BUYER, { ...app(), submittedAt: new Date(), status: 'ditolak', can_reapply: false, decision_note: 'Bukan warga' });
+    await assertFails(updateDoc(doc(as.buyer(), 'seller_applications', BUYER), { status: 'menunggu', submittedAt: serverTimestamp() }));
+  });
+  it('baca: pemohon & superadmin saja; tidak ada yang bisa menghapus', async () => {
+    await seedApp(BUYER, { ...app(), submittedAt: new Date() });
+    await assertSucceeds(getDoc(doc(as.buyer(), 'seller_applications', BUYER)));
+    await assertSucceeds(getDocs(collection(as.superadmin(), 'seller_applications')));
+    await assertFails(getDoc(doc(as.sellerA(), 'seller_applications', BUYER)));
+    await assertFails(getDocs(collection(as.buyer(), 'seller_applications')));
+    await assertFails(deleteDoc(doc(as.buyer(), 'seller_applications', BUYER)));
+    await assertFails(deleteDoc(doc(as.superadmin(), 'seller_applications', BUYER)));
+  });
+  it('superadmin tidak bisa memutuskan dari browser (harus lewat server)', async () => {
+    await seedApp(BUYER, { ...app(), submittedAt: new Date() });
+    await assertFails(updateDoc(doc(as.superadmin(), 'seller_applications', BUYER), { status: 'disetujui' }));
+  });
+  it('audit_logs tertutup untuk browser', async () => {
+    await assertFails(addDoc(collection(as.superadmin(), 'audit_logs'), { action: 'x' }));
+    await assertFails(getDocs(collection(as.superadmin(), 'audit_logs')));
+  });
+});
+
 describe('koleksi tak terdaftar', () => {
   it('ditolak untuk semua, termasuk superadmin', async () => {
     await assertFails(setDoc(doc(as.superadmin(), 'orders', 'o1'), { total: 1 }));

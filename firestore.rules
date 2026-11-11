@@ -1,5 +1,5 @@
 // ============================================================
-// Firestore Security Rules — PALUGADA (Fase 1)
+// Firestore Security Rules — PALUGADA (Fase 1–2)
 //
 // Role otoritatif ada di custom claims `role` (pelanggan | seller | superadmin),
 // diisi HANYA oleh server/skrip admin. Kepemilikan toko: bisnis/{id}.owner_uid.
@@ -117,6 +117,41 @@ service cloud.firestore {
       // Moderasi: superadmin (alasan + audit menyusul di Fase 8).
       allow delete: if isSuperadmin();
     }
+
+    // ---------- seller_applications (Fase 2) ----------
+    // Satu dokumen per akun ({uid}). Pemohon hanya boleh mengirim data usaha
+    // berstatus 'menunggu'; keputusan (disetujui/ditolak, catatan, toko) HANYA server.
+    function applicationData() {
+      let d = request.resource.data;
+      return d.business_name is string && d.business_name.trim().size() >= 3 && d.business_name.size() <= 100
+        && d.business_phone is string && d.business_phone.matches('^(08|62)[0-9]{8,13}$')
+        && d.business_address is string && d.business_address.trim().size() >= 10 && d.business_address.size() <= 500
+        && d.business_logo_url is string && d.business_logo_url.size() <= 400000
+        && d.business_logo_url.matches('^data:image/(webp|png|jpeg);base64,.+')
+        && d.status == 'menunggu'
+        && d.submittedAt == request.time;
+    }
+    // Hanya pelanggan biasa (bukan seller/superadmin) yang boleh mengajukan.
+    function canApply() {
+      return signedIn() && request.auth.token.get('role', 'pelanggan') == 'pelanggan';
+    }
+    match /seller_applications/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isSuperadmin();
+      allow create: if canApply() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['business_name', 'business_phone', 'business_address', 'business_logo_url', 'status', 'submittedAt'])
+        && applicationData();
+      // Ajukan ulang: hanya bila ditolak DAN superadmin mengizinkan.
+      allow update: if canApply() && request.auth.uid == uid
+        && resource.data.status == 'ditolak'
+        && resource.data.get('can_reapply', false) == true
+        && changed().hasOnly(
+             ['business_name', 'business_phone', 'business_address', 'business_logo_url', 'status', 'submittedAt'])
+        && applicationData();
+      allow delete: if false;
+    }
+
+    // audit_logs: tidak disebut = ditolak untuk browser; hanya server (admin SDK) yang menulis.
 
     // ---------- analytics_events ----------
     match /analytics_events/{id} {

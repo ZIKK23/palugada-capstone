@@ -89,7 +89,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 *Catatan pelaksanaan:* 29 tes di `tests/rules/` lulus (19 di antaranya gagal terhadap Rules lama). Migrasi `scripts/migrate-fase1.mjs` sudah dijalankan di nonprod. Alat penautan UMKM lama dipindah ke Fase 2 (sesuai K3).
 
-### Fase 2 — Pengajuan seller
+### Fase 2 — Pengajuan seller  ✅ kode & tes selesai 2026-11-11 (Rules belum di-deploy, UI belum dicoba di browser)
 **Tujuan:** PRD 7.4 dan 8.1.
 - Form **Mulai Berjualan** di Profil (nama usaha, WhatsApp, alamat, logo) dengan validasi.
 - Status pengajuan di Profil (belum, menunggu, disetujui, ditolak + alasan, boleh ajukan ulang atau tidak).
@@ -166,7 +166,7 @@ Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir
 
 | # | Pertanyaan | Saran gua | Menahan |
 |---|---|---|---|
-| K1 | Upload logo, QRIS, bukti bayar disimpan di mana? | Firebase Storage, karena bukti bayar harus privat. Setahu gua project baru perlu paket Blaze untuk mengaktifkannya; kalau itu masalah, alternatifnya Base64 seperti sekarang. | Fase 2 |
+| K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | - | - |
 | K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | - | - |
 | K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
 | K4 | Apakah seller juga mengelola **jasa** miliknya? PRD hanya menyebut produk, tapi superadmin tidak lagi mengelola jasa. | Ya, seller mengelola jasa (tanpa checkout). | Fase 3 |

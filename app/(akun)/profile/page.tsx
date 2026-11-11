@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getUserDocument, updateUserDocument } from '@/lib/auth';
 import { compressToWebPBase64, estimateBase64SizeKB } from '@/lib/imageUtils';
 import styles from './profile.module.css';
+import SellerApplicationCard from './SellerApplicationCard';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -363,6 +364,8 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      <SellerApplicationCard />
     </div>
   );
 }

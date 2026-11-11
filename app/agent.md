@@ -302,6 +302,9 @@ users/{uid}
 └── updatedAt       : Timestamp
 ```
 
+### Koleksi: `seller_applications` (Fase 2) dan `audit_logs`
+Lihat `agent.md` di root untuk field lengkap. Keputusan pengajuan dan `audit_logs` HANYA ditulis server.
+
 ---
 
 ## 📦 Tech Stack Log

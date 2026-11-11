@@ -10,9 +10,37 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 |---|---|
 | Fase 0 — Fondasi lingkungan | ✅ Selesai |
 | Fase 1 — Role, kepemilikan, Rules dasar | ✅ Kode & tes selesai, **Rules belum di-deploy** ke nonprod/prod |
-| Fase 2 — Pengajuan seller | Belum dimulai (butuh jawaban K1: penyimpanan upload) |
+| Fase 2 — Pengajuan seller | ✅ Kode & tes selesai, **Rules belum di-deploy**, alur UI belum dicoba di browser |
 
-Keputusan yang sudah dijawab: **K2** Vercel, **K3** superadmin menautkan UMKM lama saat menyetujui pengajuan, **K12** boleh library tes, dan **satu seller hanya boleh punya satu toko**.
+Keputusan yang sudah dijawab: **K1** logo pengajuan disimpan Base64 WebP (bukti bayar QRIS diputuskan ulang di Fase 4), **K2** Vercel, **K3** superadmin menautkan UMKM lama saat menyetujui pengajuan, **K12** boleh library tes, dan **satu seller hanya boleh punya satu toko**.
+
+---
+
+## Fase 2 — Pengajuan seller
+
+**Keputusan:** logo Base64 (K1); superadmin memilih apakah pengajuan yang ditolak boleh diajukan ulang; toko baru dari pengajuan langsung aktif.
+
+**Struktur data**
+
+| Koleksi | Field | Keterangan |
+|---|---|---|
+| `seller_applications/{uid}` | `business_name`, `business_phone`, `business_address`, `business_logo_url` | Data usaha dari form. Nomor: `08`/`62`, 10–15 digit. Logo: Base64 WebP/PNG/JPEG, maks ±300 KB. |
+| | `status` | `menunggu` \| `disetujui` \| `ditolak` |
+| | `decision_note`, `can_reapply`, `business_id`, `submittedAt`, `decidedAt`, `decidedBy` | Field keputusan, hanya server. |
+| `audit_logs/{id}` | `action`, `actor_uid`, `target`, `createdAt`, + detail | Baru. Hanya server; browser tidak bisa baca/tulis. |
+
+**Alur**
+- Profil → kartu **Mulai Berjualan**: form (nama, WhatsApp, alamat, logo) dengan validasi, lalu status Menunggu / Disetujui / Ditolak + alasan. Tombol ajukan ulang hanya muncul bila diizinkan superadmin.
+- Superadmin → menu **Pengajuan Seller** (`/admin/pengajuan`): filter status, detail, setujui (toko baru atau tautkan UMKM lama yang belum punya pemilik), tolak dengan alasan wajib + centang "boleh mengajukan ulang".
+- Endpoint server `POST /api/admin/seller-applications/{uid}/approve|reject` ([lib/server/seller-applications.ts](lib/server/seller-applications.ts)). Approve dalam satu transaksi: cek status, akun belum punya toko, toko tujuan belum punya pemilik → buat/tautkan `bisnis`, `users.role = seller` + `business_id`, status pengajuan, audit. Custom claims diisi setelahnya; approve yang diulang mengisinya lagi tanpa membuat toko kedua.
+- Menu **Toko Saya** (`/toko`) di dropdown navbar dan menu ponsel untuk seller. Isinya masih ringkasan toko; modul produk & setting di Fase 3.
+- Sesi browser memuat ulang token bila claim `business_id` belum sama dengan dokumen users.
+
+**Rules:** pemohon hanya bisa membuat pengajuan atas namanya sendiri berstatus `menunggu`, tidak bisa menyentuh field keputusan, tidak bisa mengubah selama menunggu, dan hanya bisa mengajukan ulang bila ditolak dengan `can_reapply = true`. Seller/superadmin tidak bisa mengajukan. Superadmin pun tidak bisa memutuskan dari browser.
+
+**Tes**
+- `npm run test:rules`: 43 tes (+11 untuk pengajuan dan audit).
+- `npm run test:server` (baru): 11 tes logika approve/reject di Firestore + Auth Emulator, termasuk dua approve bersamaan (tetap satu toko, satu audit) dan dua akun berebut UMKM lama yang sama (hanya satu berhasil).
 
 ---
 
@@ -98,4 +126,5 @@ Keputusan yang sudah dijawab: **K2** Vercel, **K3** superadmin menautkan UMKM la
 
 1. **Deploy Rules ke nonprod**: jalankan `firebase login`, lalu `firebase deploy --only firestore:rules`.
 2. **Ganti password akun admin lama di prod**, karena password itu pernah terkirim ke browser.
-3. **Jawab K1** (upload logo, QRIS, dan bukti bayar disimpan di Firebase Storage atau Base64) untuk mulai Fase 2.
+3. **Coba alur Fase 2 di browser** (setelah Rules di-deploy ke nonprod): ajukan dari akun pelanggan, setujui/tolak dari superadmin, cek Toko Saya.
+4. **Jawab K4** (seller mengelola jasa?) untuk mulai Fase 3.

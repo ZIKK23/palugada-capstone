@@ -112,6 +112,23 @@ export interface User {
   updatedAt?: Date;
 }
 
+// ---- E2. Pengajuan Seller (Fase 2) ----
+export type SellerApplicationStatus = 'menunggu' | 'disetujui' | 'ditolak';
+export interface SellerApplication {
+  uid: string;                  // = doc ID = UID pemohon
+  business_name: string;
+  business_phone: string;
+  business_address: string;
+  business_logo_url: string;    // Base64 WebP (K1)
+  status: SellerApplicationStatus;
+  decision_note: string | null;
+  can_reapply: boolean;
+  business_id: string | null;   // toko hasil persetujuan
+  submittedAt: Date | null;
+  decidedAt: Date | null;
+  decidedBy: string | null;
+}
+
 // ---- F. Visitor Sessions ----
 export interface VisitorSession {
   session_id: string;

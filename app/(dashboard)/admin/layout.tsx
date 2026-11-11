@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Menu,
   X,
+  UserPlus,
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const NAV_ITEMS = [
     { href: '/admin', icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
+    { href: '/admin/pengajuan', icon: <UserPlus size={18} />, label: 'Pengajuan Seller' },
     { href: '/admin/umkm', icon: <Store size={18} />, label: 'UMKM/Penyedia Jasa' },
     { href: '/admin/produk', icon: <Package size={18} />, label: 'Produk' },
     { href: '/admin/jasa', icon: <Wrench size={18} />, label: 'Jasa' },

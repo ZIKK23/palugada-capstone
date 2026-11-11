@@ -9,7 +9,10 @@
     "lint": "eslint",
     "pretest:rules": "node scripts/stop-emulators.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-palugada \"vitest run tests/rules\"",
-    "posttest:rules": "node scripts/stop-emulators.mjs"
+    "posttest:rules": "node scripts/stop-emulators.mjs",
+    "pretest:server": "node scripts/stop-emulators.mjs",
+    "test:server": "firebase emulators:exec --only firestore,auth --project demo-palugada \"vitest run tests/server\"",
+    "posttest:server": "node scripts/stop-emulators.mjs"
   },
   "dependencies": {
     "firebase": "^12.15.0",

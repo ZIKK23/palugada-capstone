@@ -58,7 +58,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // (migrasi, persetujuan seller), muat ulang token agar langsung berlaku.
             firebaseUser.getIdTokenResult().then((t) => {
               // Pelanggan tanpa claim tidak perlu: hak aksesnya sama.
-              if (data.role && data.role !== 'pelanggan' && t.claims.role !== data.role) {
+              const stale = t.claims.role !== data.role
+                || (data.role === 'seller' && t.claims.business_id !== data.business_id);
+              if (data.role && data.role !== 'pelanggan' && stale) {
                 firebaseUser.getIdToken(true).catch(() => {});
               }
             }).catch(() => {});

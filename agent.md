@@ -265,6 +265,32 @@ users/{uid}
 └── updatedAt       : Timestamp
 ```
 
+### Koleksi: `seller_applications` (Fase 2)
+```
+seller_applications/{uid}       (satu dokumen per akun pemohon)
+├── business_name     : string  (3–100 karakter)
+├── business_phone    : string  (08xx / 62xx, 10–15 digit, tanpa spasi)
+├── business_address  : string  (10–500 karakter)
+├── business_logo_url : string  (Base64 data:image/webp|png|jpeg)
+├── status            : 'menunggu' | 'disetujui' | 'ditolak'
+├── decision_note     : string | null   (HANYA server)
+├── can_reapply       : boolean         (HANYA server)
+├── business_id       : string | null   (HANYA server)
+├── submittedAt       : Timestamp
+├── decidedAt         : Timestamp | null (HANYA server)
+└── decidedBy         : string | null    (HANYA server)
+```
+
+### Koleksi: `audit_logs` (HANYA server)
+```
+audit_logs/{id}
+├── action     : string  (mis. 'seller_application.approve')
+├── actor_uid  : string
+├── target     : string  (path dokumen)
+├── createdAt  : Timestamp
+└── ...detail per aksi
+```
+
 ---
 
 ## 📦 Tech Stack Log
