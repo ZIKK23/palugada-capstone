@@ -1,0 +1,184 @@
+# Plan Eksekusi PRD — PALUGADA Marketplace
+
+> Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat ini (lihat `RINGKASAN_PROJECT.md`).
+> Status: draft, menunggu jawaban di bagian 6 sebelum fase terkait dimulai.
+
+## 1. Keputusan yang sudah diambil
+
+| Topik | Keputusan |
+|---|---|
+| Database | Tetap Firebase (Firestore + Auth). Tidak pindah ke SQL. |
+| Lingkungan | Dua project Firebase: **prod** (`ecommerce-banjarsari`, tidak disentuh selama pengembangan) dan **nonprod** (project baru). Kode sama, beda `.env.local`. |
+| Operasi sensitif | Lewat server Next.js (Route Handler) dengan `firebase-admin`. Browser tidak lagi menulis langsung untuk checkout, stok, role, pesanan, dan jurnal. |
+| Cakupan | Seluruh PRD, dikerjakan bertahap; tiap fase bisa dites dan dirilis sendiri. |
+
+## 2. Prinsip teknis
+
+1. **Dua jalur akses data.**
+   - *Baca publik dan tulis sederhana milik sendiri* (katalog, profil, ulasan, cart): tetap client SDK, dijaga Firestore Security Rules.
+   - *Semua yang menyangkut uang, stok, role, atau data lintas pihak*: endpoint server di `app/api/...`. Server memverifikasi ID token Firebase, mengambil role dan toko dari data server (bukan dari kiriman browser), lalu menjalankan transaksi Firestore.
+2. **Role otoritatif.** Role (`pelanggan`, `seller`, `superadmin`) disimpan di `users/{uid}` dan di custom claims Firebase Auth. Hanya server yang boleh mengubahnya. Saat ini `createUserDocument()` menulis role dari browser; itu ditutup lewat Rules di Fase 1.
+3. **Kepemilikan toko.** `bisnis/{id}.owner_uid` adalah satu-satunya sumber kebenaran "toko milik siapa". Setiap data seller membawa `business_id`, dan server/Rules mencocokkannya dengan `owner_uid`.
+4. **Anti-ganda (idempoten).** Pesanan, mutasi stok, dan jurnal memakai ID dokumen deterministik (misal `ledger/order_{orderId}_payment`) sehingga tindakan yang diulang tidak membuat entri kedua.
+5. **Riwayat tidak dihapus.** Perubahan status, penyesuaian stok, dan koreksi keuangan ditulis sebagai entri baru (jurnal balik), bukan menimpa entri lama.
+6. **Rules dan indeks ada di repo** (`firestore.rules`, `firestore.indexes.json`, `storage.rules`) dan di-deploy ke dua project supaya selalu sama.
+7. **Aturan `agent.md` tetap dipakai:** palet hijau, font, tanpa Tailwind, CSS Modules, pemisahan `styles/theme-public.css`/`styles/theme-dashboard.css`, library baru dicatat di Tech Stack Log, dan struktur data dikonfirmasi ke lu di awal tiap fase.
+
+## 3. Struktur aplikasi yang dituju
+
+| Area | Lokasi | Tema CSS |
+|---|---|---|
+| Publik + belanja (katalog, cart, checkout, Pesanan Saya, Ojek) | `app/(public)/` | public |
+| Akun (login, register, profil, Mulai Berjualan) | `app/(akun)/` | dashboard |
+| Seller "Toko Saya" | `app/(dashboard)/toko/` (baru) | dashboard |
+| Superadmin | `app/(dashboard)/admin/` (dipangkas) | dashboard |
+| Endpoint server | `app/api/` (baru) | - |
+| Logika server | `lib/server/` (baru): admin SDK, verifikasi sesi, aturan pesanan/stok/jurnal | - |
+
+## 4. Model data
+
+Koleksi yang sudah ada tetap dipakai; yang ditambah:
+
+| Koleksi | Isi | Ditulis oleh |
+|---|---|---|
+| `users/{uid}` (ubah) | role jadi `pelanggan` / `seller` / `superadmin`; tambah `business_id` untuk seller | role: server saja |
+| `users/{uid}/addresses` | alamat pengantaran | pemilik |
+| `users/{uid}/cart_items` | isi keranjang | pemilik |
+| `bisnis/{id}` (ubah) | tambah `owner_uid`, `email`, pengaturan pembayaran (tunai/QRIS, gambar QRIS), opsi pemenuhan (ambil/antar) | seller pemilik, lewat server |
+| `produk/{id}` (ubah) | tambah `stock_available`, `stock_reserved`, `min_stock`, `cost_price` | seller pemilik; stok hanya lewat server |
+| `seller_applications/{uid}` | pengajuan seller, status, catatan keputusan | pemohon (buat), server (keputusan) |
+| `orders/{id}` | satu pesanan per toko: snapshot item/harga/promo/aturan toko, status pembayaran, status pemenuhan | server saja |
+| `orders/{id}/history` | riwayat perubahan status (aktor, waktu, alasan) | server saja |
+| `stock_movements/{id}` | mutasi stok produk dan bahan, dengan referensi sumber | server saja |
+| `materials/{id}`, `purchases/{id}` | bahan baku dan pembelian vendor | server saja |
+| `ledger_entries/{id}` | jurnal pemasukan/pengeluaran, tertaut ke sumber | server saja |
+| `contacts/{id}` | kontak pembeli/vendor per toko | seller pemilik; otomatis dari checkout oleh server |
+| `promos/{id}` | promo per toko | seller pemilik |
+| `ojek/{id}` | nama, deskripsi, jam operasional, WhatsApp, aktif | superadmin |
+| `audit_logs/{id}` | tindakan sensitif (moderasi, persetujuan, perubahan setting) | server saja |
+
+Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
+
+## 5. Fase pengerjaan
+
+Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang ditandai mandiri.
+
+### Fase 0 — Fondasi lingkungan
+**Tujuan:** bisa mengembangkan tanpa risiko ke prod.
+- `git init` dan commit awal (folder ini belum berupa repo).
+- Buat project Firebase nonprod; `.env.local` menunjuk ke sana; tambah `.env.example`.
+- Skrip salin data prod → nonprod (hanya membaca prod), termasuk koleksi `users`.
+- `lib/server/admin.ts` (inisialisasi `firebase-admin` dari env) dan helper verifikasi ID token.
+- Tambah `firebase.json`, `firestore.rules`, `firestore.indexes.json`; salin Rules prod saat ini sebagai titik awal.
+- ✅ (selesai 2026-11-11) Bersih-bersih keamanan: hapus `seedAdmin` dari halaman login dan kredensial yang tertulis di `lib/seedAdmin.ts`, `testAuth.mjs`, `testLogin.mjs`, `scripts/clear-analytics.mjs`.
+- Mock data hanya aktif bila env khusus dinyalakan, supaya error koneksi tidak tersamar.
+
+**Selesai jika:** `npm run dev` jalan penuh terhadap nonprod, dan tidak ada satu pun konfigurasi yang menunjuk ke prod.
+
+### Fase 1 — Role, kepemilikan, dan Rules dasar
+**Tujuan:** fondasi hak akses PRD bagian 5 dan 11.
+- Tiga role + custom claims; `AuthContext` membaca role baru.
+- Skrip migrasi (dites di nonprod): `admin` → `superadmin`.
+- `bisnis.owner_uid` + alat superadmin untuk menautkan UMKM lama ke akun (bentuknya tergantung keputusan K3).
+- Rules: user tidak bisa mengubah role sendiri; katalog aktif terbaca publik; tulis katalog hanya pemilik toko atau superadmin; `analytics_events` hanya bisa ditambah; `ulasan` hanya oleh penulisnya.
+- Guard `/admin` memakai `superadmin`; ditambah pemeriksaan di server untuk tiap endpoint.
+- Tes Rules dengan Firebase Emulator (akses lintas role dan lintas toko).
+
+**Selesai jika:** permintaan langsung dari browser untuk mengubah role atau data toko lain ditolak oleh Rules, dibuktikan oleh tes.
+
+### Fase 2 — Pengajuan seller
+**Tujuan:** PRD 7.4 dan 8.1.
+- Form **Mulai Berjualan** di Profil (nama usaha, WhatsApp, alamat, logo) dengan validasi.
+- Status pengajuan di Profil (belum, menunggu, disetujui, ditolak + alasan, boleh ajukan ulang atau tidak).
+- Antrean **Pengajuan Seller** di superadmin: detail, setujui, tolak dengan alasan.
+- Endpoint persetujuan dalam satu transaksi: ubah status, buat atau tautkan `bisnis`, set role + claim, tulis audit. Diulang tidak membuat toko kedua.
+- Menu **Toko Saya** muncul setelah disetujui.
+
+**Selesai jika:** pengajuan yang belum disetujui tidak memberi akses seller; persetujuan mengaktifkan Toko Saya hanya untuk akun yang benar.
+
+### Fase 3 — Toko Saya: produk dan setting toko
+**Tujuan:** PRD 8.2 (bagian produk) dan 8.8.
+- Kerangka `app/(dashboard)/toko/` dengan navigasi mirip panel admin, ramah ponsel.
+- CRUD produk milik sendiri (memakai ulang form admin yang ada), ditambah stok awal, batas minimum, harga modal. Kategori hanya dipilih, tidak diubah.
+- Setting toko: identitas, logo, metode pembayaran (tunai/QRIS + unggah gambar QRIS), opsi pemenuhan (ambil/antar). Perubahan tercatat di audit.
+- Reset password lewat alur Firebase Auth.
+- Menu UMKM/Produk/Jasa di superadmin dipindahkan atau dihapus setelah seller bisa mengelola sendiri.
+
+**Selesai jika:** seller tidak bisa membuka atau mengubah produk toko lain, termasuk lewat URL atau permintaan langsung.
+
+### Fase 4 — Cart, checkout, dan pesanan
+**Tujuan:** PRD 7.2, 7.3, 8.3. Fase terbesar.
+- Tombol tambah ke keranjang di kartu dan detail produk; halaman cart (ubah jumlah, hapus, subtotal per toko).
+- Alamat pengantaran tersimpan (lebih dari satu).
+- Halaman checkout: pesanan dipisah per toko dan dijelaskan sebelum konfirmasi; hanya metode pembayaran dan pemenuhan yang diaktifkan seller.
+- Endpoint buat pesanan (transaksi): validasi ulang harga, status produk, stok, promo; cadangkan stok secara atomik; simpan snapshot aturan toko; kunci idempoten.
+- Mesin status di server untuk dua status terpisah (pembayaran dan pemenuhan) sesuai PRD 7.3, termasuk aturan "QRIS harus tervalidasi sebelum diproses" dan "tunai harus dicatat sebelum selesai".
+- Pelanggan: unggah bukti QRIS, halaman **Pesanan Saya** (daftar + detail + petunjuk langkah berikutnya).
+- Seller: modul Penjualan (daftar per status, filter, detail, validasi QRIS, catat tunai, proses, siap diambil/diantar, selesai, tolak/batal dengan alasan).
+- Pelepasan cadangan stok saat batal/kedaluwarsa.
+
+**Selesai jika:** dua checkout bersamaan untuk stok terakhir hanya satu yang berhasil; item nonaktif atau stok kurang ditolak; perubahan status terlihat di kedua sisi dan tersimpan di riwayat.
+
+### Fase 5 — Promo dan Kontak (CRM)
+**Tujuan:** PRD 8.6 dan 8.7.
+- Promo: nominal atau persen, untuk satu atau beberapa produk, periode aktif; tersambung ke validasi checkout Fase 4.
+- Kontak: CRUD + arsip pembeli dan vendor; kontak pembeli dibuat atau ditautkan otomatis saat checkout (dedup dengan nomor telepon); riwayat pesanan di kontak.
+
+**Selesai jika:** promo toko A tidak bisa dipakai untuk produk toko B; checkout membuat tepat satu kontak per pembeli per toko.
+
+### Fase 6 — Inventaris dan Purchasing
+**Tujuan:** PRD 8.4.
+- Buku mutasi stok (masuk/keluar, pelaku, waktu, referensi); penyesuaian dengan alasan wajib.
+- Peringatan stok menipis; estimasi kebutuhan dari penjualan 14 hari dengan label "estimasi awal" bila data kurang.
+- Bahan baku dan pembelian vendor; penerimaan menambah stok bahan dan menyiapkan catatan biaya untuk Fase 7.
+
+**Selesai jika:** setiap angka stok bisa ditelusuri ke pesanan, pembelian, atau penyesuaian asalnya.
+
+### Fase 7 — Keuangan
+**Tujuan:** PRD 8.5.
+- Jurnal otomatis dari pembayaran pesanan, pembelian, pembatalan/pengembalian; pengeluaran manual.
+- Buku besar per akun dan periode, laba-rugi, arus kas, filter tanggal dan sumber; pemisahan bruto/neto.
+- Dashboard toko (pesanan aktif, produk aktif, stok menipis, pemasukan, pengeluaran, tren) membaca sumber yang sama dengan buku besar.
+
+**Selesai jika:** angka dashboard dan buku besar sama untuk periode yang sama; pembelian tidak menghasilkan entri ganda saat tindakan diulang.
+
+### Fase 8 — Superadmin dan Ojek
+**Tujuan:** PRD 7.5 dan 9. Bagian Ojek mandiri dan bisa dimajukan kapan saja setelah Fase 1.
+- Ojek: CRUD di superadmin, halaman publik dengan tombol WhatsApp, tanpa cart/checkout.
+- Moderasi ulasan dengan alasan dan jejak audit (sekarang hapus langsung tanpa alasan).
+- Dashboard grafik ditambah metrik marketplace agregat.
+- Kategori (termasuk Ojek) dan SEO tetap; menu operasional seller sudah tidak ada di superadmin.
+
+**Selesai jika:** superadmin bisa mengelola pengajuan, ulasan, kategori, SEO, Ojek, dan grafik, tanpa akses ke operasi harian seller.
+
+### Fase 9 — Penguatan dan rilis ke prod
+- Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi); aksesibilitas dasar.
+- Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko.
+- Gladi rilis di nonprod dengan salinan data prod terbaru.
+- Rilis: backup prod → deploy Rules dan indeks → jalankan skrip migrasi → deploy aplikasi → verifikasi.
+
+## 6. Keputusan yang masih gua butuhkan
+
+Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir tidak gua mulai sebelum ada jawaban.
+
+| # | Pertanyaan | Saran gua | Menahan |
+|---|---|---|---|
+| K1 | Upload logo, QRIS, bukti bayar disimpan di mana? | Firebase Storage, karena bukti bayar harus privat. Setahu gua project baru perlu paket Blaze untuk mengaktifkannya; kalau itu masalah, alternatifnya Base64 seperti sekarang. | Fase 2 |
+| K2 | Situs asli di-deploy di mana (Vercel atau lainnya)? Server Next.js butuh hosting yang menjalankan server. | - | Fase 0 |
+| K3 | UMKM/produk lama: ditautkan superadmin ke akun pemilik, atau seller mulai dari nol? (PRD 15 no. 6) | Superadmin menautkan saat menyetujui pengajuan. | Fase 1 |
+| K4 | Apakah seller juga mengelola **jasa** miliknya? PRD hanya menyebut produk, tapi superadmin tidak lagi mengelola jasa. | Ya, seller mengelola jasa (tanpa checkout). | Fase 3 |
+| K5 | Tombol WhatsApp/marketplace di detail produk tetap ada berdampingan dengan keranjang? | Tetap ada. | Fase 4 |
+| K6 | QRIS: bukti wajib gambar? Batas waktu bayar dan validasi sebelum batal otomatis? (PRD 15 no. 1) | Wajib gambar; batas 24 jam. | Fase 4 |
+| K7 | Seller boleh batalkan setelah lunas? Refund dicatat bagaimana? (PRD 15 no. 2) | Boleh dengan alasan; refund manual, dicatat sebagai status "Dikembalikan" + jurnal balik. | Fase 4 |
+| K8 | Ongkos antar: tarif tetap dari seller, gratis, atau tidak dihitung? (PRD 15 no. 3) | Tarif tetap per toko yang diatur seller. | Fase 4 |
+| K9 | Promo boleh digabung? Perlu minimum belanja atau kuota? (PRD 15 no. 4) | Satu promo per pesanan, tanpa minimum dan kuota di rilis awal. | Fase 5 |
+| K10 | Rumus forecast dan satuan stok? (PRD 15 no. 5) | Rata-rata harian 14 hari × target hari stok yang diatur seller; satuan bahan bebas diketik. | Fase 6 |
+| K11 | Metrik dan rentang waktu dashboard superadmin? (PRD 15 no. 7) | - | Fase 8 |
+| K12 | Boleh menambah library tes (Vitest + alat tes Rules resmi Firebase)? `agent.md` mewajibkan izin untuk library baru. | Ya. | Fase 1 |
+
+## 7. Yang lu perlu siapkan untuk Fase 0
+
+1. Project Firebase nonprod baru (Auth email + Google aktif, Firestore dibuat).
+2. Config web project nonprod untuk `.env.local`.
+3. Service account key nonprod (untuk server), dan service account key prod dengan akses baca (hanya untuk skrip salin data). Simpan di luar folder project.
+4. Salinan Firestore Rules prod saat ini (Firebase Console → Firestore → Rules).
