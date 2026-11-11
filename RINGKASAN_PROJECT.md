@@ -89,7 +89,7 @@ Kelihatannya nama dua developer yang membagi kerja; masing-masing punya CSS glob
 | `/layanan/[id]` | `app/(public)/layanan/[id]/` | Sama, untuk jasa |
 | `/bisnis`, `/bisnis/[id]` | `app/(public)/bisnis/` | Daftar & profil UMKM + peta lokasi |
 | `/login`, `/register`, `/profile` | `app/(akun)/...` | |
-| `/admin` dan turunannya | `app/(dashboard)/admin/...` | Hanya role `admin` |
+| `/admin` dan turunannya | `app/(dashboard)/admin/...` | Hanya role `superadmin` |
 
 ## 5. Data (Firestore)
 
@@ -101,7 +101,7 @@ Tipe lengkapnya ada di [lib/firestore/types.ts](lib/firestore/types.ts).
 | `produk` | Produk | `business_id`, `category_id`, `product_name`, `product_price`, `whatsapp_number`, `marketplace`, `thumbnail_url`, `like_count`, `clickCount`, `seo{}` |
 | `jasa` | Jasa | seperti produk + `price_type` (FIXED / STARTING_FROM / RANGE / CONTACT_PROVIDER), `minimum_price`, `maximum_price`, `availability_type`, `is_negotiable` |
 | `kategori` | Kategori | `category_name`, `category_type` (PRODUCT / SERVICE), `icon` |
-| `users` | Profil + role | `email`, `role` (`admin` / `pelanggan`), `displayName`, `photoURL`, `alamat`, `noTelepon` |
+| `users` | Profil + role | `email`, `role` (`pelanggan` / `seller` / `superadmin`), `business_id`, `displayName`, `photoURL`, `alamat`, `noTelepon` |
 | `ulasan` | Ulasan & rating | `item_id`, `item_type`, `user_id`, `rating`, `comment` |
 | `analytics_events` | Log klik/kunjungan | `session_id`, `event_type`, `product_id` / `service_id` / `business_id` |
 
@@ -118,7 +118,7 @@ Ada **dua jalur baca data** yang perlu dibedakan:
 
 **Login & role** — [context/AuthContext.tsx](context/AuthContext.tsx)
 Firebase Auth menyimpan sesi; role dibaca realtime dari `users/{uid}`. Hook `useAuth()` memberi `user`, `role`, `loading`, `logout`.
-Register selalu membuat role `pelanggan`. Setelah login: admin → `/admin`, lainnya → `/`.
+Register selalu membuat role `pelanggan`; role hanya diubah server (Rules + custom claims). Setelah login: superadmin → `/admin`, lainnya → `/`.
 Penjagaan admin ada di [app/(dashboard)/admin/layout.tsx](app/(dashboard)/admin/layout.tsx) dan sifatnya **redirect di sisi browser saja**.
 
 **Katalog** — [components/shared/CatalogContainer.tsx](components/shared/CatalogContainer.tsx)

@@ -5,7 +5,9 @@ import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 
-type Role = 'admin' | 'pelanggan' | null;
+import type { UserRole } from '@/lib/firestore/types';
+
+type Role = UserRole | null;
 
 interface AuthContextType {
   user: User | null;
@@ -52,6 +54,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (snap.exists()) {
             const data = snap.data();
             setRole((data.role as Role) || 'pelanggan');
+            // Rules membaca role dari token. Jika server baru mengubah role
+            // (migrasi, persetujuan seller), muat ulang token agar langsung berlaku.
+            firebaseUser.getIdTokenResult().then((t) => {
+              // Pelanggan tanpa claim tidak perlu: hak aksesnya sama.
+              if (data.role && data.role !== 'pelanggan' && t.claims.role !== data.role) {
+                firebaseUser.getIdToken(true).catch(() => {});
+              }
+            }).catch(() => {});
             if (data.photoURL) setPhotoURL(data.photoURL);
             if (data.displayName) setDisplayName(data.displayName);
           } else {

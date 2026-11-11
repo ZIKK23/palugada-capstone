@@ -291,7 +291,8 @@ kategori/{kategoriId}
 ```
 users/{uid}
 ├── email           : string
-├── role            : 'admin' | 'pelanggan'
+├── role            : 'pelanggan' | 'seller' | 'superadmin'  (HANYA server yang boleh ubah)
+├── business_id     : string | null  (ID toko di `bisnis`, khusus seller; HANYA server)
 ├── displayName     : string (opsional)
 ├── photoURL        : string (opsional)
 ├── alamat          : string (opsional)
@@ -317,6 +318,8 @@ users/{uid}
 | 2026-06-30 | `Plus Jakarta Sans` (font)  | -        | Font body (via next/font/google)          |
 | 2026-06-30 | `JetBrains Mono` (font)     | -        | Font heading (via next/font/google)       |
 | 2026-07-02 | Google Auth & Register      | -        | Integrasi Google Sign-in & Register Page  |
+| 2026-11-11 | `vitest` (dev)              | 4.1.12   | Test runner untuk tes Firestore Rules (Fase 1) |
+| 2026-11-11 | `@firebase/rules-unit-testing` (dev) | 5.0.2 | Tes Rules di Firebase Emulator (versi 6 butuh firebase 13) |
 
 ---
 
@@ -335,24 +338,13 @@ users/{uid}
 | `context/AuthContext.tsx` | React Context: user state + role dari Firestore |
 | `lib/auth.ts` | Helper: `getUserRole()`, `createUserDocument()`, `updateUserDocument()`, `getUserDocument()` |
 
-## 🔐 Firestore Rules — WAJIB diset di Firebase Console
+## 🔐 Firestore Rules — sumbernya `firestore.rules` di repo
 
-Sebelum fitur berjalan sempurna di production, set Firestore Rules:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Koleksi users: hanya bisa dibaca oleh user sendiri
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-    // Koleksi lain: tambahkan sesuai kebutuhan
-  }
-}
-```
-
-> ⚠️ Saat development, boleh pakai test mode. Tapi sebelum production, rules HARUS diset!
+- Rules TIDAK lagi diedit di Firebase Console. Ubah `firestore.rules`, lalu jalankan `npm run test:rules` (Firebase Emulator, butuh Java + Firebase CLI).
+- Setiap aturan baru WAJIB punya tes di `tests/rules/` (yang diizinkan dan yang ditolak).
+- Deploy: `firebase deploy --only firestore:rules` (nonprod, default `.firebaserc`). Prod hanya saat rilis: `-P prod`.
+- Role dibaca Rules dari custom claims `role`; kepemilikan toko dari `bisnis/{id}.owner_uid`.
+- Query publik ke `produk`/`jasa`/`bisnis`/`kategori` WAJIB memakai `where('is_active', '==', true)`; tanpa itu query ditolak.
 
 ---
 

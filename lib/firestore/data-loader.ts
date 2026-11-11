@@ -132,7 +132,8 @@ function toCategory(id: string, data: Record<string, unknown>): Category {
 
 export async function getProducts(): Promise<ProdukItem[]> {
   try {
-    const snap = await getDocs(collection(db, 'produk'));
+    // Filter is_active wajib: Rules menolak query publik tanpa filter ini.
+    const snap = await getDocs(query(collection(db, 'produk'), where('is_active', '==', true)));
     const realItems = snap.docs
       .map((d) => toProdukItem(d.id, d.data() as Record<string, unknown>))
       .filter((item) => item.is_active !== false && !item.deletedAt);
@@ -148,7 +149,8 @@ export async function getProducts(): Promise<ProdukItem[]> {
 
 export async function getServices(): Promise<ServiceItem[]> {
   try {
-    const snap = await getDocs(collection(db, 'jasa'));
+    // Filter is_active wajib: Rules menolak query publik tanpa filter ini.
+    const snap = await getDocs(query(collection(db, 'jasa'), where('is_active', '==', true)));
     const realItems = snap.docs
       .map((d) => toServiceItem(d.id, d.data() as Record<string, unknown>))
       .filter((item) => item.is_active !== false && !item.deletedAt);
@@ -164,7 +166,8 @@ export async function getServices(): Promise<ServiceItem[]> {
 
 export async function getBusinesses(): Promise<Business[]> {
   try {
-    const snap = await getDocs(collection(db, 'bisnis'));
+    // Filter is_active wajib: Rules menolak query publik tanpa filter ini.
+    const snap = await getDocs(query(collection(db, 'bisnis'), where('is_active', '==', true)));
     const realItems = snap.docs
       .map((d) => toBusiness(d.id, d.data() as Record<string, unknown>))
       .filter((item) => item.is_active !== false && !item.deletedAt);
@@ -180,7 +183,8 @@ export async function getBusinesses(): Promise<Business[]> {
 
 export async function getCategories(): Promise<Category[]> {
   try {
-    const snap = await getDocs(collection(db, 'kategori'));
+    // Filter is_active wajib: Rules menolak query publik tanpa filter ini.
+    const snap = await getDocs(query(collection(db, 'kategori'), where('is_active', '==', true)));
     const realItems = snap.docs
       .map((d) => toCategory(d.id, d.data() as Record<string, unknown>))
       .filter((item) => item.is_active !== false && !item.deletedAt);

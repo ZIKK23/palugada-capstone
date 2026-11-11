@@ -10,7 +10,8 @@ export type AvailabilityType =
   | 'BY_SCHEDULE'
   | 'BY_REQUEST'
   | 'TEMPORARILY_UNAVAILABLE';
-export type UserRole = 'admin' | 'pelanggan';
+// Diubah hanya oleh server (Rules menolak perubahan dari browser).
+export type UserRole = 'pelanggan' | 'seller' | 'superadmin';
 export type EventType =
   | 'BUSINESS_VIEW'
   | 'PRODUCT_VIEW'
@@ -55,6 +56,7 @@ export interface Business {
   latitude: number | null;
   longitude: number | null;
   owner_name: string | null;
+  owner_uid?: string | null;    // UID akun pemilik toko (null = belum ditautkan)
   is_active: boolean;
   createdAt?: Date;
   updatedAt?: Date;
@@ -103,6 +105,7 @@ export interface User {
   user_id: string;              // UUID / Firebase Auth UID
   email: string;
   role: UserRole;
+  business_id?: string | null;  // FK → bisnis, hanya untuk seller
   photo_url: string | null;
   display_name: string | null;
   createdAt?: Date;

@@ -50,7 +50,7 @@ export default function RegisterPage() {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       // Buat dokumen user di Firestore dengan role 'pelanggan'
-      await createUserDocument(cred.user.uid, email, 'pelanggan');
+      await createUserDocument(cred.user.uid, email);
       router.replace('/');
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
@@ -81,7 +81,7 @@ export default function RegisterPage() {
       const user = cred.user;
 
       if (user.email) {
-        await createUserDocument(user.uid, user.email, 'pelanggan', user.displayName, user.photoURL);
+        await createUserDocument(user.uid, user.email, user.displayName, user.photoURL);
       }
       router.replace('/');
     } catch (err: unknown) {

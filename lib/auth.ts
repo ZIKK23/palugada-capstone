@@ -1,15 +1,16 @@
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import type { UserRole } from '@/lib/firestore/types';
 
 /**
  * Ambil role user dari Firestore.
- * Mengembalikan 'admin' | 'pelanggan' | null jika tidak ditemukan.
+ * Mengembalikan 'pelanggan' | 'seller' | 'superadmin' | null jika tidak ditemukan.
  */
-export async function getUserRole(uid: string): Promise<'admin' | 'pelanggan' | null> {
+export async function getUserRole(uid: string): Promise<UserRole | null> {
   try {
     const snap = await getDoc(doc(db, 'users', uid));
     if (snap.exists()) {
-      return snap.data().role as 'admin' | 'pelanggan';
+      return snap.data().role as UserRole;
     }
     return null;
   } catch (error) {
@@ -19,34 +20,30 @@ export async function getUserRole(uid: string): Promise<'admin' | 'pelanggan' | 
 }
 
 /**
- * Buat atau update dokumen user di Firestore.
+ * Buat dokumen users/{uid} untuk akun baru, selalu dengan role 'pelanggan'.
+ * Jika dokumen sudah ada, TIDAK menulis apa pun: role hanya boleh diubah server
+ * (dulu login Google menimpa role admin menjadi pelanggan).
  */
 export async function createUserDocument(
   uid: string,
   email: string,
-  role: 'admin' | 'pelanggan' = 'pelanggan',
   displayName?: string | null,
   photoURL?: string | null
 ) {
-  const data: Record<string, any> = {
+  const userRef = doc(db, 'users', uid);
+  const snap = await getDoc(userRef);
+  if (snap.exists()) return;
+
+  const data: Record<string, unknown> = {
     email,
-    role,
+    role: 'pelanggan',
+    createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
-
   if (displayName) data.displayName = displayName;
   if (photoURL) data.photoURL = photoURL;
 
-  // Gunakan setDoc dengan merge: true agar data lain tidak terhapus.
-  // Tapi jika baru dibuat, tambahkan createdAt.
-  const userRef = doc(db, 'users', uid);
-  const snap = await getDoc(userRef);
-
-  if (!snap.exists()) {
-    data.createdAt = serverTimestamp();
-  }
-
-  await setDoc(userRef, data, { merge: true });
+  await setDoc(userRef, data);
 }
 
 /**

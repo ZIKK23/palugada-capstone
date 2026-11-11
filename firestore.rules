@@ -1,66 +1,124 @@
 // ============================================================
-// Firestore Security Rules — PALUGADA
+// Firestore Security Rules — PALUGADA (Fase 1)
 //
-// Titik awal Fase 0: salinan apa adanya dari Rules yang sedang aktif di
-// Firebase Console (diterima 2026-11-11). Belum ada perubahan isi.
+// Role otoritatif ada di custom claims `role` (pelanggan | seller | superadmin),
+// diisi HANYA oleh server/skrip admin. Kepemilikan toko: bisnis/{id}.owner_uid.
+// Koleksi yang tidak disebut di sini otomatis ditolak.
 //
-// Celah yang DIKETAHUI dan akan ditutup di Fase 1 (PLAN_EKSEKUSI_PRD.md):
-//   - users/{uid}: pemilik bisa menulis field `role` sendiri, jadi akun
-//     mana pun bisa menjadikan dirinya admin.
-//   - produk/jasa/bisnis/kategori: SEMUA user yang login bisa menulis,
-//     bukan hanya admin/pemilik toko.
-//   - analytics_events: semua user login bisa update/hapus event.
-//   - ulasan: semua user login bisa mengubah/menghapus ulasan orang lain.
-//
+// Tes: npm run test:rules   (Firebase Emulator, lihat tests/rules/)
 // Deploy: firebase deploy --only firestore:rules            (nonprod)
 //         firebase deploy --only firestore:rules -P prod    (prod, hati-hati)
 // ============================================================
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // 1. Koleksi Users
-    // Hanya user bersangkutan yang bisa membaca/menulis data profilnya sendiri
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    // ---------- Helper ----------
+    function signedIn() {
+      return request.auth != null;
     }
-    
-    // 2. Koleksi Publik (Produk, Jasa, Bisnis, Kategori)
-    // - Pengunjung umum (belum login) harus bisa MEMBACA/MELIHAT katalog produk
-    // - Hanya user yang sudah login (Admin) yang bisa MENULIS/MENGEDIT data
+    function isSuperadmin() {
+      return signedIn() && request.auth.token.get('role', '') == 'superadmin';
+    }
+    // Seller pemilik toko businessId (dicek ke bisnis.owner_uid, bukan dari kiriman browser).
+    function ownsBusiness(businessId) {
+      return signedIn()
+        && request.auth.token.get('role', '') == 'seller'
+        && businessId is string
+        && exists(/databases/$(database)/documents/bisnis/$(businessId))
+        && get(/databases/$(database)/documents/bisnis/$(businessId)).data.get('owner_uid', null) == request.auth.uid;
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function isActive() {
+      return resource.data.get('is_active', false) == true;
+    }
+    // Penghitung publik: klik +1 (siapa pun), suka ±1 (user login). Field lain tidak boleh ikut berubah.
+    function counterUpdate() {
+      return (changed().hasOnly(['clickCount'])
+               && request.resource.data.clickCount == resource.data.get('clickCount', 0) + 1)
+          || (signedIn()
+               && changed().hasOnly(['like_count'])
+               && request.resource.data.like_count is int
+               && (request.resource.data.like_count == resource.data.get('like_count', 0) + 1
+                   || request.resource.data.like_count == resource.data.get('like_count', 0) - 1));
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if (signedIn() && request.auth.uid == uid) || isSuperadmin();
+      // Dokumen baru hanya boleh berrole pelanggan, tanpa toko.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.get('role', '') == 'pelanggan'
+        && request.resource.data.get('business_id', null) == null;
+      // Profil boleh diubah sendiri, tapi role dan toko tidak.
+      allow update: if signedIn() && request.auth.uid == uid
+        && !changed().hasAny(['role', 'business_id']);
+      allow delete: if false;
+    }
+
+    // ---------- produk & jasa ----------
     match /produk/{id} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow read: if isActive() || isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
+      allow create: if isSuperadmin() || ownsBusiness(request.resource.data.get('business_id', null));
+      allow update: if isSuperadmin()
+        || (ownsBusiness(resource.data.get('business_id', null))
+            && request.resource.data.get('business_id', null) == resource.data.get('business_id', null))
+        || counterUpdate();
+      allow delete: if isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
     }
     match /jasa/{id} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow read: if isActive() || isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
+      allow create: if isSuperadmin() || ownsBusiness(request.resource.data.get('business_id', null));
+      allow update: if isSuperadmin()
+        || (ownsBusiness(resource.data.get('business_id', null))
+            && request.resource.data.get('business_id', null) == resource.data.get('business_id', null))
+        || counterUpdate();
+      allow delete: if isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
     }
+
+    // ---------- bisnis (toko) ----------
     match /bisnis/{id} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow read: if isActive() || isSuperadmin()
+        || (signedIn() && resource.data.get('owner_uid', null) == request.auth.uid);
+      allow create, delete: if isSuperadmin();
+      // Seller boleh mengubah tokonya sendiri, kecuali pemiliknya.
+      allow update: if isSuperadmin()
+        || (ownsBusiness(id) && !changed().hasAny(['owner_uid']));
     }
+
+    // ---------- kategori ----------
     match /kategori/{id} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow read: if isActive() || isSuperadmin();
+      allow write: if isSuperadmin();
     }
-    
-    // 3. Koleksi Analytics Events
-    // - Pengunjung biasa harus bisa MENCATAT/MENULIS event tracking (klik WA, dll)
-    // - Hanya user yang login (Admin) yang bisa MEMBACA dashboard data statistik
-    match /analytics_events/{id} {
-      allow create: if true;
-      allow read, update, delete: if request.auth != null;
-    }
-    
-    // 4. Aturan untuk Koleksi Ulasan & Rating
-    // - Siapa saja bisa melihat/membaca ulasan
-    // - User login bisa membuat ulasan
-    // - User login (Admin) bisa menghapus ulasan (delete) & mengedit ulasan (update)
+
+    // ---------- ulasan ----------
     match /ulasan/{reviewId} {
       allow read: if true;
-      allow create: if request.auth != null;
-      allow update, delete: if request.auth != null;
+      allow create: if signedIn()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.item_type in ['product', 'service']
+        && request.resource.data.keys().hasOnly(
+             ['item_id', 'item_type', 'user_id', 'user_name', 'user_photo', 'rating', 'comment', 'createdAt']);
+      // Penulis hanya boleh mengubah rating & komentar ulasannya sendiri.
+      allow update: if signedIn()
+        && resource.data.user_id == request.auth.uid
+        && changed().hasOnly(['rating', 'comment', 'updatedAt'])
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+      // Moderasi: superadmin (alasan + audit menyusul di Fase 8).
+      allow delete: if isSuperadmin();
+    }
+
+    // ---------- analytics_events ----------
+    match /analytics_events/{id} {
+      allow create: if true;
+      allow read: if isSuperadmin();
+      allow update, delete: if false;
     }
   }
 }

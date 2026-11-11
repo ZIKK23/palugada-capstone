@@ -39,7 +39,7 @@ export async function getSession(request: Request): Promise<Session | null> {
 
 /**
  * Pakai di Route Handler:
- *   const session = await requireSession(request, ['admin']);
+ *   const session = await requireSession(request, ['superadmin']);
  *   if (session instanceof Response) return session;
  */
 export async function requireSession(

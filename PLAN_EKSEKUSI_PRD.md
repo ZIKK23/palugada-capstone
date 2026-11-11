@@ -75,7 +75,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** `npm run dev` jalan penuh terhadap nonprod, dan tidak ada satu pun konfigurasi yang menunjuk ke prod.
 
-### Fase 1 — Role, kepemilikan, dan Rules dasar
+### Fase 1 — Role, kepemilikan, dan Rules dasar  ✅ kode & tes selesai 2026-11-11 (Rules belum di-deploy)
 **Tujuan:** fondasi hak akses PRD bagian 5 dan 11.
 - Tiga role + custom claims; `AuthContext` membaca role baru.
 - Skrip migrasi (dites di nonprod): `admin` → `superadmin`.
@@ -85,6 +85,8 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 - Tes Rules dengan Firebase Emulator (akses lintas role dan lintas toko).
 
 **Selesai jika:** permintaan langsung dari browser untuk mengubah role atau data toko lain ditolak oleh Rules, dibuktikan oleh tes.
+
+*Catatan pelaksanaan:* 29 tes di `tests/rules/` lulus (19 di antaranya gagal terhadap Rules lama). Migrasi `scripts/migrate-fase1.mjs` sudah dijalankan di nonprod. Alat penautan UMKM lama dipindah ke Fase 2 (sesuai K3).
 
 ### Fase 2 — Pengajuan seller
 **Tujuan:** PRD 7.4 dan 8.1.
@@ -165,7 +167,7 @@ Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir
 |---|---|---|---|
 | K1 | Upload logo, QRIS, bukti bayar disimpan di mana? | Firebase Storage, karena bukti bayar harus privat. Setahu gua project baru perlu paket Blaze untuk mengaktifkannya; kalau itu masalah, alternatifnya Base64 seperti sekarang. | Fase 2 |
 | K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | - | - |
-| K3 | UMKM/produk lama: ditautkan superadmin ke akun pemilik, atau seller mulai dari nol? (PRD 15 no. 6) | Superadmin menautkan saat menyetujui pengajuan. | Fase 1 |
+| K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
 | K4 | Apakah seller juga mengelola **jasa** miliknya? PRD hanya menyebut produk, tapi superadmin tidak lagi mengelola jasa. | Ya, seller mengelola jasa (tanpa checkout). | Fase 3 |
 | K5 | Tombol WhatsApp/marketplace di detail produk tetap ada berdampingan dengan keranjang? | Tetap ada. | Fase 4 |
 | K6 | QRIS: bukti wajib gambar? Batas waktu bayar dan validasi sebelum batal otomatis? (PRD 15 no. 1) | Wajib gambar; batas 24 jam. | Fase 4 |
@@ -174,7 +176,7 @@ Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir
 | K9 | Promo boleh digabung? Perlu minimum belanja atau kuota? (PRD 15 no. 4) | Satu promo per pesanan, tanpa minimum dan kuota di rilis awal. | Fase 5 |
 | K10 | Rumus forecast dan satuan stok? (PRD 15 no. 5) | Rata-rata harian 14 hari × target hari stok yang diatur seller; satuan bahan bebas diketik. | Fase 6 |
 | K11 | Metrik dan rentang waktu dashboard superadmin? (PRD 15 no. 7) | - | Fase 8 |
-| K12 | Boleh menambah library tes (Vitest + alat tes Rules resmi Firebase)? `agent.md` mewajibkan izin untuk library baru. | Ya. | Fase 1 |
+| K12 | ✅ **Dijawab: boleh.** Vitest 4.1.12 + `@firebase/rules-unit-testing` 5.0.2 (dicatat di Tech Stack Log). | - | - |
 
 ## 7. Yang lu perlu siapkan untuk Fase 0
 

@@ -24,11 +24,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { user, role, loading, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Guard: redirect jika bukan admin
+  // Guard tampilan: redirect jika bukan superadmin (akses data tetap dijaga Rules)
   useEffect(() => {
     if (!loading) {
       if (!user) router.replace('/login');
-      else if (role !== 'admin') router.replace('/');
+      else if (role !== 'superadmin') router.replace('/');
     }
   }, [user, role, loading, router]);
 
@@ -37,7 +37,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setSidebarOpen(false);
   }, []);
 
-  if (loading || !user || role !== 'admin') {
+  if (loading || !user || role !== 'superadmin') {
     return (
       <div className={styles.loadingScreen}>
         <div className={styles.loader}>

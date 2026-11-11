@@ -7,8 +7,7 @@ import Link from 'next/link';
 import { auth } from '@/lib/firebase';
 import { getUserRole, createUserDocument } from '@/lib/auth';
 import { useAuth } from '@/context/AuthContext';
-import { getAllBisnis } from '@/lib/firestore/bisnis';
-import { getAllKategori } from '@/lib/firestore/kategori';
+import { getBusinesses, getCategories } from '@/lib/firestore/data-loader';
 import styles from './login.module.css';
 
 export default function LoginPage() {
@@ -44,7 +43,7 @@ export default function LoginPage() {
 
   // Fetch real stats
   useEffect(() => {
-    Promise.all([getAllBisnis(), getAllKategori()]).then(([bisnis, kategori]) => {
+    Promise.all([getBusinesses(), getCategories()]).then(([bisnis, kategori]) => {
       setStatsUmkm(bisnis.length);
       // Hanya kategori PRODUCT
       const produkKategori = kategori.filter(
@@ -57,7 +56,7 @@ export default function LoginPage() {
   // Kalau sudah login, redirect sesuai role
   useEffect(() => {
     if (!loading && user) {
-      if (role === 'admin') router.replace('/admin');
+      if (role === 'superadmin') router.replace('/admin');
       else router.replace('/');
     }
   }, [user, role, loading, router]);
@@ -71,7 +70,7 @@ export default function LoginPage() {
       const cred = await signInWithEmailAndPassword(auth, email, password);
       const userRole = await getUserRole(cred.user.uid);
 
-      if (userRole === 'admin') {
+      if (userRole === 'superadmin') {
         router.replace('/admin');
       } else {
         router.replace('/');
@@ -105,12 +104,12 @@ export default function LoginPage() {
       const user = cred.user;
 
       if (user.email) {
-        // Buat/update user document dengan role default 'pelanggan'
-        await createUserDocument(user.uid, user.email, 'pelanggan', user.displayName, user.photoURL);
+        // Akun baru → dokumen pelanggan; akun lama tidak disentuh (role tetap)
+        await createUserDocument(user.uid, user.email, user.displayName, user.photoURL);
       }
 
       const userRole = await getUserRole(user.uid);
-      if (userRole === 'admin') {
+      if (userRole === 'superadmin') {
         router.replace('/admin');
       } else {
         router.replace('/');
