@@ -1,5 +1,4 @@
 import { getProducts, getServices, getBusinesses, getCategories } from "@/lib/firestore/data-loader";
-import { mockAreas } from "@/lib/firestore/mock-data";
 import CatalogContainer from "@/components/shared/CatalogContainer";
 import CatalogScrollHelper from "./CatalogScrollHelper";
 
@@ -91,7 +90,7 @@ export default async function CatalogPage({ searchParams }: PageProps) {
     )
   ).sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
 
-  const areas = registeredAreas.length > 0 ? registeredAreas : mockAreas;
+  const areas = registeredAreas;
 
   return (
     <>

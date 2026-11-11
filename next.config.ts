@@ -39,7 +39,8 @@ if (FIREBASE_ENV === 'prod' && process.env.NODE_ENV !== 'production') {
 }
 
 const nextConfig: NextConfig = {
-  env: firebaseEnv,
+  // FIREBASE_ENV ikut diteruskan supaya lib/server/admin.ts membaca file env yang sama.
+  env: { ...firebaseEnv, FIREBASE_ENV },
   images: {
     remotePatterns: [
       {

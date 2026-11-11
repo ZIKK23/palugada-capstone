@@ -13,7 +13,6 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { ProdukItem, ServiceItem, Business, Category } from './types';
-import { mockProducts, mockServices, mockBusinesses, mockCategories } from './mock-data';
 
 // ============================================================
 // Helper: convert Firestore Timestamp / raw value → Date
@@ -128,7 +127,7 @@ function toCategory(id: string, data: Record<string, unknown>): Category {
 }
 
 // ============================================================
-// Fetch functions — gracefully fall back to mock data
+// Fetch functions — koleksi kosong / error → [] atau null (error dicatat di console)
 // ============================================================
 
 export async function getProducts(): Promise<ProdukItem[]> {
@@ -140,11 +139,10 @@ export async function getProducts(): Promise<ProdukItem[]> {
 
     realItems.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
 
-    if (realItems.length > 0) return realItems;
-    return mockProducts;
+    return realItems;
   } catch (error) {
     console.error('Error fetching products:', error);
-    return mockProducts;
+    return [];
   }
 }
 
@@ -157,11 +155,10 @@ export async function getServices(): Promise<ServiceItem[]> {
 
     realItems.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
 
-    if (realItems.length > 0) return realItems;
-    return mockServices;
+    return realItems;
   } catch (error) {
     console.error('Error fetching services:', error);
-    return mockServices;
+    return [];
   }
 }
 
@@ -174,11 +171,10 @@ export async function getBusinesses(): Promise<Business[]> {
 
     realItems.sort((a, b) => a.business_name.localeCompare(b.business_name));
 
-    if (realItems.length > 0) return realItems;
-    return mockBusinesses;
+    return realItems;
   } catch (error) {
     console.error('Error fetching businesses:', error);
-    return mockBusinesses;
+    return [];
   }
 }
 
@@ -189,11 +185,10 @@ export async function getCategories(): Promise<Category[]> {
       .map((d) => toCategory(d.id, d.data() as Record<string, unknown>))
       .filter((item) => item.is_active !== false && !item.deletedAt);
 
-    if (realItems.length > 0) return realItems;
-    return mockCategories;
+    return realItems;
   } catch (error) {
     console.error('Error fetching categories:', error);
-    return mockCategories;
+    return [];
   }
 }
 
@@ -208,7 +203,7 @@ export async function getProduct(id: string): Promise<ProdukItem | null> {
   } catch (error) {
     console.error('Error fetching product from Firestore:', error);
   }
-  return mockProducts.find((p) => p.product_id === id) ?? null;
+  return null;
 }
 
 export async function getService(id: string): Promise<ServiceItem | null> {
@@ -222,7 +217,7 @@ export async function getService(id: string): Promise<ServiceItem | null> {
   } catch (error) {
     console.error('Error fetching service from Firestore:', error);
   }
-  return mockServices.find((s) => s.service_id === id) ?? null;
+  return null;
 }
 
 export async function getBusiness(id: string): Promise<Business | null> {
@@ -236,7 +231,7 @@ export async function getBusiness(id: string): Promise<Business | null> {
   } catch (error) {
     console.error('Error fetching business from Firestore:', error);
   }
-  return mockBusinesses.find((b) => b.business_id === id) ?? null;
+  return null;
 }
 
 export async function incrementProductClicks(id: string): Promise<void> {

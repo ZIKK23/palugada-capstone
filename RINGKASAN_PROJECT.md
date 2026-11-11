@@ -110,7 +110,7 @@ Relasi: `produk` dan `jasa` → `bisnis` (lewat `business_id`) dan → `kategori
 Ada **dua jalur baca data** yang perlu dibedakan:
 
 - **Publik** → [lib/firestore/data-loader.ts](lib/firestore/data-loader.ts): `getProducts()`, `getServices()`, `getBusinesses()`, `getCategories()`, dst.
-  Hanya mengembalikan yang `is_active`. **Kalau Firestore kosong atau error, otomatis jatuh ke data palsu** di `mock-data.ts`.
+  Hanya mengembalikan yang `is_active`. Kalau Firestore kosong atau error: daftar kosong / 404 (data palsu sudah dihapus 2026-11-11).
 - **Admin** → `produk.ts`, `jasa.ts`, `bisnis.ts`, `kategori.ts`: `getAll…`, `get…ById`, `create…`, `update…`, `delete…`.
   Tanpa filter status, tanpa mock. Delete-nya **hapus permanen**.
 
@@ -155,7 +155,7 @@ Meta title/description per produk/jasa disimpan di field `seo` dokumennya. Kalau
 1. **`agent.md` sebagian sudah usang.** Bagian arsitektur dan struktur data di sana (koleksi `toko`, field `nama`/`harga`, folder `app/toko`) tidak cocok dengan kode sekarang. Yang benar: `types.ts` dan bagian 5 di atas. Aturan desainnya (palet hijau, font, larangan Tailwind, pemisahan CSS tema public/dashboard) masih berlaku. Ada dua salinan: `agent.md` dan `app/agent.md` (yang kedua lebih baru).
 2. **Password admin tertulis di kode.** [lib/seedAdmin.ts](lib/seedAdmin.ts) berisi email + password admin dan dipanggil dari halaman login, jadi ikut terkirim ke browser semua pengunjung. `testLogin.mjs` juga berisi daftar tebakan password.
 3. **Keamanan bergantung penuh pada Firestore Rules.** Semua baca/tulis terjadi dari browser dan penjaga admin hanya redirect. `scripts/clear-analytics.mjs` menghapus data tanpa login, yang mengisyaratkan rules-nya masih terbuka. Rules tidak ada di repo ini, jadi perlu dicek di Firebase Console.
-4. **Mock data bisa menipu.** Kalau koneksi Firebase gagal, situs publik tetap tampil normal dengan data contoh, sehingga error tidak kelihatan.
+4. ~~Mock data bisa menipu.~~ Sudah dihapus 2026-11-11.
 5. **Gambar Base64 di Firestore** membuat dokumen besar (batas 1 MB per dokumen), dan halaman publik selalu mengunduh seluruh koleksi.
 6. **Kode mati / sisa:** `lib/storage.ts`, `lib/seedAnalytics.ts`, dependensi `firebase-admin`, folder `UI Katalog v1/`, serta README yang masih bawaan create-next-app. Nama package masih `temp-next`.
 7. Folder ini **bukan git repository** dan tidak punya `.env.local`.

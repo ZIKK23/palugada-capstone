@@ -67,11 +67,11 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 **Tujuan:** bisa mengembangkan tanpa risiko ke prod.
 - `git init` dan commit awal (folder ini belum berupa repo).
 - Buat project Firebase nonprod; `.env.local` menunjuk ke sana; tambah `.env.example`.
-- Skrip salin data prod → nonprod (hanya membaca prod), termasuk koleksi `users`.
-- `lib/server/admin.ts` (inisialisasi `firebase-admin` dari env) dan helper verifikasi ID token.
+- ✅ (dilakukan manual oleh user) Salin data prod → nonprod.
+- ✅ (kerangka 2026-11-11, belum dites dengan kredensial) `lib/server/admin.ts` (inisialisasi `firebase-admin` dari env) dan `lib/server/session.ts` (verifikasi ID token).
 - ✅ (selesai 2026-11-11) Tambah `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`; Rules dari Console disalin apa adanya sebagai titik awal.
 - ✅ (selesai 2026-11-11) Bersih-bersih keamanan: hapus `seedAdmin` dari halaman login dan kredensial yang tertulis di `lib/seedAdmin.ts`, `testAuth.mjs`, `testLogin.mjs`, `scripts/clear-analytics.mjs`.
-- Mock data hanya aktif bila env khusus dinyalakan, supaya error koneksi tidak tersamar.
+- ✅ (selesai 2026-11-11) Mock data dihapus total; Firestore kosong/error tampil sebagai daftar kosong atau 404.
 
 **Selesai jika:** `npm run dev` jalan penuh terhadap nonprod, dan tidak ada satu pun konfigurasi yang menunjuk ke prod.
 
