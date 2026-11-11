@@ -1,0 +1,101 @@
+# Catatan Perubahan — PALUGADA
+
+Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). Entri terbaru di atas.
+
+---
+
+## Status saat ini (2026-11-11)
+
+| Fase | Status |
+|---|---|
+| Fase 0 — Fondasi lingkungan | ✅ Selesai |
+| Fase 1 — Role, kepemilikan, Rules dasar | ✅ Kode & tes selesai, **Rules belum di-deploy** ke nonprod/prod |
+| Fase 2 — Pengajuan seller | Belum dimulai (butuh jawaban K1: penyimpanan upload) |
+
+Keputusan yang sudah dijawab: **K2** Vercel, **K3** superadmin menautkan UMKM lama saat menyetujui pengajuan, **K12** boleh library tes, dan **satu seller hanya boleh punya satu toko**.
+
+---
+
+## Fase 1 — Role, kepemilikan, dan Rules dasar
+
+### Satu seller satu toko (`368ede0`)
+- Akses seller ke toko/produk/jasa wajib cocok dengan **dua** hal: `bisnis.owner_uid` dan claim `business_id` (satu nilai). Toko kedua yang tidak sengaja tertaut tetap tidak bisa dikelola.
+- `bisnis.owner_uid` **tidak bisa diisi/diubah dari browser oleh siapa pun**, termasuk superadmin. Toko baru dari panel admin selalu tanpa pemilik. Penautan pemilik hanya lewat endpoint server di Fase 2, yang menolak bila akun sudah punya toko atau toko sudah punya pemilik.
+- +3 tes. Ketiganya gagal terhadap Rules sebelumnya, jadi celahnya terbukti tertutup.
+
+### Role baru dan Rules berbasis kepemilikan (`95da9be`)
+
+**Struktur data**
+
+| Koleksi | Field | Keterangan |
+|---|---|---|
+| `users/{uid}` | `role` | `pelanggan` \| `seller` \| `superadmin` (dulu `admin` \| `pelanggan`). Hanya server yang boleh mengubah. |
+| `users/{uid}` | `business_id` | Baru. ID toko untuk seller, `null` untuk lainnya. Hanya server. |
+| `bisnis/{id}` | `owner_uid` | Baru. UID pemilik toko; `null` = belum ditautkan. |
+| Custom claims | `role`, `business_id` | Salinan role/toko di akun login, dibaca oleh Rules. |
+
+**Rules** ([firestore.rules](firestore.rules))
+
+| Data | Baca | Tulis |
+|---|---|---|
+| `users` | pemilik, superadmin | pemilik (profil saja, bukan `role`/`business_id`); dokumen baru wajib `pelanggan` |
+| `produk`, `jasa` | publik bila aktif; pemilik toko & superadmin semua | superadmin, atau seller untuk tokonya sendiri |
+| `bisnis` | publik bila aktif; pemilik & superadmin semua | buat/hapus: superadmin; ubah: superadmin atau pemilik; `owner_uid` terkunci |
+| `kategori` | publik bila aktif | superadmin |
+| `ulasan` | publik | buat: user login atas nama sendiri, rating 1–5; ubah: penulis (rating & komentar); hapus: superadmin |
+| `analytics_events` | superadmin | siapa pun hanya boleh menambah |
+| `clickCount` / `like_count` | – | pengunjung +1 klik; user login ±1 suka; field lain tidak boleh ikut berubah |
+| Koleksi lain | ditolak | ditolak |
+
+**Kode**
+- Login Google **tidak lagi menimpa role**. Dulu admin yang login lewat Google turun jadi pelanggan. Dokumen `users` sekarang hanya dibuat untuk akun baru ([lib/auth.ts](lib/auth.ts)).
+- Guard `/admin` dan redirect setelah login memakai `superadmin`. Tampilan dashboard tidak berubah.
+- Query publik memakai `where('is_active', '==', true)`, karena Rules menolak query tanpa filter itu ([lib/firestore/data-loader.ts](lib/firestore/data-loader.ts)).
+- Statistik halaman login dibaca dari jalur data publik (hanya UMKM/kategori aktif).
+- Sesi browser memuat ulang role otomatis bila role di server berubah ([context/AuthContext.tsx](context/AuthContext.tsx)).
+
+**Tes** ([tests/rules/](tests/rules/firestore.rules.test.ts))
+- `npm run test:rules` menjalankan Firebase Emulator (butuh Java + Firebase CLI) tanpa menyentuh nonprod/prod.
+- Total 32 tes lintas role dan lintas toko. Terhadap Rules lama, 19 dari 29 tes awal gagal.
+- Temuan sampingan: di Rules lama, klik dari pengunjung yang belum login diam-diam ditolak. Sekarang sudah tercatat.
+- `scripts/stop-emulators.mjs` membersihkan emulator sisa sebelum dan sesudah tes (di Windows proses Java-nya kadang tertinggal).
+
+**Migrasi** ([scripts/migrate-fase1.mjs](scripts/migrate-fase1.mjs))
+- `admin` → `superadmin`, isi `business_id: null`, samakan custom claims, isi `bisnis.owner_uid: null`.
+- Tanpa `--apply` hanya menampilkan rencana; aman diulang.
+- **Sudah dijalankan di nonprod** (21 perubahan). Prod menyusul saat rilis (Fase 9).
+
+**Library baru** (hanya untuk develop): `vitest` 4.1.12, `@firebase/rules-unit-testing` 5.0.2. Versi terbaru tidak cocok dengan firebase 12 / `@types/node` 20.
+
+> ⚠️ Setelah migrasi, akun superadmin perlu **logout lalu login ulang** agar role baru terbaca.
+
+---
+
+## Fase 0 — Fondasi lingkungan
+
+### Kerangka admin SDK (`824d2c5`, `90ad4cb`)
+- [lib/server/admin.ts](lib/server/admin.ts) menyalakan `firebase-admin`. Kredensialnya dibaca dari file env yang sama dengan pilihan `FIREBASE_ENV` di `next.config.ts` (`FIREBASE_SERVICE_ACCOUNT_PATH`), atau dari `FIREBASE_SERVICE_ACCOUNT_JSON` di hosting (Vercel).
+- Server menolak jalan bila project service account beda dengan project browser, sehingga tidak bisa diam-diam menulis ke prod.
+- [lib/server/session.ts](lib/server/session.ts) memverifikasi ID token di endpoint server; role diambil dari data server, bukan dari isi request.
+- Sudah dites ke nonprod: request tanpa token atau dengan token palsu ditolak (401).
+
+### Data contoh dihapus (`824d2c5`)
+- `lib/firestore/mock-data.ts` dihapus. Data asli sudah disalin dari prod ke nonprod.
+- Firestore kosong/error sekarang tampil sebagai daftar kosong atau 404, tidak lagi tersamar data palsu. Errornya dicatat di console.
+- Daftar wilayah di filter katalog murni dari `bisnis.area_name`.
+
+### Rules masuk repo (`3958ef9`)
+- `firestore.rules`, `firestore.indexes.json`, `firebase.json`, dan `.firebaserc` (default `palugada-nonprod`, alias `prod`).
+- Rules tidak lagi diedit di Firebase Console; sumbernya file di repo.
+
+### Commit awal (`3ab110a`)
+- Struktur `app/` dirapikan per fungsi: `(public)` halaman publik, `(akun)` login/register/profile, `(dashboard)` panel admin, `styles/` CSS tema. URL tidak berubah, dan CSS dashboard admin identik dengan sebelumnya (dibuktikan dengan perbandingan hasil build).
+- Kredensial prod dihapus **sebelum** commit pertama, jadi tidak ada di riwayat git: `lib/seedAdmin.ts` (password admin, dulu terkirim ke browser semua pengunjung halaman login), `testAuth.mjs`, `testLogin.mjs`, `scripts/clear-analytics.mjs`.
+
+---
+
+## Yang masih perlu dilakukan
+
+1. **Deploy Rules ke nonprod**: jalankan `firebase login`, lalu `firebase deploy --only firestore:rules`.
+2. **Ganti password akun admin lama di prod**, karena password itu pernah terkirim ke browser.
+3. **Jawab K1** (upload logo, QRIS, dan bukti bayar disimpan di Firebase Storage atau Base64) untuk mulai Fase 2.
