@@ -49,3 +49,6 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 .firebase/
+
+# Laporan lokal, tidak dipublikasikan ke GitHub.
+[Ll][Aa][Pp][Oo][Rr][Aa][Nn]/

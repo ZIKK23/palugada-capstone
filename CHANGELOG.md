@@ -4,6 +4,14 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-11-12 — Asesmen persiapan dan startup lokal
+
+- Menambahkan lima dokumen di `docs/`: pemahaman proyek, asesmen repository, asesmen Firebase, keterlacakan kebutuhan, dan roadmap. Kesimpulan membedakan bukti kode, observasi terbatas, rencana, dan konflik dokumen.
+- Memvalidasi startup Next.js terhadap `palugada-nonprod`: `/login` dan `/register` merespons HTTP 200; endpoint approve tanpa token ditolak HTTP 401; `tsc --noEmit` lulus. Instalasi memakai `npm ci --ignore-scripts --legacy-peer-deps`; manifest dan lockfile tidak berubah.
+- Inspeksi Firestore hanya empat query publik berfilter aktif, masing-masing limit 1; dokumentasi hanya memuat nama field dan tipe. Tidak ada mutasi Firebase oleh proses inspeksi, deploy rules, seed, atau migrasi.
+- Menambah pengecualian Git untuk folder `Laporan` tanpa membedakan kapitalisasi. Proposal, laporan Word/PDF, environment aktual, dan observasi lokal tetap di luar tracking.
+- Batas verifikasi: credential server belum ditemukan; rules/indeks aktif dan UAT belum diperiksa; akses push/PR terminal belum tersedia. Tidak ada perubahan kode aplikasi.
+
 ## Status saat ini (2026-11-11)
 
 | Fase | Status |
