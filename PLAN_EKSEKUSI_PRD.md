@@ -46,7 +46,8 @@ Koleksi yang sudah ada tetap dipakai; yang ditambah:
 | `users/{uid}/addresses` | alamat pengantaran | pemilik |
 | `users/{uid}/cart_items` | isi keranjang | pemilik |
 | `bisnis/{id}` (ubah) | tambah `owner_uid`, `email`, pengaturan pembayaran (tunai/QRIS, gambar QRIS), opsi pemenuhan (ambil/antar) | seller pemilik, lewat server |
-| `produk/{id}` (ubah) | tambah `stock_available`, `stock_reserved`, `min_stock`, `cost_price` | seller pemilik; stok hanya lewat server |
+| `produk/{id}` (ubah) | tambah `stock_available`, `stock_reserved`, `min_stock` | seller pemilik; stok hanya lewat server |
+| `produk/{id}/internal/finance` | `cost_price` privat | server setelah memeriksa kepemilikan seller |
 | `seller_applications/{uid}` | pengajuan seller, status, catatan keputusan | pemohon (buat), server (keputusan) |
 | `orders/{id}` | satu pesanan per toko: snapshot item/harga/promo/aturan toko, status pembayaran, status pemenuhan | server saja |
 | `orders/{id}/history` | riwayat perubahan status (aktor, waktu, alasan) | server saja |
@@ -169,14 +170,14 @@ Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir
 | K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | - | - |
 | K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | - | - |
 | K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
-| K4 | Apakah seller juga mengelola **jasa** miliknya? PRD hanya menyebut produk, tapi superadmin tidak lagi mengelola jasa. | Ya, seller mengelola jasa (tanpa checkout). | Fase 3 |
-| K5 | Tombol WhatsApp/marketplace di detail produk tetap ada berdampingan dengan keranjang? | Tetap ada. | Fase 4 |
-| K6 | QRIS: bukti wajib gambar? Batas waktu bayar dan validasi sebelum batal otomatis? (PRD 15 no. 1) | Wajib gambar; batas 24 jam. | Fase 4 |
-| K7 | Seller boleh batalkan setelah lunas? Refund dicatat bagaimana? (PRD 15 no. 2) | Boleh dengan alasan; refund manual, dicatat sebagai status "Dikembalikan" + jurnal balik. | Fase 4 |
-| K8 | Ongkos antar: tarif tetap dari seller, gratis, atau tidak dihitung? (PRD 15 no. 3) | Tarif tetap per toko yang diatur seller. | Fase 4 |
-| K9 | Promo boleh digabung? Perlu minimum belanja atau kuota? (PRD 15 no. 4) | Satu promo per pesanan, tanpa minimum dan kuota di rilis awal. | Fase 5 |
-| K10 | Rumus forecast dan satuan stok? (PRD 15 no. 5) | Rata-rata harian 14 hari × target hari stok yang diatur seller; satuan bahan bebas diketik. | Fase 6 |
-| K11 | Metrik dan rentang waktu dashboard superadmin? (PRD 15 no. 7) | - | Fase 8 |
+| K4 | ? Dijawab 2026-11-12: seller mengelola produk dan jasa milik tokonya, tanpa checkout jasa. | Disetujui user. | - |
+| K5 | ? Dijawab 2026-11-12: WhatsApp/marketplace tetap berdampingan dengan keranjang. | Disetujui user. | - |
+| K6 | ? Dijawab 2026-11-12: Bukti QRIS wajib gambar; tenggat bayar 24 jam. | Disetujui user. | - |
+| K7 | ? Dijawab 2026-11-12: Pembatalan lunas dengan alasan; refund manual dan jurnal balik. | Disetujui user. | - |
+| K8 | ? Dijawab 2026-11-12: Tarif antar tetap per toko. | Disetujui user. | - |
+| K9 | ? Dijawab 2026-11-12: Satu promo per pesanan; tanpa minimum belanja/kuota. | Disetujui user. | - |
+| K10 | ? Dijawab 2026-11-12: Rata-rata histori 14 hari ? target hari stok; satuan bahan bebas. | Disetujui user. | - |
+| K11 | ? Dijawab 2026-11-12: Seller aktif, pengajuan, pesanan, GMV, pembatalan, tren harian; rentang 7/30/90 hari. | Disetujui user. | - |
 | K12 | ✅ **Dijawab: boleh.** Vitest 4.1.12 + `@firebase/rules-unit-testing` 5.0.2 (dicatat di Tech Stack Log). | - | - |
 
 ## 7. Yang lu perlu siapkan untuk Fase 0
@@ -185,3 +186,11 @@ Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir
 2. Config web project nonprod untuk `.env.local`.
 3. Service account key nonprod (untuk server), dan service account key prod dengan akses baca (hanya untuk skrip salin data). Simpan di luar folder project.
 4. Salinan Firestore Rules prod saat ini (Firebase Console → Firestore → Rules).
+
+## Catatan eksekusi lokal ? 12 November 2026
+
+- Branch kerja `feat/execute-marketplace-plan`; tidak ada push sesuai instruksi user.
+- Login admin nonprod berhasil; role dokumen dan token sama-sama superadmin. Kredensial tidak disimpan dalam kode/dokumentasi.
+- Kontrak Fase 3 disetujui: satu toko, stok server-only, settings tunai/QRIS dan ambil/antar, serta audit. Implementasi lokal tersedia; hasil verifikasi dicatat di CHANGELOG.
+- Service account belum terdeteksi pada path env; user menunjuk direktori repository tetapi belum ditemukan file credential yang cocok. Integrasi server nyata dan uji browser seller belum dapat diselesaikan.
+- K5?K11 disetujui sebagai keputusan produk; implementasi Fase 4 dan selanjutnya tetap mengikuti gate fase sebelumnya. Perubahan data, rules, migrasi dan rilis produksi tidak dijalankan pada tahap ini.

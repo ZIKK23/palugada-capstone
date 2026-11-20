@@ -401,3 +401,14 @@ Lihat `agent.md` di root untuk field lengkap. Keputusan pengajuan dan `audit_log
 
 *Dokumen ini diperbarui terakhir: 2026-07-13*  
 *Jika ada perubahan requirement atau design, update dokumen ini juga.*
+
+## Fase 3 ? Kontrak disetujui 12 November 2026
+
+- Seller mengelola produk dan jasa sendiri (tanpa checkout jasa), melalui `/api/seller/produk`, `/api/seller/jasa`, `/api/seller/settings`.
+- Ownership diturunkan dari `users.business_id` dan diverifikasi terhadap `bisnis.owner_uid`, termasuk pemeriksaan ulang dalam transaksi. Role seller diperiksa di server.
+- `produk`: tambah `stock_available`, `stock_reserved`, `min_stock`, `cost_price` (number nonnegatif; stok/batas minimum bilangan bulat). Stok awal diterima server saat create, reserved selalu 0; patch produk tidak menerima perubahan saldo. Saldo, harga modal dan batas minimum tidak boleh ditulis langsung dari browser.
+- `bisnis`: `email`, `payment_cash`, `payment_qris`, `qris_image_url`, `fulfillment_pickup`, `fulfillment_delivery`. Seller mengubah setting sensitif melalui server agar audit tidak dilewati. Minimal satu metode pembayaran dan satu pemenuhan; QRIS aktif mensyaratkan gambar.
+- Gambar logo/foto Base64 dibatasi 400.000 karakter; QRIS di UI maksimal 280 KB dan disimpan utuh. Audit menyimpan metadata perubahan gambar, bukan salinan gambar yang dapat memperbesar dokumen.
+- Perubahan dilakukan dalam transaksi bersama `audit_logs` (before/after, changed_fields, actor_uid, business_id, target, waktu). Produk dengan saldo dinonaktifkan, bukan dihapus dari browser.
+- UI Toko Saya menambahkan panel produk/jasa/settings dan reset password melalui Firebase Auth. Tidak ada library aplikasi baru.
+- Rules sumber berubah secara lokal; deployment, data produksi dan push GitHub tidak dilakukan.

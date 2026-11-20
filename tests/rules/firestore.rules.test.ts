@@ -78,6 +78,31 @@ beforeEach(async () => {
   });
 });
 
+describe('stok: hanya server', () => {
+  it('harga modal tidak dapat dibaca langsung dari katalog atau dokumen privat', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'produk', 'p-a', 'internal', 'finance'), { cost_price: 100 });
+    });
+    for (const db of [as.guest(), as.sellerA(), as.sellerB()]) {
+      await assertFails(getDoc(doc(db, 'produk', 'p-a', 'internal', 'finance')));
+    }
+  });
+  it('seller dan superadmin tidak bisa menulis stok langsung dari browser', async () => {
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a'), { stock_available: 10 }));
+    await assertFails(updateDoc(doc(as.superadmin(), 'produk', 'p-a'), { stock_reserved: 1 }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a'), { cost_price: 100 }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-a'), { payment_qris: true }));
+    await assertFails(setDoc(doc(as.sellerA(), 'produk', 'p-new'), { business_id: 'toko-a', product_name: 'Baru', stock_available: 1 }));
+  });
+  it('produk dengan saldo stok tidak dapat dihapus untuk melewati alur stok', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await updateDoc(doc(ctx.firestore(), 'produk', 'p-a'), { stock_available: 5, stock_reserved: 0 });
+    });
+    await assertFails(deleteDoc(doc(as.sellerA(), 'produk', 'p-a')));
+    await assertFails(deleteDoc(doc(as.superadmin(), 'produk', 'p-a')));
+  });
+});
+
 describe('users: role tidak bisa diubah dari browser', () => {
   it('pelanggan tidak bisa menaikkan role sendiri', async () => {
     await assertFails(updateDoc(doc(as.buyer(), 'users', BUYER), { role: 'superadmin' }));
@@ -160,8 +185,9 @@ describe('katalog: tulis hanya pemilik toko atau superadmin', () => {
     await assertSucceeds(setDoc(doc(as.superadmin(), 'kategori', 'k2'), { category_name: 'Minuman', is_active: true }));
     await assertSucceeds(setDoc(doc(as.superadmin(), 'bisnis', 'toko-c'), { business_name: 'C', owner_uid: null, is_active: true }));
   });
-  it('seller bisa mengubah tokonya sendiri tapi tidak pemiliknya, dan tidak bisa membuat toko', async () => {
-    await assertSucceeds(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-a'), { business_phone: '0812' }));
+    it('setting sensitif harus melalui server; pemilik tetap bisa mengubah deskripsi', async () => {
+      await assertFails(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-a'), { business_phone: '0812' }));
+      await assertSucceeds(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-a'), { business_description: 'Deskripsi usaha' }));
     await assertFails(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-a'), { owner_uid: SELLER_B }));
     await assertFails(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-b'), { business_phone: '0812' }));
     await assertFails(setDoc(doc(as.sellerA(), 'bisnis', 'toko-baru'), { business_name: 'Baru', owner_uid: SELLER_A }));

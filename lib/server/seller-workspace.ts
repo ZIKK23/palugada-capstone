@@ -1,0 +1,157 @@
+import 'server-only';
+import { FieldValue } from 'firebase-admin/firestore';
+import { adminDb } from './admin';
+import { requireSession } from './session';
+import { generateSlug } from '@/lib/firestore/types';
+
+type Data = Record<string, unknown>;
+export class WorkspaceError extends Error {
+  constructor(message: string, public status = 400) { super(message); }
+}
+function text(value: unknown, label: string, max: number, min = 0) {
+  if (typeof value !== 'string' || value.trim().length < min || value.length > max) {
+    throw new WorkspaceError(`${label} tidak valid (${min}â€“${max} karakter).`);
+  }
+  return value.trim();
+}
+function number(value: unknown, label: string, integer = false) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1e12 || (integer && !Number.isSafeInteger(value))) {
+    throw new WorkspaceError(`${label} harus berupa angka nonnegatif${integer ? ' bulat' : ''}.`);
+  }
+  return value;
+}
+function image(value: unknown) {
+  const result = text(value, 'Gambar', 400000);
+  if (result && !/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(result)) throw new WorkspaceError('Gunakan gambar WebP, PNG atau JPEG.');
+  return result;
+}
+function phone(value: unknown) {
+  const result = text(value, 'WhatsApp', 15, 10);
+  if (!/^(08|62)[0-9]{8,13}$/.test(result)) throw new WorkspaceError('Nomor WhatsApp harus diawali 08 atau 62.');
+  return result;
+}
+
+export function validateWorkspaceData(kind: string, input: Data, creating: boolean): Data {
+  const allowed = kind === 'settings'
+    ? ['business_name','business_phone','business_address','email','business_logo_url','payment_cash','payment_qris','qris_image_url','fulfillment_pickup','fulfillment_delivery']
+    : kind === 'produk'
+      ? ['product_name','product_description','product_price','category_id','thumbnail_url','is_active','min_stock','cost_price', ...(creating ? ['stock_available'] : [])]
+      : ['service_name','service_description','minimum_price','maximum_price','price_type','availability_type','is_negotiable','category_id','thumbnail_url','is_active'];
+  if (Object.keys(input).some(key => !allowed.includes(key))) throw new WorkspaceError('Ada field yang tidak diizinkan. Stok hanya dapat diatur melalui alur stok.');
+  const result: Data = {};
+  const booleans = ['is_active','payment_cash','payment_qris','fulfillment_pickup','fulfillment_delivery','is_negotiable'];
+  for (const [key,value] of Object.entries(input)) {
+    if (booleans.includes(key)) {
+      if (typeof value !== 'boolean') throw new WorkspaceError(`${key} harus boolean.`);
+      result[key] = value;
+    } else if (['stock_available','min_stock','cost_price','product_price','minimum_price','maximum_price'].includes(key)) {
+      result[key] = value === null && ['minimum_price','maximum_price'].includes(key) ? null : number(value,key,['stock_available','min_stock'].includes(key));
+    } else if (key.endsWith('image_url') || ['thumbnail_url','business_logo_url'].includes(key)) result[key] = image(value);
+    else if (key === 'business_phone') result[key] = phone(value);
+    else if (key === 'price_type') {
+      if (!['FIXED','STARTING_FROM','RANGE','CONTACT_PROVIDER'].includes(String(value))) throw new WorkspaceError('Tipe harga tidak valid.');
+      result[key] = value;
+    } else if (key === 'availability_type') {
+      if (!['ALWAYS_AVAILABLE','BY_SCHEDULE','BY_REQUEST','TEMPORARILY_UNAVAILABLE'].includes(String(value))) throw new WorkspaceError('Ketersediaan tidak valid.');
+      result[key] = value;
+    } else {
+      result[key] = text(value,key,key.endsWith('description') ? 3000 : key === 'business_address' ? 500 : 150, key.endsWith('_name') ? 3 : key === 'business_address' ? 10 : key === 'category_id' ? 1 : 0);
+      if (key === 'email' && result[key] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(result[key]))) throw new WorkspaceError('Email usaha tidak valid.');
+    }
+  }
+  return result;
+}
+
+export async function sellerWorkspace(request: Request, kind: string) {
+  try {
+    if (!['produk','jasa','settings'].includes(kind)) return Response.json({error:'Modul tidak ditemukan.'},{status:404});
+    const session = await requireSession(request,['seller']);
+    if (session instanceof Response) return session;
+    const db = adminDb();
+    const userRef = db.doc(`users/${session.uid}`);
+    const user = await userRef.get();
+    const businessId = user.get('business_id');
+    if (typeof businessId !== 'string' || !businessId || businessId.includes('/')) throw new WorkspaceError('Toko belum ditautkan.',403);
+    const businessRef = db.doc(`bisnis/${businessId}`);
+    const business = await businessRef.get();
+    if (!business.exists || business.get('owner_uid') !== session.uid) throw new WorkspaceError('Toko bukan milik akun ini.',403);
+    if (request.method === 'GET') {
+      if (kind === 'settings') return Response.json({business:{id:businessId,...business.data()}});
+      // Query tunggal business_id tidak memerlukan composite index. Urutkan di UI.
+      const items = await db.collection(kind).where('business_id','==',businessId).get();
+      const categories = await db.collection('kategori').where('is_active','==',true).get();
+      const finance = kind === 'produk' && items.size
+        ? await db.getAll(...items.docs.map(item => item.ref.collection('internal').doc('finance')))
+        : [];
+      return Response.json({
+        items: items.docs.map((item, index) => ({
+          ...item.data(),
+          ...(kind === 'produk' ? { cost_price: finance[index]?.get('cost_price') ?? item.get('cost_price') ?? 0 } : {}),
+          id: item.id,
+        })),
+        categories: categories.docs.filter(d=>d.get('category_type')===(kind==='produk'?'PRODUCT':'SERVICE')).map(d=>({id:d.id,name:d.get('category_name')})),
+      });
+    }
+    if(Number(request.headers.get('content-length') ?? 0)>850000) throw new WorkspaceError('Ukuran formulir terlalu besar.',413);
+    const raw = await request.text();
+    if (Buffer.byteLength(raw,'utf8') > 850000) throw new WorkspaceError('Ukuran formulir terlalu besar.',413);
+    let payload;
+    try { payload = JSON.parse(raw); } catch { throw new WorkspaceError('JSON tidak valid.'); }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new WorkspaceError('Formulir tidak valid.');
+    const {id,...fields} = payload as Data;
+    const creating = request.method === 'POST' && kind !== 'settings';
+    if (!creating && kind !== 'settings' && (typeof id !== 'string' || !id || id.includes('/'))) throw new WorkspaceError('ID tidak valid.');
+    const data = validateWorkspaceData(kind,fields,creating);
+    const target = kind === 'settings' ? businessRef : creating ? db.collection(kind).doc() : db.doc(`${kind}/${id}`);
+    const financeRef = kind === 'produk' ? target.collection('internal').doc('finance') : null;
+    await db.runTransaction(async tx=>{
+      const [currentUser,currentBusiness,current] = await Promise.all([tx.get(userRef),tx.get(businessRef),tx.get(target)]);
+      if (currentUser.get('role')!=='seller' || currentUser.get('business_id')!==businessId || currentBusiness.get('owner_uid')!==session.uid) throw new WorkspaceError('Akses toko berubah. Muat ulang halaman.',403);
+      if (!creating && !current.exists) throw new WorkspaceError('Data tidak ditemukan.',404);
+      if (kind !== 'settings' && !creating && current.get('business_id')!==businessId) throw new WorkspaceError('Data bukan milik toko ini.',403);
+      const finance = financeRef ? await tx.get(financeRef) : null;
+      const merged = {...(current.data() ?? {}),...data};
+      if (kind === 'settings') {
+        if (!merged.payment_cash && !merged.payment_qris) throw new WorkspaceError('Aktifkan minimal satu metode pembayaran.');
+        if (!merged.fulfillment_pickup && !merged.fulfillment_delivery) throw new WorkspaceError('Aktifkan minimal satu opsi pemenuhan.');
+        if (merged.payment_qris && !merged.qris_image_url) throw new WorkspaceError('Gambar QRIS wajib diunggah.');
+      } else {
+        const nameKey = kind==='produk'?'product_name':'service_name';
+        if (typeof merged[nameKey]!=='string' || String(merged[nameKey]).trim().length<3 || !merged.category_id) throw new WorkspaceError('Nama dan kategori wajib diisi.');
+        if (kind==='produk' && typeof merged.product_price!=='number') throw new WorkspaceError('Harga wajib diisi.');
+        if (kind==='jasa') {
+          const priceType=merged.price_type ?? 'CONTACT_PROVIDER';
+          if (priceType!=='CONTACT_PROVIDER' && typeof merged.minimum_price!=='number') throw new WorkspaceError('Harga minimum wajib diisi.');
+          if (priceType==='RANGE' && (typeof merged.maximum_price!=='number' || Number(merged.maximum_price)<Number(merged.minimum_price))) throw new WorkspaceError('Harga maksimum harus minimal sama dengan minimum.');
+        }
+        const categoryId=text(merged.category_id,'Kategori',150,1);
+        if(categoryId.includes('/')) throw new WorkspaceError('ID kategori tidak valid.');
+        const category=await tx.get(db.doc(`kategori/${categoryId}`));
+        if (!category.exists || category.get('is_active')!==true || category.get('category_type')!==(kind==='produk'?'PRODUCT':'SERVICE')) throw new WorkspaceError('Kategori tidak sesuai atau nonaktif.');
+        data.slug=generateSlug(String(merged[nameKey]));
+      }
+      const now=FieldValue.serverTimestamp();
+      const { cost_price: requestedCost, ...catalogData } = data;
+      const oldCost = finance?.get('cost_price') ?? current.get('cost_price');
+      if (financeRef && (creating || requestedCost !== undefined || current.get('cost_price') !== undefined)) {
+        tx.set(financeRef, { cost_price: requestedCost ?? oldCost ?? 0, updatedAt: now });
+      }
+      if (creating) {
+        tx.create(target,{...(kind==='produk'?{stock_available:0,stock_reserved:0,min_stock:0}:{price_type:'CONTACT_PROVIDER',availability_type:'ALWAYS_AVAILABLE',is_negotiable:false}),is_active:true,...catalogData,business_id:businessId,createdAt:now,updatedAt:now,deletedAt:null});
+      } else {
+        tx.update(target, {
+          ...catalogData,
+          ...(financeRef && current.get('cost_price') !== undefined ? { cost_price: FieldValue.delete() } : {}),
+          updatedAt: now,
+        });
+      }
+      const auditValue=(key:string,value:unknown)=>['thumbnail_url','business_logo_url','qris_image_url'].includes(key)?{present:Boolean(value),characters:typeof value==='string'?value.length:0}:value ?? null;
+      tx.create(db.collection('audit_logs').doc(),{action:`seller.${kind}.${creating?'create':'update'}`,actor_uid:session.uid,business_id:businessId,target:target.path,changed_fields:Object.keys(data),before:Object.fromEntries(Object.keys(data).map(k=>[k,auditValue(k,k==='cost_price'?oldCost:current.get(k))])),after:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,auditValue(k,v)])),createdAt:now});
+    });
+    return Response.json({ok:true,id:target.id},{status:creating?201:200});
+  } catch(error) {
+    if (error instanceof WorkspaceError) return Response.json({error:error.message},{status:error.status});
+    console.error('[seller-workspace]',error);
+    return Response.json({error:'Data toko belum dapat diproses.'},{status:500});
+  }
+}

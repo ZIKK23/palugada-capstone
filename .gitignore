@@ -52,3 +52,7 @@ ui-debug.log
 
 # Laporan lokal, tidak dipublikasikan ke GitHub.
 [Ll][Aa][Pp][Oo][Rr][Aa][Nn]/
+.credentials/
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json

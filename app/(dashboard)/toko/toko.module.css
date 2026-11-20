@@ -1,3 +1,22 @@
+.workspace { max-width: 1200px; margin: auto; padding: 32px 16px; color: var(--color-primary, #05472B); }
+.workspaceHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 8px; margin: 24px 0; flex-wrap: wrap; }
+.tabs button { padding: 12px 24px; border: 1px solid currentColor; border-radius: 8px; color: var(--color-primary, #05472B); background: var(--color-white, #FFFFFF); cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--color-primary, #05472B); color: var(--color-white, #FFFFFF); }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.panel { border: 1px solid var(--color-secondary, #AADCAB); border-radius: 16px; padding: 24px; display: grid; gap: 16px; min-width: 0; background: var(--color-white, #FFFFFF); }
+.fields { display: grid; gap: 16px; border: 0; padding: 0; min-width: 0; }
+.field { display: grid; gap: 8px; font-size: 14px; }
+.field input, .field textarea, .field select { width: 100%; max-width: 100%; padding: 12px; border: 1px solid var(--color-primary, #05472B); border-radius: 8px; background: var(--color-white, #FFFFFF); color: inherit; box-sizing: border-box; }
+.field textarea { min-height: 112px; resize: vertical; }
+.check { display: flex; align-items: center; gap: 8px; }
+.preview { max-width: 100%; width: 160px; height: 160px; object-fit: contain; }
+.listItem { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--color-secondary, #AADCAB); padding: 16px 0; overflow-wrap: anywhere; }
+.notice { padding: 16px; border: 1px solid currentColor; border-radius: 8px; margin: 16px 0; overflow-wrap: anywhere; }
+.workspace button { cursor: pointer; }
+.workspace button:disabled { opacity: .6; cursor: wait; }
+.workspace :focus-visible { outline: 3px solid var(--color-aqua, #00C0A3); outline-offset: 3px; }
+@media (max-width: 768px) { .columns { grid-template-columns: minmax(0, 1fr); } .panel { padding: 16px; } }
 .center,
 .page {
   min-height: 100vh;

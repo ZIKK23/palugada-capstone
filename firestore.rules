@@ -64,12 +64,17 @@ service cloud.firestore {
     // ---------- produk & jasa ----------
     match /produk/{id} {
       allow read: if isActive() || isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
-      allow create: if isSuperadmin() || ownsBusiness(request.resource.data.get('business_id', null));
-      allow update: if isSuperadmin()
+      // Stok produk hanya boleh ditulis server, termasuk stok awal.
+      allow create: if (isSuperadmin() || ownsBusiness(request.resource.data.get('business_id', null)))
+        && !request.resource.data.keys().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price']);
+      allow update: if (isSuperadmin()
         || (ownsBusiness(resource.data.get('business_id', null))
             && request.resource.data.get('business_id', null) == resource.data.get('business_id', null))
-        || counterUpdate();
-      allow delete: if isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
+        || counterUpdate())
+        && !changed().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price']);
+      // Produk dengan saldo stok diarsipkan/nonaktifkan, tidak dihapus dari browser.
+      allow delete: if (isSuperadmin() || ownsBusiness(resource.data.get('business_id', null)))
+        && !resource.data.keys().hasAny(['stock_available', 'stock_reserved']);
     }
     match /jasa/{id} {
       allow read: if isActive() || isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
@@ -88,7 +93,9 @@ service cloud.firestore {
       // Penautan pemilik hanya lewat server (Fase 2), yang memastikan satu akun = satu toko.
       allow create: if isSuperadmin() && request.resource.data.get('owner_uid', null) == null;
       allow delete: if isSuperadmin();
-      allow update: if (isSuperadmin() || ownsBusiness(id))
+      allow update: if (isSuperadmin() || (ownsBusiness(id)
+          && !changed().hasAny(['business_name', 'business_phone', 'business_address', 'email', 'business_logo_url',
+               'payment_cash', 'payment_qris', 'qris_image_url', 'fulfillment_pickup', 'fulfillment_delivery'])))
         && !changed().hasAny(['owner_uid']);
     }
 

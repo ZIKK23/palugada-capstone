@@ -37,6 +37,9 @@ export interface ProdukItem {
   is_active: boolean;
   like_count?: number;
   clickCount?: number;
+  stock_available?: number;
+  stock_reserved?: number;
+  min_stock?: number;
   createdAt?: Date;
   updatedAt?: Date;
   deletedAt?: Date | null;
@@ -57,6 +60,12 @@ export interface Business {
   longitude: number | null;
   owner_name: string | null;
   owner_uid?: string | null;    // UID akun pemilik toko (null = belum ditautkan)
+  email?: string;
+  payment_cash?: boolean;
+  payment_qris?: boolean;
+  qris_image_url?: string;
+  fulfillment_pickup?: boolean;
+  fulfillment_delivery?: boolean;
   is_active: boolean;
   createdAt?: Date;
   updatedAt?: Date;

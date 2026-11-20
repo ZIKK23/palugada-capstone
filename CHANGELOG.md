@@ -4,6 +4,12 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-11-20 — Fase 3 Toko Saya
+
+- Seller bisa menambah, mengubah, mengaktifkan, dan menonaktifkan produk serta jasa milik tokonya. Toko Saya juga memuat pengaturan tunai, QRIS, ambil, dan antar.
+- Server memeriksa kepemilikan toko, menjaga saldo stok, dan menyimpan perubahan beserta audit dalam satu transaksi. Harga modal disimpan pada dokumen privat `produk/{id}/internal/finance`. Jika produk lama masih memiliki harga modal pada dokumen katalog, perubahan melalui Toko Saya memindahkannya ke dokumen privat.
+- Pembaruan ini mencakup kode dan rules dalam repository. Aktivasi seller, pemeriksaan rules aktif, serta uji alur tulis nonprod memerlukan kredensial Admin SDK proyek tersebut.
+
 ## 2026-11-12 — Asesmen persiapan dan startup lokal
 
 - Menambahkan lima dokumen di `docs/`: pemahaman proyek, asesmen repository, asesmen Firebase, keterlacakan kebutuhan, dan roadmap. Kesimpulan membedakan bukti kode, observasi terbatas, rencana, dan konflik dokumen.
