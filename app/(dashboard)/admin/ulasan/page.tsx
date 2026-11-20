@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { getAllReviews, deleteReview } from '@/lib/firestore/reviews';
+import { useEffect, useState } from 'react';
+import { getAllReviews } from '@/lib/firestore/reviews';
+import { adminMarketplaceRequest } from '@/lib/marketplace/client';
 import { getProdukById } from '@/lib/firestore/produk';
 import { getJasaById } from '@/lib/firestore/jasa';
 import type { ReviewItem } from '@/lib/firestore/types';
@@ -44,17 +45,18 @@ function formatDate(date: Date | null | undefined) {
 
 export default function AdminUlasanPage() {
   const [reviews, setReviews] = useState<ReviewWithItemName[]>([]);
-  const [filtered, setFiltered] = useState<ReviewWithItemName[]>([]);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('');
   const [filterRating, setFilterRating] = useState('');
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState<ReviewWithItemName | null>(null);
+  const [moderationReason, setModerationReason] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    let active = true;
+    async function loadData() {
     try {
       const raw = await getAllReviews();
 
@@ -84,31 +86,22 @@ export default function AdminUlasanPage() {
         item_name: nameMap.get(r.item_id) ?? r.item_id,
       }));
 
-      setReviews(enriched);
-      setFiltered(enriched);
+      if (active) setReviews(enriched);
+    } catch {
+      if (active) setToast({msg:'Ulasan belum dapat dimuat.',ok:false});
     } finally {
-      setLoading(false);
+      if (active) setLoading(false);
     }
+    }
+    void loadData();
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => { loadData(); }, [loadData]);
-
-  // Filter logic
-  useEffect(() => {
-    let result = reviews;
-    const q = search.trim().toLowerCase();
-    if (q) {
-      result = result.filter(
-        (r) =>
-          r.user_name.toLowerCase().includes(q) ||
-          r.comment.toLowerCase().includes(q) ||
-          r.item_name.toLowerCase().includes(q)
-      );
-    }
-    if (filterType) result = result.filter((r) => r.item_type === filterType);
-    if (filterRating) result = result.filter((r) => r.rating === Number(filterRating));
-    setFiltered(result);
-  }, [search, filterType, filterRating, reviews]);
+  const q = search.trim().toLowerCase();
+  const filtered = reviews.filter(review =>
+    (!filterType || review.item_type === filterType) &&
+    (!filterRating || review.rating === Number(filterRating)) &&
+    (!q || [review.user_name,review.comment,review.item_name].some(value=>value.toLowerCase().includes(q))));
 
   const showToast = (msg: string, ok: boolean) => {
     setToast({ msg, ok });
@@ -116,11 +109,11 @@ export default function AdminUlasanPage() {
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || moderationReason.trim().length < 5) return;
     setDeleting(true);
     try {
-      await deleteReview(deleteTarget.review_id);
-      showToast('Ulasan berhasil dihapus.', true);
+      await adminMarketplaceRequest('review', 'POST', { id: deleteTarget.review_id, reason: moderationReason });
+      showToast('Ulasan diarsipkan dari katalog.', true);
       setDeleteTarget(null);
       // Update local state tanpa re-fetch full
       setReviews((prev) => prev.filter((r) => r.review_id !== deleteTarget.review_id));
@@ -299,7 +292,7 @@ export default function AdminUlasanPage() {
                     <button
                       id={`ulasan-delete-${rev.review_id}`}
                       className={styles.btnDelete}
-                      onClick={() => setDeleteTarget(rev)}
+                      onClick={() => { setModerationReason(''); setDeleteTarget(rev); }}
                     >
                       <Trash2 size={12} /> Hapus
                     </button>
@@ -319,8 +312,9 @@ export default function AdminUlasanPage() {
             <p className={styles.modalDesc}>
               Ulasan dari <strong>{deleteTarget.user_name}</strong> untuk{' '}
               <strong>{deleteTarget.item_name}</strong> dengan rating{' '}
-              <strong>{deleteTarget.rating} bintang</strong> akan dihapus permanen.
+              <strong>{deleteTarget.rating} bintang</strong> akan disembunyikan dari katalog.
             </p>
+            <label>Alasan moderasi<textarea rows={3} maxLength={500} value={moderationReason} onChange={event => setModerationReason(event.target.value)} /></label>
             <div className={styles.modalActions}>
               <button className={styles.btnCancel} onClick={() => setDeleteTarget(null)} disabled={deleting}>
                 Batal
@@ -328,7 +322,7 @@ export default function AdminUlasanPage() {
               <button
                 className={styles.btnConfirmDelete}
                 onClick={handleDelete}
-                disabled={deleting}
+                disabled={deleting || moderationReason.trim().length < 5}
               >
                 {deleting ? 'Menghapus...' : 'Ya, Hapus'}
               </button>

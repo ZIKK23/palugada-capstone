@@ -2,7 +2,6 @@ import {
   collection,
   addDoc,
   getDocs,
-  deleteDoc,
   doc,
   query,
   where,
@@ -71,10 +70,6 @@ export async function getAllReviews(): Promise<ReviewItem[]> {
     list.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
     return list;
   }
-}
-
-export async function deleteReview(reviewId: string): Promise<void> {
-  await deleteDoc(doc(db, COLLECTION, reviewId));
 }
 
 export async function getUserReview(

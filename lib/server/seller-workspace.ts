@@ -33,7 +33,7 @@ function phone(value: unknown) {
 
 export function validateWorkspaceData(kind: string, input: Data, creating: boolean): Data {
   const allowed = kind === 'settings'
-    ? ['business_name','business_phone','business_address','email','business_logo_url','payment_cash','payment_qris','qris_image_url','fulfillment_pickup','fulfillment_delivery']
+    ? ['business_name','business_phone','business_address','email','business_logo_url','payment_cash','payment_qris','qris_image_url','fulfillment_pickup','fulfillment_delivery','delivery_fee']
     : kind === 'produk'
       ? ['product_name','product_description','product_price','category_id','thumbnail_url','is_active','min_stock','cost_price', ...(creating ? ['stock_available'] : [])]
       : ['service_name','service_description','minimum_price','maximum_price','price_type','availability_type','is_negotiable','category_id','thumbnail_url','is_active'];
@@ -44,8 +44,8 @@ export function validateWorkspaceData(kind: string, input: Data, creating: boole
     if (booleans.includes(key)) {
       if (typeof value !== 'boolean') throw new WorkspaceError(`${key} harus boolean.`);
       result[key] = value;
-    } else if (['stock_available','min_stock','cost_price','product_price','minimum_price','maximum_price'].includes(key)) {
-      result[key] = value === null && ['minimum_price','maximum_price'].includes(key) ? null : number(value,key,['stock_available','min_stock'].includes(key));
+    } else if (['stock_available','min_stock','cost_price','product_price','minimum_price','maximum_price','delivery_fee'].includes(key)) {
+      result[key] = value === null && ['minimum_price','maximum_price'].includes(key) ? null : number(value,key,['stock_available','min_stock','product_price','cost_price','delivery_fee'].includes(key));
     } else if (key.endsWith('image_url') || ['thumbnail_url','business_logo_url'].includes(key)) result[key] = image(value);
     else if (key === 'business_phone') result[key] = phone(value);
     else if (key === 'price_type') {
@@ -115,6 +115,7 @@ export async function sellerWorkspace(request: Request, kind: string) {
         if (!merged.payment_cash && !merged.payment_qris) throw new WorkspaceError('Aktifkan minimal satu metode pembayaran.');
         if (!merged.fulfillment_pickup && !merged.fulfillment_delivery) throw new WorkspaceError('Aktifkan minimal satu opsi pemenuhan.');
         if (merged.payment_qris && !merged.qris_image_url) throw new WorkspaceError('Gambar QRIS wajib diunggah.');
+        if (merged.fulfillment_delivery) number(merged.delivery_fee, 'Ongkir', true);
       } else {
         const nameKey = kind==='produk'?'product_name':'service_name';
         if (typeof merged[nameKey]!=='string' || String(merged[nameKey]).trim().length<3 || !merged.category_id) throw new WorkspaceError('Nama dan kategori wajib diisi.');
@@ -137,7 +138,13 @@ export async function sellerWorkspace(request: Request, kind: string) {
         tx.set(financeRef, { cost_price: requestedCost ?? oldCost ?? 0, updatedAt: now });
       }
       if (creating) {
-        tx.create(target,{...(kind==='produk'?{stock_available:0,stock_reserved:0,min_stock:0}:{price_type:'CONTACT_PROVIDER',availability_type:'ALWAYS_AVAILABLE',is_negotiable:false}),is_active:true,...catalogData,business_id:businessId,createdAt:now,updatedAt:now,deletedAt:null});
+        tx.create(target,{...(kind==='produk'?{stock_available:0,stock_reserved:0,min_stock:0,inventoryStartedAt:Date.now()}:{price_type:'CONTACT_PROVIDER',availability_type:'ALWAYS_AVAILABLE',is_negotiable:false}),is_active:true,...catalogData,business_id:businessId,createdAt:now,updatedAt:now,deletedAt:null});
+        if (kind === 'produk' && Number(catalogData.stock_available) > 0) {
+          tx.create(db.collection('stock_movements').doc(),{
+            business_id:businessId,actor_uid:session.uid,target:target.path,productId:target.id,
+            action:'initial',delta:catalogData.stock_available,before:0,after:catalogData.stock_available,createdAt:Date.now(),
+          });
+        }
       } else {
         tx.update(target, {
           ...catalogData,

@@ -1,8 +1,7 @@
-import React, { Suspense } from 'react';
-import Navbar from "@/components/shared/Navbar";
+import React from 'react';
+import BuyerNav from "@/components/marketplace/BuyerNav";
 import Footer from "@/components/shared/Footer";
 import { FavoritesProvider } from "@/context/FavoritesContext";
-import NavbarSearchEnhancer from "./NavbarSearchEnhancer";
 import "../styles/public-responsive.css";
 
 export default function PublicLayout({
@@ -14,10 +13,7 @@ export default function PublicLayout({
     <FavoritesProvider>
       <div className="davy-theme" style={{ minHeight: '100vh' }}>
         <div className="app-root">
-          <Suspense fallback={null}>
-            <NavbarSearchEnhancer />
-          </Suspense>
-          <Navbar />
+          <BuyerNav />
           {children}
           <Footer />
         </div>

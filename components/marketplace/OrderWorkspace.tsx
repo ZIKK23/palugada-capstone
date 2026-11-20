@@ -1,0 +1,156 @@
+'use client';
+import Image from 'next/image';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { compressToWebPBase64 } from '@/lib/imageUtils';
+import { marketplaceRequest } from '@/lib/marketplace/client';
+import { money, type Order } from '@/lib/marketplace/contracts';
+
+interface Detail {
+  order: Order;
+  qrisImage: string | null;
+  proof: string | null;
+  history: { id: string; action: string; reason: string | null; createdAt: number }[];
+}
+
+const paymentLabels = {
+  menunggu: 'Belum lunas', bukti_dikirim: 'Bukti dikirim', ditolak: 'Bukti ditolak', lunas: 'Lunas',
+  refund_pending: 'Menunggu pengembalian dana', dikembalikan: 'Dana dikembalikan',
+};
+const fulfillmentLabels = {
+  menunggu: 'Menunggu seller', diproses: 'Diproses', siap: 'Siap', dalam_pengantaran: 'Dalam pengantaran',
+  selesai: 'Selesai', dibatalkan: 'Dibatalkan', kedaluwarsa: 'Kedaluwarsa',
+};
+const actionLabels: Record<string,string> = {
+  dibuat:'Pesanan dibuat', bukti:'Bukti pembayaran dikirim', terima_qris:'Validasi QRIS',
+  tolak_qris:'Tolak bukti', catat_tunai:'Catat pembayaran tunai', proses:'Mulai proses', siap:'Tandai siap',
+  antar:'Mulai antar', selesai:'Selesaikan', batal:'Batalkan', refund:'Catat pengembalian dana', kedaluwarsa:'Tutup pesanan kedaluwarsa',
+};
+const date = (value: number) => new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(value);
+const day = (value: number) => new Date(value + 7 * 3_600_000).toISOString().slice(0,10);
+
+function actionsFor(order: Order, seller: boolean) {
+  const actions: string[] = [];
+  const fulfillment = order.fulfillmentStatus;
+  const payment = order.paymentStatus;
+  const expired = order.paymentDeadlineAt !== null && Date.now() >= order.paymentDeadlineAt
+    && ['menunggu','ditolak'].includes(payment) && fulfillment === 'menunggu';
+  if (expired) actions.push('kedaluwarsa');
+  if (!seller) return actions;
+  if (fulfillment === 'dibatalkan' && payment === 'refund_pending') return ['refund'];
+  if (['selesai','dibatalkan','kedaluwarsa'].includes(fulfillment)) return actions;
+  if (payment === 'bukti_dikirim') actions.push('terima_qris','tolak_qris');
+  if (fulfillment === 'menunggu' && (order.paymentMethod === 'tunai' || payment === 'lunas')) actions.push('proses');
+  if (fulfillment === 'diproses') actions.push('siap');
+  if (fulfillment === 'siap' && order.fulfillmentMethod === 'antar') actions.push('antar');
+  if (['siap','dalam_pengantaran'].includes(fulfillment) && payment === 'menunggu' && order.paymentMethod === 'tunai') actions.push('catat_tunai');
+  if (payment === 'lunas' && fulfillment === (order.fulfillmentMethod === 'antar' ? 'dalam_pengantaran' : 'siap')) actions.push('selesai');
+  actions.push('batal');
+  return actions;
+}
+
+export default function OrderWorkspace({ seller, selectedId, panel, row, actions }: {
+  seller?: boolean; selectedId?: string; panel: string; row: string; actions: string;
+}) {
+  const { user } = useAuth();
+  const [orders,setOrders] = useState<Order[]>([]);
+  const [selected,setSelected] = useState(selectedId ?? '');
+  const [detail,setDetail] = useState<Detail | null>(null);
+  const [error,setError] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [loaded,setLoaded] = useState(false);
+  const [filter,setFilter] = useState('');
+  const [search,setSearch] = useState('');
+  const [start,setStart] = useState('');
+  const [end,setEnd] = useState('');
+  const [reason,setReason] = useState('');
+  const [revision,setRevision] = useState(0);
+  const resource = seller ? 'seller-orders' : 'orders';
+  const detailUrl = `${resource}?id=${encodeURIComponent(selected)}`;
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    Promise.all([
+      marketplaceRequest<{orders: Order[]}>(resource),
+      selected ? marketplaceRequest<Detail>(detailUrl) : Promise.resolve(null),
+    ]).then(([list,order]) => {
+      if (active) { setOrders(list.orders); setDetail(order); setLoaded(true); }
+    }).catch(error => { if (active) { setError(error.message); setLoaded(true); } });
+    return () => { active = false; };
+  },[user,resource,selected,detailUrl,revision]);
+
+  const shown = detail?.order.id === selected ? detail : null;
+  const filtered = orders.filter(order => {
+    const date = day(order.createdAt);
+    const term = search.trim().toLowerCase();
+    return (!filter || order.fulfillmentStatus===filter) && (!start || date>=start) && (!end || date<=end)
+      && (!term || [order.id,order.address?.recipient,...order.items.map(item=>item.name)].some(text=>text?.toLowerCase().includes(term)));
+  });
+  async function perform(action: string, file?: File) {
+    setBusy(true);
+    setError('');
+    try {
+      let proof: string | undefined;
+      if (file) {
+        if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Gunakan gambar PNG, JPEG, atau WebP maksimal 5 MB.');
+        proof = await compressToWebPBase64(file,1000,.65);
+      }
+      await marketplaceRequest(detailUrl,'PATCH',{ action, reason, proof });
+      setReason('');
+      setRevision(value => value + 1);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Status gagal diperbarui.');
+    } finally { setBusy(false); }
+  }
+
+  return <>
+    {error && <p role="alert">{error}</p>}
+    {!loaded && !error && <p role="status">Memuat pesanan…</p>}
+    {loaded && <section className={panel}>
+      {seller && <>
+        <label>Status pemenuhan<select value={filter} onChange={event => setFilter(event.target.value)}>
+          <option value="">Semua status</option>{Object.entries(fulfillmentLabels).map(([value,label]) => <option value={value} key={value}>{label}</option>)}
+        </select></label>
+        <label>Cari di 50 pesanan terbaru<input value={search} placeholder="Nomor, produk, atau penerima" onChange={event=>setSearch(event.target.value)}/></label>
+        <div className={actions}>
+          <label>Mulai (WIB)<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label>
+          <label>Sampai (WIB)<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label>
+        </div>
+      </>}
+      {filtered.map(order => <div className={row} key={order.id}>
+        <div><strong>{order.businessName} · #{order.id.slice(0,8)}</strong><p>{date(order.createdAt)}</p><p>{fulfillmentLabels[order.fulfillmentStatus]} · {paymentLabels[order.paymentStatus]}</p></div>
+        <strong>{money(order.total)}</strong><button type="button" onClick={() => { setError(''); setSelected(order.id); setReason(''); }}>Detail</button>
+      </div>)}
+      {!filtered.length && <p>Tidak ada pesanan.</p>}
+    </section>}
+    {shown && <section className={panel}>
+      <h2>Pesanan #{shown.order.id.slice(0,8)}</h2>
+      <p>{fulfillmentLabels[shown.order.fulfillmentStatus]} · {paymentLabels[shown.order.paymentStatus]}</p>
+      {shown.order.items.map(item => <div className={row} key={item.productId}><span>{item.name} × {item.quantity}</span><span>{money(item.price * item.quantity)}</span></div>)}
+      {shown.order.fulfillmentMethod === 'antar' && shown.order.address
+        ? <p>Antar ke {shown.order.address.recipient} · {shown.order.address.phone} · {shown.order.address.address}</p>
+        : <p>Ambil di {shown.order.pickupAddress}</p>}
+      {Boolean(shown.order.discount) && <p>Promo {shown.order.promotion?.name} · Potongan {money(shown.order.discount ?? 0)}</p>}
+      <p>Ongkir {money(shown.order.deliveryFee)} · Total {money(shown.order.total)}</p>
+      {shown.order.paymentDeadlineAt && <p>Tenggat pembayaran {date(shown.order.paymentDeadlineAt)} WIB</p>}
+      {shown.qrisImage && ['menunggu','ditolak'].includes(shown.order.paymentStatus) && shown.order.fulfillmentStatus === 'menunggu'
+        && !actionsFor(shown.order, false).includes('kedaluwarsa') && <>
+          <Image src={shown.qrisImage} width={240} height={240} alt="QRIS toko" unoptimized style={{maxWidth:'100%',objectFit:'contain'}}/>
+          <label>Unggah bukti pembayaran<input type="file" disabled={busy} accept="image/png,image/jpeg,image/webp" onChange={event => {
+            const file = event.target.files?.[0];
+            if (file) void perform('bukti',file);
+            event.target.value = '';
+          }}/></label>
+        </>}
+      {shown.proof && <Image src={shown.proof} width={240} height={240} alt="Bukti pembayaran" unoptimized style={{maxWidth:'100%',objectFit:'contain'}}/>}
+      {seller && actionsFor(shown.order,true).some(action => ['batal','refund','tolak_qris'].includes(action))
+        && <label>Alasan untuk penolakan, pembatalan, atau refund<textarea value={reason} maxLength={500} onChange={event => setReason(event.target.value)}/></label>}
+      <div className={actions}>{actionsFor(shown.order,Boolean(seller)).map(action => <button type="button" key={action}
+        disabled={busy || (['batal','refund','tolak_qris'].includes(action) && reason.trim().length < 5)}
+        onClick={() => void perform(action)}>{actionLabels[action]}</button>)}</div>
+      <h3>Riwayat</h3>
+      <ul>{shown.history.map(item => <li key={item.id}>{date(item.createdAt)} · {actionLabels[item.action] ?? item.action}{item.reason ? ` · ${item.reason}` : ''}</li>)}</ul>
+    </section>}
+  </>;
+}

@@ -1,4 +1,7 @@
 .workspace { max-width: 1200px; margin: auto; padding: 32px 16px; color: var(--color-primary, #05472B); }
+.sales { display: grid; gap: 16px; margin-top: 24px; }
+.sales label { display: grid; gap: 8px; }
+.sales :is(button, select, textarea, input) { min-height: 44px; padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; }
 .workspaceHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .tabs { display: flex; gap: 8px; margin: 24px 0; flex-wrap: wrap; }
 .tabs button { padding: 12px 24px; border: 1px solid currentColor; border-radius: 8px; color: var(--color-primary, #05472B); background: var(--color-white, #FFFFFF); cursor: pointer; }

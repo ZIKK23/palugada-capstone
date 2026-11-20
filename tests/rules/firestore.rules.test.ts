@@ -103,6 +103,30 @@ describe('stok: hanya server', () => {
   });
 });
 
+describe('data marketplace', () => {
+  it('dokumen pesanan, bukti pembayaran, kontak, harga modal, serta jurnal melalui server saja', async () => {
+    const paths = [
+      ['orders', 'order-1'], ['orders', 'order-1', 'private', 'payment'],
+      ['contacts', 'c-1'], ['ledger_entries', 'entry-1'],
+    ];
+    await env.withSecurityRulesDisabled(async ctx => {
+      for (const [collection, ...segments] of paths) await setDoc(doc(ctx.firestore(), collection, ...segments), { business_id: 'toko-a' });
+    });
+    for (const [collection, ...segments] of paths) {
+      for (const db of [as.guest(), as.buyer(), as.sellerA(), as.superadmin()]) await assertFails(getDoc(doc(db, collection, ...segments)));
+    }
+  });
+  it('publik hanya dapat melihat kontak Ojek aktif', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'ojek', 'visible'), { active: true });
+      await setDoc(doc(ctx.firestore(), 'ojek', 'hidden'), { active: false });
+    });
+    await assertSucceeds(getDocs(query(collection(as.guest(), 'ojek'), where('active', '==', true))));
+    await assertFails(getDoc(doc(as.guest(), 'ojek', 'hidden')));
+    await assertFails(updateDoc(doc(as.superadmin(), 'ojek', 'visible'), { active: false }));
+  });
+});
+
 describe('users: role tidak bisa diubah dari browser', () => {
   it('pelanggan tidak bisa menaikkan role sendiri', async () => {
     await assertFails(updateDoc(doc(as.buyer(), 'users', BUYER), { role: 'superadmin' }));
@@ -252,10 +276,10 @@ describe('ulasan', () => {
     await assertFails(updateDoc(doc(as.buyer(), 'ulasan', 'r-buyer'), { item_id: 'p-b' }));
     await assertFails(updateDoc(doc(as.sellerA(), 'ulasan', 'r-buyer'), { rating: 1 }));
   });
-  it('hanya superadmin yang bisa menghapus ulasan', async () => {
+  it('hapus ulasan langsung ditolak untuk setiap role', async () => {
     await assertFails(deleteDoc(doc(as.buyer(), 'ulasan', 'r-buyer')));
     await assertFails(deleteDoc(doc(as.sellerA(), 'ulasan', 'r-buyer')));
-    await assertSucceeds(deleteDoc(doc(as.superadmin(), 'ulasan', 'r-buyer')));
+    await assertFails(deleteDoc(doc(as.superadmin(), 'ulasan', 'r-buyer')));
   });
 });
 

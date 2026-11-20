@@ -95,7 +95,7 @@ service cloud.firestore {
       allow delete: if isSuperadmin();
       allow update: if (isSuperadmin() || (ownsBusiness(id)
           && !changed().hasAny(['business_name', 'business_phone', 'business_address', 'email', 'business_logo_url',
-               'payment_cash', 'payment_qris', 'qris_image_url', 'fulfillment_pickup', 'fulfillment_delivery'])))
+               'payment_cash', 'payment_qris', 'qris_image_url', 'fulfillment_pickup', 'fulfillment_delivery', 'delivery_fee'])))
         && !changed().hasAny(['owner_uid']);
     }
 
@@ -121,8 +121,13 @@ service cloud.firestore {
         && changed().hasOnly(['rating', 'comment', 'updatedAt'])
         && request.resource.data.rating is int
         && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
-      // Moderasi: superadmin (alasan + audit menyusul di Fase 8).
-      allow delete: if isSuperadmin();
+      // Moderasi melalui server agar alasan dan audit tercatat.
+      allow delete: if false;
+    }
+
+    match /ojek/{id} {
+      allow read: if resource.data.active == true;
+      allow write: if false;
     }
 
     // ---------- seller_applications (Fase 2) ----------

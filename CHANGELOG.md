@@ -4,6 +4,16 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-11-20 — Storefront buyer dan alur marketplace lokal
+
+- Memindahkan pola beranda, navigasi desktop/ponsel, katalog, kartu, serta detail produk/jasa dari checkout Capstone-Banjarsari `59ae9f3`. Storefront memakai katalog, akun, ulasan, dan favorit Firebase PALUGADA serta ilustrasi kampanye dari proyek referensi.
+- Fase 4–5 menambahkan keranjang, checkout atomik per toko, ongkir tetap, QRIS, penjualan, refund manual, promo per pesanan, dan kontak buyer/vendor dengan riwayat pesanan.
+- Fase 6–7 menambahkan mutasi stok, stok minimum, pembelian bahan, estimasi penjualan 14 hari, buku besar, arus kas, dan harga modal privat.
+- Fase 8 menambahkan Marketplace & Ojek pada shell admin PALUGADA, direktori publik, metrik agregat 7/30/90 hari, dan audit moderasi ulasan.
+- Baseline Fase 3 `6bb7055` dan perbaikan privasi bundel `6f9d8b1` terverifikasi di `main`. Implementasi Fase 4–8 berada di branch lokal `feat/execute-marketplace-plan`.
+- Verifikasi lokal mencakup 91 tes Firestore/Auth Emulator, build Next.js, pemeriksaan TypeScript, dan smoke test 11 rute. Beranda diperiksa pada 1440 px. Beranda, katalog, detail produk, dan keranjang juga diperiksa pada 390 px tanpa overflow horizontal.
+- Fase 9 masih membutuhkan service account nonprod, rules dan indeks aktif, UAT dengan akun seller, scheduler tenggat, serta pemetaan pemilik untuk pengalihan menu katalog lama.
+
 ## 2026-11-20 — Fase 3 Toko Saya
 
 - Seller bisa menambah, mengubah, mengaktifkan, dan menonaktifkan produk serta jasa milik tokonya. Toko Saya juga memuat pengaturan tunai, QRIS, ambil, dan antar.

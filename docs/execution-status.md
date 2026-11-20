@@ -1,4 +1,33 @@
-# Status eksekusi plan ? 12 November 2026
+# Status eksekusi plan
+
+## 20 November 2026
+
+Baseline Fase 3 masuk GitHub `main` pada `6bb7055` setelah 76 tes emulator, TypeScript, lint berkas terkait, dan smoke test. Harga modal disimpan pada `produk/{id}/internal/finance` dan hanya dikembalikan oleh API seller setelah pemeriksaan kepemilikan.
+
+Storefront mengambil pola beranda, katalog, detail, dan navigasi responsif serta ilustrasi `public/illustrations/banjarsari-market.png` dari Capstone-Banjarsari `59ae9f3`. Firebase PALUGADA tetap digunakan untuk katalog, login, favorit, ulasan, dan transaksi. Login, registrasi, profil, dan shell admin yang digunakan sebelumnya tetap berlaku.
+
+| Tahap | Implementasi lokal |
+|---|---|
+| Fase 4 | Keranjang dan alamat, pesanan terpisah per toko, guard akun/toko, reservasi stok, serta retry idempoten. QRIS diberi 24 jam untuk mengirim bukti. Bukti yang masuk menunggu validasi seller. Refund dicatat setelah pengembalian manual. |
+| Fase 5 | Promo nominal atau persen per produk dan toko. Pilihan dan total diverifikasi ulang saat checkout. Kontak ditautkan berdasarkan toko, nomor telepon, atau UID, serta menampilkan riwayat pesanan. |
+| Fase 6 | Saldo produk dan cadangan, mutasi, penyesuaian dengan alasan, pembelian satu bahan per catatan, dan penerimaan idempoten. Forecast memakai penjualan selesai dalam 14 hari kalender WIB terakhir. Histori kurang dari 14 hari diberi label estimasi awal. |
+| Fase 7 | Buku besar dan arus kas untuk pembayaran, pembelian, refund, serta pengeluaran manual. Pendapatan operasional diakui saat pesanan selesai. Estimasi laba disembunyikan jika ada harga modal yang belum tercatat. Biaya pembelian bahan dicatat sebagai kas keluar saat penerimaan. |
+| Fase 8 | Direktori Ojek, metrik agregat, dan moderasi ulasan dengan alasan pada shell admin PALUGADA. GMV memakai nilai produk pesanan lunas setelah promo, di luar ongkir dan pesanan batal/kedaluwarsa. |
+
+Data internal mencakup `checkout_requests`, `orders/{id}/private`, riwayat pesanan, pengenal kontak, operasi inventaris, jurnal, dan arsip moderasi. Endpoint memverifikasi token, peran, dan kepemilikan yang relevan. Rules sumber dan indeks dicatat pada repository.
+
+Pada snapshot ini, 91 tes lulus pada Firestore/Auth Emulator. Build Next.js lulus dan 47 manifest penelusuran bundel mengecualikan file environment, kredensial, dan laporan. Smoke test memeriksa rute halaman HTTP 200 dan endpoint privat tanpa sesi HTTP 401. Edge memverifikasi beranda 1440 px dan empat halaman buyer 390 px.
+
+Lint untuk berkas yang diubah lulus tanpa error maupun warning. Lint seluruh repository masih melaporkan 40 error dan 57 warning di berkas di luar perubahan. Perbaikan bundel lokal masuk `main` pada `6f9d8b1`. Kode Fase 4–8 tetap di branch kerja untuk peninjauan.
+
+### Gerbang menuju rilis
+
+- `FIREBASE_SERVICE_ACCOUNT_PATH` untuk `palugada-nonprod` belum menunjuk file yang tersedia. UAT seller dan penulisan lewat backend nonprod menunggu file tersebut.
+- Publikasi rules dan indeks memerlukan akses proyek Firebase. Seller perlu menautkan data katalog lama dan mencatat saldo sebelum checkout tersedia. CRUD admin lama masih melayani katalog lama sampai kepemilikan data dan alur seller tervalidasi.
+- Scheduler perlu memanggil `GET /api/maintenance/expire-orders` dengan `Authorization: Bearer` berisi `CRON_SECRET`. Maksimal 50 pesanan diproses per panggilan. Pesanan QRIS dengan bukti yang sudah dikirim menunggu keputusan seller.
+- Katalog menambah kartu yang ditampilkan bertahap di browser. Paginasi pada query Firestore, UAT browser seller, serta backup dan rollback untuk rilis produksi masih terbuka.
+
+## 12 November 2026
 
 Branch: `feat/execute-marketplace-plan`. Perubahan lokal, tidak ada push. Dokumen asesmen awal tetap merepresentasikan snapshot baseline sebelum implementasi ini.
 

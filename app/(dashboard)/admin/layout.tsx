@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import styles from './admin.module.css';
 import {
@@ -18,6 +19,7 @@ import {
   Menu,
   X,
   UserPlus,
+  Bike,
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -32,11 +34,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       else if (role !== 'superadmin') router.replace('/');
     }
   }, [user, role, loading, router]);
-
-  // Close sidebar on route change
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, []);
 
   if (loading || !user || role !== 'superadmin') {
     return (
@@ -54,6 +51,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const NAV_ITEMS = [
     { href: '/admin', icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
     { href: '/admin/pengajuan', icon: <UserPlus size={18} />, label: 'Pengajuan Seller' },
+    { href: '/admin/marketplace', icon: <Bike size={18} />, label: 'Marketplace & Ojek' },
     { href: '/admin/umkm', icon: <Store size={18} />, label: 'UMKM/Penyedia Jasa' },
     { href: '/admin/produk', icon: <Package size={18} />, label: 'Produk' },
     { href: '/admin/jasa', icon: <Wrench size={18} />, label: 'Jasa' },
@@ -119,7 +117,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* User info + logout */}
         <div className={styles.sidebarBottom}>
-          <a
+          <Link
             href="/"
             className={styles.navItem}
             id="admin-nav-laman-user"
@@ -127,7 +125,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           >
             <span className={styles.navIcon}><Home size={18} /></span>
             Laman User
-          </a>
+          </Link>
           <div className={styles.userInfo}>
             <div className={styles.userAvatar}>
               {user.email?.[0]?.toUpperCase() ?? 'A'}

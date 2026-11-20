@@ -66,6 +66,7 @@ export interface Business {
   qris_image_url?: string;
   fulfillment_pickup?: boolean;
   fulfillment_delivery?: boolean;
+  delivery_fee?: number;
   is_active: boolean;
   createdAt?: Date;
   updatedAt?: Date;

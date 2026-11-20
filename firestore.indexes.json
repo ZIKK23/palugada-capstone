@@ -1,4 +1,34 @@
 {
-  "indexes": [],
+  "indexes": [
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "buyerId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
+    ]},
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "businessId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
+    ]},
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "contactId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
+    ]},
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "fulfillmentStatus", "order": "ASCENDING" }, { "fieldPath": "paymentStatus", "order": "ASCENDING" },
+      { "fieldPath": "paymentDeadlineAt", "order": "ASCENDING" }
+    ]},
+    { "collectionGroup": "purchases", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "business_id", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
+    ]},
+    { "collectionGroup": "stock_movements", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "business_id", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
+    ]},
+    { "collectionGroup": "stock_movements", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "business_id", "order": "ASCENDING" }, { "fieldPath": "action", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "ASCENDING" }
+    ]},
+    { "collectionGroup": "ledger_entries", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "business_id", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
+    ]},
+    { "collectionGroup": "bisnis", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "is_active", "order": "ASCENDING" }, { "fieldPath": "owner_uid", "order": "ASCENDING" }
+    ]}
+  ],
   "fieldOverrides": []
 }

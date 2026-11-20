@@ -63,6 +63,19 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 
 ## 5. Fase pengerjaan
 
+### Progres 20 November 2026
+
+| Tahap | Progres |
+|---|---|
+| Fase 3 | Baseline lulus pengujian dan masuk `main` pada `6bb7055`. |
+| Tampilan buyer | Beranda, katalog, navigasi responsif, dan detail mengikuti Capstone-Banjarsari `59ae9f3`. Firebase PALUGADA tetap menjadi sumber data. |
+| Fase 4–5 | Keranjang, checkout per toko, pembayaran, pesanan, promo, dan kontak tersedia di branch lokal. |
+| Fase 6–7 | Mutasi, pembelian, forecast, dan buku besar tersedia di branch lokal. |
+| Fase 8 | Ojek, metrik marketplace, dan audit moderasi tersedia di shell admin lama. Menu operasional katalog legacy dipertahankan hingga kepemilikan dan alur seller tervalidasi. |
+| Fase 9 | Build, pemeriksaan responsif, dan emulator lokal dilakukan. Aktivasi rules/indeks, scheduler, UAT nonprod, paginasi Firestore katalog, dan rilis produksi masih terbuka. |
+
+Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
+
 Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang ditandai mandiri.
 
 ### Fase 0 — Fondasi lingkungan
