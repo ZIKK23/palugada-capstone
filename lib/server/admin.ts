@@ -5,6 +5,8 @@ import { parseEnv } from 'node:util';
 import { cert, getApp, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { managedSecret } from '@/lib/edge/secrets';
+import { emulatorHost } from '@/lib/firebase-emulator';
 
 // ============================================================
 // Firebase Admin SDK (khusus server: Route Handler, Server Action, skrip).
@@ -20,15 +22,18 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 // ============================================================
 
 function readServerEnv(key: string): string | undefined {
+  if (process.env[key]) return process.env[key];
   const envFile = `.env.${process.env.FIREBASE_ENV ?? 'nonprod'}`;
   if (existsSync(/* turbopackIgnore: true */ envFile)) {
     const value = parseEnv(readFileSync(/* turbopackIgnore: true */ envFile, 'utf8'))[key];
     if (value) return value;
   }
-  return process.env[key] || undefined;
+  return undefined;
 }
 
-function loadServiceAccount(): ServiceAccount & { project_id?: string } {
+type AdminAccount = ServiceAccount & { project_id?: string };
+
+function loadServiceAccount(): AdminAccount {
   const json = readServerEnv('FIREBASE_SERVICE_ACCOUNT_JSON');
   const path = readServerEnv('FIREBASE_SERVICE_ACCOUNT_PATH');
 
@@ -45,10 +50,14 @@ function loadServiceAccount(): ServiceAccount & { project_id?: string } {
   );
 }
 
-function createAdminApp(): App {
+function createAdminApp(account?: AdminAccount): App {
   if (getApps().length > 0) return getApp();
+  if (emulatorHost('FIRESTORE_EMULATOR_HOST') && emulatorHost('FIREBASE_AUTH_EMULATOR_HOST')) {
+    return initializeApp({projectId:'demo-palugada'});
+  }
 
-  const account = loadServiceAccount();
+  if (!account && process.env.NODE_ENV === 'production') throw new Error('Firebase Admin belum diinisialisasi.');
+  account ??= loadServiceAccount();
   const accountProject = account.projectId ?? account.project_id;
   const clientProject = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 
@@ -60,6 +69,12 @@ function createAdminApp(): App {
   }
 
   return initializeApp({ credential: cert(account), projectId: accountProject });
+}
+
+export async function prepareAdmin(): Promise<void> {
+  if (getApps().length) return;
+  const secret = await managedSecret('FIREBASE_SERVICE_ACCOUNT_JSON');
+  createAdminApp(secret ? JSON.parse(secret) : undefined);
 }
 
 // Inisialisasi malas: kredensial baru dibaca saat pertama kali dipakai,

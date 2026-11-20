@@ -1,4 +1,4 @@
-import {
+import { db,
   collection,
   getDocs,
   query,
@@ -8,8 +8,7 @@ import {
   updateDoc,
   increment,
   Timestamp,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+} from '@/lib/firestore/client';
 import type { ProdukItem, ServiceItem, Business, Category } from './types';
 
 // ============================================================
@@ -37,7 +36,8 @@ function toProdukItem(id: string, data: Record<string, unknown>): ProdukItem {
     category_id:        (data.category_id as string) || '',
     product_name:       (data.product_name as string) || '',
     product_description:(data.product_description as string) ?? null,
-    product_price:      (data.product_price as number) || 0,
+    product_price_available: typeof data.product_price === 'number' && Number.isFinite(data.product_price) && data.product_price >= 0,
+    product_price:      typeof data.product_price === 'number' && Number.isFinite(data.product_price) && data.product_price >= 0 ? data.product_price : 0,
     slug:               (data.slug as string) || '',
     whatsapp_number:    (data.whatsapp_number as string) ?? null,
     marketplace:        (data.marketplace as string) ?? null,
@@ -46,7 +46,7 @@ function toProdukItem(id: string, data: Record<string, unknown>): ProdukItem {
     is_active:          (data.is_active as boolean) ?? true,
     like_count:         typeof data.like_count === 'number' ? data.like_count : (data.favorite_count as number) || 0,
     clickCount:         typeof data.clickCount === 'number' ? data.clickCount : 0,
-    stock_available:    typeof data.stock_available === 'number' ? data.stock_available : undefined,
+    stock_available:    typeof data.stock_available === 'number' && Number.isInteger(data.stock_available) && data.stock_available >= 0 ? data.stock_available : undefined,
     createdAt:          toDate(data.createdAt),
     updatedAt:          toDate(data.updatedAt),
     deletedAt:          data.deletedAt ? toDate(data.deletedAt) : null,

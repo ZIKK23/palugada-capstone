@@ -1,5 +1,4 @@
-import { doc, updateDoc, increment, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, doc, updateDoc, increment, getDoc } from '@/lib/firestore/client';
 
 const STORAGE_KEY_PRODUCTS = 'banjarsari_fav_products';
 const STORAGE_KEY_SERVICES = 'banjarsari_fav_services';

@@ -4,13 +4,14 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import type { Session } from '@/lib/server/session';
 import type { CheckoutSelection } from '@/lib/marketplace/contracts';
+import { exchangeFirestore, type FirestoreRequest } from '@/lib/firestore/wire';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 if (!host || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Gunakan emulator Firestore lokal.');
 const app = initializeApp({projectId:'demo-palugada'},'marketplace-test');
 const db = getFirestore(app);
-vi.mock('@/lib/server/admin',() => ({adminDb:()=>db,adminAuth:()=>getAuth(app)}));
-const { checkout, setCartItem, saveAddress } = await import('@/lib/server/marketplace');
+vi.mock('@/lib/server/admin',() => ({adminDb:()=>db,adminAuth:()=>getAuth(app),prepareAdmin:async()=>{}}));
+const { checkout, previewCheckout, setCartItem, saveAddress } = await import('@/lib/server/marketplace');
 const { updateOrder, orderDetail, expireOverdueOrders } = await import('@/lib/server/orders');
 const { savePromotion } = await import('@/lib/server/seller-promotions');
 const { listContacts, saveContact } = await import('@/lib/server/seller-contacts');
@@ -44,7 +45,75 @@ beforeEach(async () => {
 });
 afterAll(() => deleteApp(app));
 
+describe('Firestore Edge transport', () => {
+  it('reads active items and applies Security Rules and timestamp transforms with a user token', async () => {
+    const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+    if (!authHost || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(authHost)) throw new Error('Gunakan emulator Auth lokal.');
+    const project = 'demo-palugada';
+    const signup = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=emulator`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email:`wire-${crypto.randomUUID()}@example.invalid`,password:crypto.randomUUID(),returnSecureToken:true}),
+    });
+    expect(signup.ok).toBe(true);
+    const { idToken, localId, email } = await signup.json();
+    const originalFetch = globalThis.fetch;
+    const emulatorFetch = vi.spyOn(globalThis,'fetch').mockImplementation((url,options)=>{
+      if (typeof url !== 'string' || !url.startsWith('https://firestore.googleapis.com/v1/')) {
+        throw new Error('Permintaan tes harus menuju emulator Firestore.');
+      }
+      return originalFetch(url.replace('https://firestore.googleapis.com',`http://${host}`),options);
+    });
+
+    try {
+      const catalog = await exchangeFirestore(project,{
+        operation:'query',collection:'produk',clauses:[{kind:'where',field:'is_active',value:{booleanValue:true}}],
+      });
+      expect(catalog.documents).toHaveLength(2);
+      await expect(exchangeFirestore(project,{operation:'get',collection:'users',id:'admin'},idToken))
+        .rejects.toMatchObject({status:403});
+      const newUser: FirestoreRequest = {
+        operation:'write',collection:'users',id:localId,mode:'create',
+        fields:{email:{stringValue:email},role:{stringValue:'pelanggan'}},
+        transforms:[
+          {fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'},
+          {fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'},
+        ],
+      };
+      await expect(exchangeFirestore(project,newUser,idToken)).resolves.toMatchObject({ok:true});
+      await exchangeFirestore(project,{
+        operation:'write',collection:'users',id:localId,mode:'merge',
+        fields:{displayName:{stringValue:'Pembeli Tes'}},transforms:[{fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}],
+      },idToken);
+      const profile = await exchangeFirestore(project,{operation:'get',collection:'users',id:localId},idToken);
+      expect(profile.document?.fields).toMatchObject({
+        displayName:{stringValue:'Pembeli Tes'},role:{stringValue:'pelanggan'},updatedAt:{timestampValue:expect.any(String)},
+      });
+      await expect(exchangeFirestore(project,{
+        operation:'write',collection:'users',id:localId,mode:'merge',
+        fields:{role:{stringValue:'superadmin'}},transforms:[],
+      },idToken)).rejects.toMatchObject({status:403});
+    } finally { emulatorFetch.mockRestore(); }
+  });
+});
+
 describe('marketplace order transactions', () => {
+  it('quotes current choices without reserving stock and rejects a foreign delivery address',async () => {
+    await setCartItem('buyer-a','p-a',1);
+    const address = await saveAddress('buyer-a',{label:'Rumah',recipient:'Pembeli',phone:'081234567890',address:'Jl. Banjarsari No. 11'});
+    const quote = await previewCheckout('buyer-a',{selections:[group('shop-a','qris','antar',address.id)]});
+    expect(quote).toMatchObject({total:7000,shops:[{
+      payment:'qris',fulfillment:'antar',address:{id:address.id},subtotal:5000,deliveryFee:2000,total:7000,
+    }]});
+    const foreign = await saveAddress('buyer-b',{label:'Rumah',recipient:'Pembeli',phone:'081234567890',address:'Jl. Banjarsari No. 12'});
+    await expect(previewCheckout('buyer-a',{selections:[group('shop-a','qris','antar',foreign.id)]})).rejects.toMatchObject({status:409});
+    const [orders,product,cart] = await Promise.all([
+      db.collection('orders').get(),db.doc('produk/p-a').get(),db.doc('users/buyer-a/cart_items/p-a').get(),
+    ]);
+    expect(orders.empty).toBe(true);
+    expect(product.data()).toMatchObject({stock_available:1,stock_reserved:0});
+    expect(cart.get('quantity')).toBe(1);
+  });
+
   it('reserves the last unit for only one concurrent checkout and deduplicates retries',async () => {
     await Promise.all([setCartItem('buyer-a','p-a',1),setCartItem('buyer-b','p-a',1)]);
     const results = await Promise.allSettled([checkout('buyer-a',attempt('buyer-a')),checkout('buyer-b',attempt('buyer-b'))]);

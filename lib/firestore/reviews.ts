@@ -1,4 +1,4 @@
-import {
+import { db,
   collection,
   addDoc,
   getDocs,
@@ -9,8 +9,7 @@ import {
   serverTimestamp,
   Timestamp,
   limit,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+} from '@/lib/firestore/client';
 import type { ReviewItem } from './types';
 
 const COLLECTION = 'ulasan';
@@ -103,7 +102,7 @@ export async function updateReview(
   reviewId: string,
   updates: { rating: number; comment: string }
 ): Promise<void> {
-  const { updateDoc } = await import('firebase/firestore');
+  const { updateDoc } = await import('@/lib/firestore/client');
   await updateDoc(doc(db, COLLECTION, reviewId), {
     rating: updates.rating,
     comment: updates.comment,

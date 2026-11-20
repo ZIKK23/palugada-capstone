@@ -1,17 +1,11 @@
-'use client';
+﻿'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
-
-import type { UserRole } from '@/lib/firestore/types';
-
-type Role = UserRole | null;
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ACCOUNT_EVENT, accountSession, signOutAccount, type AccountUser } from '@/lib/account/client';
 
 interface AuthContextType {
-  user: User | null;
-  role: Role;
+  user: AccountUser | null;
+  role: AccountUser['role'] | null;
   photoURL: string | null;
   displayName: string | null;
   loading: boolean;
@@ -19,87 +13,49 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType>({
-  user: null,
-  role: null,
-  photoURL: null,
-  displayName: null,
-  loading: true,
-  logout: async () => {},
+  user:null,role:null,photoURL:null,displayName:null,loading:true,logout:async () => {},
 });
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser]               = useState<User | null>(null);
-  const [role, setRole]               = useState<Role>(null);
-  const [photoURL, setPhotoURL]       = useState<string | null>(null);
-  const [displayName, setDisplayName] = useState<string | null>(null);
-  const [loading, setLoading]         = useState(true);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user,setUser] = useState<AccountUser | null>(null);
+  const [loading,setLoading] = useState(true);
 
   useEffect(() => {
-    let unsubsDoc: (() => void) | null = null;
-
-    const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (unsubsDoc) {
-        unsubsDoc();
-        unsubsDoc = null;
+    let active = true;
+    let sequence = 0;
+    async function update() {
+      const current = ++sequence;
+      try {
+        const next = await accountSession();
+        if (active && current===sequence) setUser(previous =>
+          JSON.stringify(previous)===JSON.stringify(next) ? previous : next);
+      } catch {
+        // Keep the existing view if upstream is temporarily unavailable.
+      } finally {
+        if (active && current===sequence) setLoading(false);
       }
-
-      if (firebaseUser) {
-        setUser(firebaseUser);
-        setDisplayName(firebaseUser.displayName);
-        setPhotoURL(firebaseUser.photoURL);
-
-        // Subscribe realtime ke Firestore users/{uid}
-        const userDocRef = doc(db, 'users', firebaseUser.uid);
-        unsubsDoc = onSnapshot(userDocRef, (snap) => {
-          if (snap.exists()) {
-            const data = snap.data();
-            setRole((data.role as Role) || 'pelanggan');
-            // Rules membaca role dari token. Jika server baru mengubah role
-            // (migrasi, persetujuan seller), muat ulang token agar langsung berlaku.
-            firebaseUser.getIdTokenResult().then((t) => {
-              // Pelanggan tanpa claim tidak perlu: hak aksesnya sama.
-              const stale = t.claims.role !== data.role
-                || (data.role === 'seller' && t.claims.business_id !== data.business_id);
-              if (data.role && data.role !== 'pelanggan' && stale) {
-                firebaseUser.getIdToken(true).catch(() => {});
-              }
-            }).catch(() => {});
-            if (data.photoURL) setPhotoURL(data.photoURL);
-            if (data.displayName) setDisplayName(data.displayName);
-          } else {
-            setRole('pelanggan');
-          }
-          setLoading(false);
-        }, (err) => {
-          console.error('[AuthContext] Error listening to user doc:', err);
-          setRole('pelanggan');
-          setLoading(false);
-        });
-      } else {
-        setUser(null);
-        setRole(null);
-        setPhotoURL(null);
-        setDisplayName(null);
-        setLoading(false);
-      }
-    });
-
+    }
+    const updateVisible = () => { if (document.visibilityState==='visible') void update(); };
+    void update();
+    const timer = window.setInterval(updateVisible,30_000);
+    window.addEventListener(ACCOUNT_EVENT,update);
+    document.addEventListener('visibilitychange',updateVisible);
     return () => {
-      unsubscribeAuth();
-      if (unsubsDoc) unsubsDoc();
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener(ACCOUNT_EVENT,update);
+      document.removeEventListener('visibilitychange',updateVisible);
     };
   }, []);
 
   const logout = async () => {
-    await signOut(auth);
+    await signOutAccount();
     setUser(null);
-    setRole(null);
-    setPhotoURL(null);
-    setDisplayName(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, photoURL, displayName, loading, logout }}>
+    <AuthContext.Provider value={{user,role:user?.role ?? null,photoURL:user?.photoURL ?? null,
+      displayName:user?.displayName ?? null,loading,logout}}>
       {children}
     </AuthContext.Provider>
   );

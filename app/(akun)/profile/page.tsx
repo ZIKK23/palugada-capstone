@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { updateProfile } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { notifyAccount } from '@/lib/account/client';
 import { useAuth } from '@/context/AuthContext';
 import { getUserDocument, updateUserDocument } from '@/lib/auth';
 import { compressToWebPBase64, estimateBase64SizeKB } from '@/lib/imageUtils';
@@ -108,8 +107,8 @@ export default function ProfilePage() {
     try {
       await logout();
       router.replace('/login');
-    } catch (err) {
-      console.error('Gagal keluar:', err);
+    } catch {
+      setError('Gagal keluar. Silakan coba lagi.');
     }
   };
 
@@ -120,7 +119,7 @@ export default function ProfilePage() {
     setSuccess('');
     setPending(true);
 
-    if (!auth.currentUser) {
+    if (!user) {
       setError('Sesi Anda telah kedaluwarsa. Silakan masuk kembali.');
       setPending(false);
       return;
@@ -128,7 +127,7 @@ export default function ProfilePage() {
 
     try {
       // 1. Simpan langsung ke Firestore dokumen users/{uid} sebagai teks Base64 WebP (tanpa Storage)
-      await updateUserDocument(auth.currentUser.uid, {
+      await updateUserDocument(user.uid, {
         displayName,
         photoURL,
         alamat,
@@ -136,16 +135,7 @@ export default function ProfilePage() {
         noTelepon,
       });
 
-      // 2. Sinkronkan ke Firebase Auth Profile jika URL bukan Base64 panjang (misal URL Google), atau displayName
-      try {
-        await updateProfile(auth.currentUser, {
-          displayName: displayName || null,
-          photoURL: photoURL.startsWith('http') ? photoURL : null,
-        });
-      } catch (authErr) {
-        console.warn('[ProfilePage] Auth sync notice:', authErr);
-      }
-
+      notifyAccount();
       setSuccess('Profil Anda berhasil diperbarui.');
     } catch (err: unknown) {
       console.error('Error updating profile:', err);
@@ -230,7 +220,7 @@ export default function ProfilePage() {
               onClick={handleLogout}
               className={styles.logoutBtn}
             >
-              Keluar Akun ↗
+              Keluar Akun
             </button>
           </div>
 

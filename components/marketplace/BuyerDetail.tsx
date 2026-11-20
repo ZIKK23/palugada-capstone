@@ -32,7 +32,10 @@ export default function BuyerDetail({ product,service,business }: DetailProps) {
   const id = product ? product.product_id : service!.service_id;
   const name = product ? product.product_name : service!.service_name;
   const description = product ? product.product_description : service!.service_description;
-  const price = product ? money(product.product_price) : getServicePriceDisplay(service!);
+  const price = product
+    ? product.product_price_available === false ? 'Tanyakan harga' : money(product.product_price)
+    : getServicePriceDisplay(service!);
+  const canOrder = product && product.product_price_available !== false && (product.stock_available ?? 0)>0;
   const businessName = business?.business_name ?? 'UMKM Banjarsari';
   const phone = (item.whatsapp_number || business?.business_phone || '').replace(/\D/g,'').replace(/^08/,'628');
   const whatsapp = /^62[0-9]{8,13}$/.test(phone) ? `https://wa.me/${phone}?text=${encodeURIComponent(`Halo, saya ingin menanyakan ${name} dari ${businessName} di PALUGADA.`)}` : null;
@@ -61,10 +64,11 @@ export default function BuyerDetail({ product,service,business }: DetailProps) {
         {business && <Link className={styles.businessLink} href={`/bisnis/${encodeURIComponent(business.business_id)}`}>
           <Store size={22} aria-hidden/><span>{businessName}</span>
         </Link>}
-        {product && Boolean(product.stock_available) && <>
+        {canOrder && <>
           <label className={styles.quantity}>Jumlah<input type="number" min={1} max={Math.min(product.stock_available ?? 0,99)} value={quantity} onChange={event=>setQuantity(Number(event.target.value))}/></label>
           <AddToCart product={product} quantity={quantity}/>
         </>}
+        {product && product.stock_available === undefined && <p>Ketersediaan belum tercatat. Hubungi penjual untuk mengecek stok.</p>}
         {product && product.stock_available === 0 && <p>Stok untuk checkout habis.</p>}
         <div className={styles.detailActions}>
           {whatsapp && <a href={whatsapp} className={styles.outline} target="_blank" rel="noopener noreferrer" onClick={()=>{

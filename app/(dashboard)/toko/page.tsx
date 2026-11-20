@@ -2,8 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { accountFetch, passwordReset } from '@/lib/account/client';
 import { compressToWebPBase64 } from '@/lib/imageUtils';
 import styles from './toko.module.css';
 
@@ -20,9 +19,7 @@ const defaults:Record<Kind,Form>={
 const labels:Record<string,string>={product_name:'Nama produk',product_description:'Deskripsi produk',product_price:'Harga jual (Rp)',category_id:'Kategori',thumbnail_url:'Foto',is_active:'Tampilkan di katalog',stock_available:'Stok awal',min_stock:'Batas stok minimum',cost_price:'Harga modal (Rp)',service_name:'Nama jasa',service_description:'Deskripsi jasa',minimum_price:'Harga / minimum (Rp)',maximum_price:'Harga maksimum (Rp)',price_type:'Tipe harga',availability_type:'Ketersediaan',is_negotiable:'Dapat dinegosiasikan',business_name:'Nama usaha',business_phone:'WhatsApp usaha',business_address:'Alamat usaha',email:'Email usaha',business_logo_url:'Logo usaha',payment_cash:'Pembayaran tunai',payment_qris:'Pembayaran QRIS',qris_image_url:'Gambar QRIS',fulfillment_pickup:'Ambil di toko',fulfillment_delivery:'Diantar',delivery_fee:'Ongkir tetap (Rp)'};
 const choices:Record<string,Record<string,string>>={price_type:{CONTACT_PROVIDER:'Hubungi penyedia',FIXED:'Tetap',STARTING_FROM:'Mulai dari',RANGE:'Rentang'},availability_type:{ALWAYS_AVAILABLE:'Selalu tersedia',BY_SCHEDULE:'Sesuai jadwal',BY_REQUEST:'Sesuai permintaan',TEMPORARILY_UNAVAILABLE:'Sementara tidak tersedia'}};
 async function api(kind:Kind,method='GET',body?:Record<string,unknown>){
-  if(!auth.currentUser) throw new Error('Silakan login kembali.');
-  const token=await auth.currentUser.getIdToken();
-  const response=await fetch(`/api/seller/${kind}`,{method,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+  const response=await accountFetch(`/api/seller/${kind}`,{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   const result=await response.json();if(!response.ok) throw new Error(result.error||'Permintaan gagal.');return result;
 }
 export default function TokoSayaPage(){
@@ -52,7 +49,7 @@ export default function TokoSayaPage(){
     const body:Record<string,unknown>={...form};if(editing){body.id=editing;delete body.stock_available;}
     await api(kind,kind==='settings'||editing?'PATCH':'POST',body);setMessage('Perubahan berhasil disimpan.');resetForm();setReload(n=>n+1);
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan.');}finally{setBusy(false);}}
-  async function resetPassword(){setError('');try{if(!auth.currentUser?.email)throw new Error('Email akun tidak tersedia.');await sendPasswordResetEmail(auth,auth.currentUser.email);setMessage('Tautan reset password dikirim ke email akun Anda.');}catch(e){setError(e instanceof Error?e.message:'Gagal mengirim tautan.');}}
+  async function resetPassword(){setError('');try{await passwordReset();setMessage('Tautan reset password dikirim ke email akun Anda.');}catch(e){setError(e instanceof Error?e.message:'Gagal mengirim tautan.');}}
   return <main className={styles.workspace}>
     <header className={styles.workspaceHead}><h1 className={styles.title}>Toko Saya</h1><div className={styles.actions}><Link href="/toko/penjualan" className={styles.ghostBtn}>Penjualan</Link><Link href="/toko/promo" className={styles.ghostBtn}>Promo</Link><Link href="/toko/kontak" className={styles.ghostBtn}>Kontak</Link><Link href="/toko/inventaris" className={styles.ghostBtn}>Inventaris</Link><Link href="/toko/keuangan" className={styles.ghostBtn}>Keuangan</Link><Link href="/" className={styles.ghostBtn}>Beranda</Link></div></header>
     <nav className={styles.tabs} aria-label="Navigasi toko">{(['produk','jasa','settings'] as Kind[]).map(tab=><button type="button" aria-pressed={kind===tab} disabled={busy} key={tab} onClick={()=>{if(tab!==kind){resetForm(tab);setKind(tab);setMessage('');}}}>{tab==='settings'?'Setting Toko':tab==='produk'?'Produk':'Jasa'}</button>)}</nav>

@@ -16,8 +16,8 @@ export async function loadBuyerCatalog() {
   const items: BuyerItem[] = [
     ...products.map((product): BuyerItem=>({
       ...common(product.business_id,product.category_id),id:product.product_id,kind:'product',
-      name:product.product_name,description:product.product_description ?? '',priceLabel:money(product.product_price),
-      numericPrice:product.product_price,image:product.thumbnail_url,likes:product.like_count ?? 0,stock:product.stock_available,
+      name:product.product_name,description:product.product_description ?? '',priceLabel:product.product_price_available === false ? 'Tanyakan harga' : money(product.product_price),
+      numericPrice:product.product_price_available === false ? null : product.product_price,image:product.thumbnail_url,likes:product.like_count ?? 0,stock:product.stock_available,
     })),
     ...services.map((service): BuyerItem=>({
       ...common(service.business_id,service.category_id),id:service.service_id,kind:'service',

@@ -126,6 +126,7 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
     </section>}
     {shown && <section className={panel}>
       <h2>Pesanan #{shown.order.id.slice(0,8)}</h2>
+      {shown.order.demo && <p>Pesanan demo. Gunakan gambar uji untuk bukti QRIS.</p>}
       <p>{fulfillmentLabels[shown.order.fulfillmentStatus]} · {paymentLabels[shown.order.paymentStatus]}</p>
       {shown.order.items.map(item => <div className={row} key={item.productId}><span>{item.name} × {item.quantity}</span><span>{money(item.price * item.quantity)}</span></div>)}
       {shown.order.fulfillmentMethod === 'antar' && shown.order.address
@@ -133,9 +134,17 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
         : <p>Ambil di {shown.order.pickupAddress}</p>}
       {Boolean(shown.order.discount) && <p>Promo {shown.order.promotion?.name} · Potongan {money(shown.order.discount ?? 0)}</p>}
       <p>Ongkir {money(shown.order.deliveryFee)} · Total {money(shown.order.total)}</p>
-      {shown.order.paymentDeadlineAt && <p>Tenggat pembayaran {date(shown.order.paymentDeadlineAt)} WIB</p>}
-      {shown.qrisImage && ['menunggu','ditolak'].includes(shown.order.paymentStatus) && shown.order.fulfillmentStatus === 'menunggu'
+      {!seller && <h3>Pembayaran {shown.order.paymentMethod === 'qris' ? 'QRIS' : 'tunai'}</h3>}
+      {!seller && shown.order.paymentMethod === 'tunai' && shown.order.paymentStatus === 'menunggu'
+        && !['dibatalkan','kedaluwarsa'].includes(shown.order.fulfillmentStatus) &&
+        <p>{shown.order.demo ? `Simulasi pembayaran tunai ${money(shown.order.total)}.`
+          : `Siapkan ${money(shown.order.total)} dan bayar ${shown.order.fulfillmentMethod==='ambil'?'saat mengambil pesanan di toko':'saat pesanan diterima'}.`}</p>}
+      {shown.order.paymentDeadlineAt && !['lunas','dikembalikan','refund_pending'].includes(shown.order.paymentStatus) &&
+        <p>Tenggat pembayaran {date(shown.order.paymentDeadlineAt)} WIB</p>}
+      {!seller && shown.qrisImage && ['menunggu','ditolak'].includes(shown.order.paymentStatus) && shown.order.fulfillmentStatus === 'menunggu'
         && !actionsFor(shown.order, false).includes('kedaluwarsa') && <>
+          <p>{shown.order.demo ? 'Gambar QRIS ini hanya untuk simulasi. Unggah gambar uji untuk mencoba verifikasi.'
+            : `Bayar ${money(shown.order.total)} ke QRIS toko, lalu unggah bukti agar penjual dapat memeriksanya.`}</p>
           <Image src={shown.qrisImage} width={240} height={240} alt="QRIS toko" unoptimized style={{maxWidth:'100%',objectFit:'contain'}}/>
           <label>Unggah bukti pembayaran<input type="file" disabled={busy} accept="image/png,image/jpeg,image/webp" onChange={event => {
             const file = event.target.files?.[0];
@@ -143,6 +152,7 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
             event.target.value = '';
           }}/></label>
         </>}
+      {!seller && shown.order.paymentStatus==='bukti_dikirim' && <p>Bukti sudah dikirim. Penjual akan memverifikasi pembayaran.</p>}
       {shown.proof && <Image src={shown.proof} width={240} height={240} alt="Bukti pembayaran" unoptimized style={{maxWidth:'100%',objectFit:'contain'}}/>}
       {seller && actionsFor(shown.order,true).some(action => ['batal','refund','tolak_qris'].includes(action))
         && <label>Alasan untuk penolakan, pembatalan, atau refund<textarea value={reason} maxLength={500} onChange={event => setReason(event.target.value)}/></label>}

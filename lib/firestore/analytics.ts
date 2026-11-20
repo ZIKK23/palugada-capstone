@@ -1,4 +1,4 @@
-import {
+import { db,
   collection,
   query,
   orderBy,
@@ -9,8 +9,7 @@ import {
   type Unsubscribe,
   addDoc,
   serverTimestamp,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+} from '@/lib/firestore/client';
 import type { AnalyticsEvent, EventType } from './types';
 
 export type { AnalyticsEvent, EventType };

@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
-import type { CheckoutGroup, CheckoutSelection, DeliveryAddress, Order, OrderItem } from '@/lib/marketplace/contracts';
+import type { CheckoutGroup, CheckoutPreview, CheckoutSelection, DeliveryAddress, Order, OrderItem } from '@/lib/marketplace/contracts';
 import { appliedDiscount, type Promotion } from '@/lib/marketplace/promotions';
 import { contactKey, normalizedPhone } from './contact-identity';
 
@@ -127,6 +127,7 @@ function shopOptions(shop: DocumentSnapshot): CheckoutGroup {
     fulfillmentOptions,
     deliveryFee: validMoney(fee) ? fee : 0,
     pickupAddress: String(shop.get('business_address') ?? ''),
+    demo: shop.get('demo')===true,
   };
 }
 
@@ -198,6 +199,35 @@ function selectionsFrom(value: unknown): Map<string, CheckoutSelection> {
 
 function itemSignature(items: { productId: string; quantity: number; price: number }[]) {
   return JSON.stringify(items.map(item => [item.productId,item.quantity,item.price]).sort(([a],[b]) => String(a).localeCompare(String(b))));
+}
+
+export async function previewCheckout(uid: string, input: Record<string, unknown>): Promise<CheckoutPreview> {
+  const selections = selectionsFrom(input.selections);
+  const cart = await cartOverview(uid);
+  if (!cart.groups.length || cart.unavailable.length || cart.groups.length !== selections.size) {
+    throw new MarketplaceError('Isi atau stok keranjang berubah. Tinjau kembali keranjang.',409);
+  }
+  const shops = cart.groups.map(group => {
+    const selection = selections.get(group.businessId);
+    if (!selection || !group.paymentOptions.includes(selection.payment) || !group.fulfillmentOptions.includes(selection.fulfillment)) {
+      throw new MarketplaceError(`Pilihan toko ${group.businessName} berubah.`,409);
+    }
+    const address = cart.addresses.find(saved=>saved.id===selection.addressId) ?? null;
+    if (selection.fulfillment === 'antar' && !address) {
+      throw new MarketplaceError('Alamat pengantaran tidak ditemukan.',409);
+    }
+    const promotion = group.promotions?.find(promo=>promo.id===selection.promotionId);
+    if (selection.promotionId && !promotion) throw new MarketplaceError('Promo sudah tidak berlaku.',409);
+    const deliveryFee = selection.fulfillment === 'antar' ? group.deliveryFee : 0;
+    const discount = promotion?.discount ?? 0;
+    return {
+      businessId:group.businessId, businessName:group.businessName, items:group.items,
+      payment:selection.payment, fulfillment:selection.fulfillment, address, pickupAddress:group.pickupAddress,
+      subtotal:group.subtotal, deliveryFee, discount, total:group.subtotal+deliveryFee-discount,
+      demo: group.demo,
+    };
+  });
+  return {shops,total:shops.reduce((total,shop)=>total+shop.total,0)};
 }
 
 export async function checkout(uid: string, input: Record<string, unknown>) {
@@ -276,6 +306,7 @@ export async function checkout(uid: string, input: Record<string, unknown>) {
         paymentMethod: selection.payment, fulfillmentMethod: selection.fulfillment,
         paymentStatus: 'menunggu', fulfillmentStatus: 'menunggu', address: address ?? null, pickupAddress: options.pickupAddress,
         paymentDeadlineAt: selection.payment === 'qris' ? now + PAY_WINDOW_MS : null, createdAt: now, updatedAt: now,
+        ...(options.demo ? {demo:true} : {}),
       };
     });
     const total = orders.reduce((sum,order) => sum + order.total, 0);

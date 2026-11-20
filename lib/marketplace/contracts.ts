@@ -39,6 +39,7 @@ export interface Order {
   paymentDeadlineAt: number | null;
   createdAt: number;
   updatedAt: number;
+  demo?: boolean;
 }
 
 export interface CheckoutGroup {
@@ -51,6 +52,7 @@ export interface CheckoutGroup {
   deliveryFee: number;
   pickupAddress: string;
   promotions?: { id: string; name: string; discount: number }[];
+  demo?: boolean;
 }
 
 export interface CheckoutSelection {
@@ -59,6 +61,24 @@ export interface CheckoutSelection {
   fulfillment: FulfillmentMethod;
   addressId?: string;
   promotionId?: string;
+}
+
+export interface CheckoutPreview {
+  shops: {
+    businessId: string;
+    businessName: string;
+    items: OrderItem[];
+    payment: PaymentMethod;
+    fulfillment: FulfillmentMethod;
+    address: DeliveryAddress | null;
+    pickupAddress: string;
+    subtotal: number;
+    deliveryFee: number;
+    discount: number;
+    total: number;
+    demo?: boolean;
+  }[];
+  total: number;
 }
 
 export const money = (value: number) => new Intl.NumberFormat('id-ID', {

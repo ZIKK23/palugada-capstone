@@ -1,11 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { auth } from '@/lib/firebase';
-import { getUserRole, createUserDocument } from '@/lib/auth';
+import { emailAccount } from '@/lib/account/client';
 import { useAuth } from '@/context/AuthContext';
 import { getBusinesses, getCategories } from '@/lib/firestore/data-loader';
 import styles from './login.module.css';
@@ -67,8 +65,8 @@ export default function LoginPage() {
     setPending(true);
 
     try {
-      const cred = await signInWithEmailAndPassword(auth, email, password);
-      const userRole = await getUserRole(cred.user.uid);
+      const account = await emailAccount('login', email, password);
+      const userRole = account?.role;
 
       if (userRole === 'superadmin') {
         router.replace('/admin');
@@ -91,43 +89,18 @@ export default function LoginPage() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    setError('');
-    setPending(true);
-
-    try {
-      const provider = new GoogleAuthProvider();
-      // Selalu tampilkan pilihan akun Google
-      provider.setCustomParameters({ prompt: 'select_account' });
-      
-      const cred = await signInWithPopup(auth, provider);
-      const user = cred.user;
-
-      if (user.email) {
-        // Akun baru → dokumen pelanggan; akun lama tidak disentuh (role tetap)
-        await createUserDocument(user.uid, user.email, user.displayName, user.photoURL);
-      }
-
-      const userRole = await getUserRole(user.uid);
-      if (userRole === 'superadmin') {
-        router.replace('/admin');
-      } else {
-        router.replace('/');
-      }
-    } catch (err: unknown) {
-      const code = (err as { code?: string }).code;
-      if (code === 'auth/popup-closed-by-user') {
-        setError('Proses masuk dengan Google dibatalkan.');
-      } else if (code === 'auth/blocked-by-popup-toggler') {
-        setError('Popup diblokir oleh browser. Harap izinkan popup untuk situs ini.');
-      } else {
-        setError('Gagal masuk dengan Google. Silakan coba lagi.');
-        console.error(err);
-      }
-    } finally {
-      setPending(false);
-    }
+  const handleGoogleSignIn = () => {
+    window.location.assign('/api/account/google');
   };
+
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get('google');
+    if (!status) return;
+    const timer = window.setTimeout(() => {
+      setError(status==='unavailable' ? 'Masuk dengan Google belum tersedia.' : 'Masuk dengan Google gagal. Silakan coba lagi.');
+    },0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Tampilan loading screen awal
   if (loading) {
@@ -181,10 +154,6 @@ export default function LoginPage() {
                 {statsKategori !== null ? statsKategori : '...'}
               </div>
               <div className={styles.statLabel}>Kategori Produk</div>
-            </div>
-            <div className={styles.glassStat}>
-              <div className={styles.statVal}>Realtime</div>
-              <div className={styles.statLabel}>Statistik Kunjungan</div>
             </div>
           </div>
 

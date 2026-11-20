@@ -1,11 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { auth } from '@/lib/firebase';
-import { createUserDocument } from '@/lib/auth';
+import { emailAccount } from '@/lib/account/client';
 import { useAuth } from '@/context/AuthContext';
 import styles from './register.module.css';
 
@@ -48,9 +46,7 @@ export default function RegisterPage() {
     setPending(true);
 
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-      // Buat dokumen user di Firestore dengan role 'pelanggan'
-      await createUserDocument(cred.user.uid, email);
+      await emailAccount('register', email, password);
       router.replace('/');
     } catch (err: unknown) {
       const code = (err as { code?: string }).code;
@@ -69,35 +65,18 @@ export default function RegisterPage() {
     }
   };
 
-  const handleGoogleSignUp = async () => {
-    setError('');
-    setPending(true);
-
-    try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      
-      const cred = await signInWithPopup(auth, provider);
-      const user = cred.user;
-
-      if (user.email) {
-        await createUserDocument(user.uid, user.email, user.displayName, user.photoURL);
-      }
-      router.replace('/');
-    } catch (err: unknown) {
-      const code = (err as { code?: string }).code;
-      if (code === 'auth/popup-closed-by-user') {
-        setError('Proses pendaftaran dengan Google dibatalkan.');
-      } else if (code === 'auth/blocked-by-popup-toggler') {
-        setError('Popup diblokir oleh browser. Harap izinkan popup untuk situs ini.');
-      } else {
-        setError('Gagal mendaftar dengan Google. Silakan coba lagi.');
-        console.error(err);
-      }
-    } finally {
-      setPending(false);
-    }
+  const handleGoogleSignUp = () => {
+    window.location.assign('/api/account/google?mode=register');
   };
+
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get('google');
+    if (!status) return;
+    const timer = window.setTimeout(() => {
+      setError(status==='unavailable' ? 'Masuk dengan Google belum tersedia.' : 'Masuk dengan Google gagal. Silakan coba lagi.');
+    },0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   if (loading) {
     return (

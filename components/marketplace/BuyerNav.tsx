@@ -21,7 +21,7 @@ export default function BuyerNav() {
   const primaryLinks = [
     { href:'/', label:'Beranda' }, { href:'/katalog?type=product', label:'Belanja' },
     { href:'/katalog?type=product&food=1', label:'Makanan' }, { href:'/katalog?type=service', label:'Jasa' },
-    { href:'/ojek', label:'Ojek' }, { href:'/bisnis', label:'Toko warga' },
+    { href:'/ojek', label:'Ojek' }, { href:'/bisnis', label:'Toko warga' }, { href:'/#tentang', label:'Tentang' },
   ];
   const mobile = [
     { href:'/', label:'Beranda', Icon:Home }, { href:'/katalog', label:'Katalog', Icon:Store },

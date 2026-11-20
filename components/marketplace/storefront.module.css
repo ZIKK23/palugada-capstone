@@ -21,6 +21,15 @@
 .campaign h1 { max-width: 490px; margin: 0; line-height: 1.12; color: white; }
 .campaign p { max-width: 440px; margin: 12px 0 18px; color: #f0fff1; }
 .campaign a, .outline { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 22px; background: #f9fce8; color: #05472b; border: 1px solid #98c5aa; font-weight: 700; cursor: pointer; }
+.campaignActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.campaign .campaignSecondary { background: #013020; color: #fff; border-color: #bad7bf; }
+.about { border: 1px solid #dbe8dc; border-radius: 22px; background: #f3f8ef; padding: clamp(16px, 4vw, 28px); margin-top: 22px; scroll-margin-top: 16px; }
+.aboutIntro { max-width: 620px; margin-bottom: 16px; }
+.aboutIntro p { margin-top: 8px; color: #345442; }
+.aboutGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr)); gap: 12px; }
+.aboutGrid article { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; min-width: 0; padding: 16px; border-radius: 14px; border: 1px solid #dbe8dc; background: #fff; }
+.aboutGrid p { flex: 1; color: #345442; }
+.aboutGrid a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 750; color: #05472b; }
 .verticals { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin-block: 18px; }
 .verticals a { display: flex; gap: 10px; align-items: center; min-width: 0; border-radius: 16px; padding: 16px; background: #e5f3e8; color: #05472b; }
 .verticals a[data-tone="1"] { background: #fff2df; color: #804414; }

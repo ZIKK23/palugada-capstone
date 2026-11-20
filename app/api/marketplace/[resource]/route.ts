@@ -1,5 +1,5 @@
 import { requireSession } from '@/lib/server/session';
-import { asRecord, cartOverview, checkout, MarketplaceError, removeAddress, saveAddress, setCartItem } from '@/lib/server/marketplace';
+import { asRecord, cartOverview, checkout, MarketplaceError, previewCheckout, removeAddress, saveAddress, setCartItem } from '@/lib/server/marketplace';
 import { listOrders, orderDetail, updateOrder } from '@/lib/server/orders';
 import { listPromotions, savePromotion } from '@/lib/server/seller-promotions';
 import { listContacts, saveContact } from '@/lib/server/seller-contacts';
@@ -43,6 +43,7 @@ async function handle(request: Request, {params}: {params: Promise<{resource: st
         return Response.json({ ok: true });
       }
       if (resource === 'addresses') return Response.json(await saveAddress(session.uid,body));
+      if (resource === 'checkout-preview' && request.method === 'POST') return Response.json(await previewCheckout(session.uid,body));
       if (resource === 'checkout' && request.method === 'POST') return Response.json(await checkout(session.uid,body),{ status: 201 });
       if ((resource === 'orders' || resource === 'seller-orders') && request.method === 'PATCH') {
         return Response.json(await updateOrder(session,id,body,seller));

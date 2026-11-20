@@ -4,6 +4,16 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-11-20 — Landing page, checkout, dan demo Ojek
+
+- Beranda menjelaskan PALUGADA Banjarsari dan memberi akses ke katalog, Ojek, serta pengajuan toko.
+- Buyer meninjau barang, harga, ongkir, alamat, dan metode bayar dari server sebelum konfirmasi. Konfirmasi memeriksa ulang harga dan stok dalam transaksi. Pesanan menampilkan petunjuk tunai atau QRIS serta riwayat status.
+- Kontak pengemudi membuka WhatsApp dengan pesan awal untuk titik jemput dan tujuan. Profil contoh menampilkan simulasi pesan.
+- Seed berulang menambahkan toko, kategori, produk, jasa, dan Ojek demo tanpa mengubah dokumen yang sudah ada. Auth dan Firestore Emulator mendukung demo buyer, seller, dan admin pada proyek `demo-palugada`.
+- Login Firebase memakai endpoint Edge dan cookie HttpOnly. Konfigurasi hosting membaca rahasia dari Doppler. Tombol profil dan formulir akun mendapat perbaikan kontras.
+- Build Next.js, 93 tes dengan Firebase Emulator, dan satu tes tautan Ojek lulus. Skenario browser mencakup checkout tunai, unggah bukti QRIS, dan verifikasi pembayaran oleh seller.
+- Seed cloud dan UAT nonprod menunggu service account Firebase `palugada-nonprod`. Data demo lokal berisi 13 dokumen yang diverifikasi melalui seed ulang.
+
 ## 2026-11-20 — Storefront buyer dan alur marketplace lokal
 
 - Memindahkan pola beranda, navigasi desktop/ponsel, katalog, kartu, serta detail produk/jasa dari checkout Capstone-Banjarsari `59ae9f3`. Storefront memakai katalog, akun, ulasan, dan favorit Firebase PALUGADA serta ilustrasi kampanye dari proyek referensi.

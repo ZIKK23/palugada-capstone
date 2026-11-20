@@ -1,4 +1,4 @@
-import {
+import { db,
   collection,
   doc,
   getDocs,
@@ -10,8 +10,7 @@ import {
   orderBy,
   serverTimestamp,
   Timestamp,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+} from '@/lib/firestore/client';
 import type { Business } from './types';
 import { generateSlug } from './types';
 

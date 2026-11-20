@@ -34,9 +34,9 @@ npm install
 npm run dev
 ```
 
-Butuh file `.env.local` (belum ada di folder ini, harus dibuat sendiri) berisi:
-`NEXT_PUBLIC_FIREBASE_API_KEY`, `..._AUTH_DOMAIN`, `..._PROJECT_ID`, `..._STORAGE_BUCKET`,
-`..._MESSAGING_SENDER_ID`, `..._APP_ID`, `..._MEASUREMENT_ID`, dan opsional `NEXT_PUBLIC_SITE_URL`.
+Isi `NEXT_PUBLIC_FIREBASE_PROJECT_ID` dan `NEXT_PUBLIC_SITE_URL` sesuai [.env.example](.env.example).
+Simpan `FIREBASE_API_KEY` di `.env.local` untuk pengembangan atau di Doppler untuk hosting.
+Lihat [konfigurasi Firebase](README.md#konfigurasi-firebase) untuk akses akun dan konfigurasi hosting.
 
 ## 3. Struktur folder
 
@@ -65,7 +65,7 @@ app/
 components/shared/          Komponen publik (Navbar, CatalogContainer, ReviewSection, peta, kartu)
 context/                    AuthContext, FavoritesContext
 lib/
-├── firebase.ts             Inisialisasi Firebase (db, auth, storage, analytics)
+├── firestore/client.ts    Klien data Firestore lewat endpoint Edge
 ├── auth.ts                 Helper dokumen users/{uid}
 ├── imageUtils.ts           Kompres gambar → WebP Base64
 ├── storage.ts              Upload ke Firebase Storage (TIDAK dipakai)

@@ -393,7 +393,7 @@
   text-decoration: underline;
 }
 
-.saveBtn {
+.saveBtn.saveBtn {
   height: 52px;
   padding: 0 32px;
   background: #05472B;
@@ -412,7 +412,7 @@
   box-shadow: 0 4px 14px rgba(5, 71, 43, 0.2);
 }
 
-.saveBtn:hover {
+.saveBtn.saveBtn:hover {
   background: #013020;
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(1, 48, 32, 0.3);
@@ -422,24 +422,26 @@
   transform: translateY(0);
 }
 
-.saveBtn:disabled {
-  background: rgba(5, 71, 43, 0.3);
-  color: rgba(255, 255, 255, 0.6);
+.saveBtn.saveBtn:disabled {
+  background: #476b5c;
+  color: #fff;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
 }
 
+.saveBtn:focus-visible { outline: 2px solid #05472b; outline-offset: 3px; }
+
 /* Logout Button */
-.logoutBtn {
+.logoutBtn.logoutBtn {
   margin-top: 28px;
   width: 100%;
   max-width: 160px;
   height: 44px;
-  background: transparent;
-  border: 1.5px solid rgba(220, 38, 38, 0.3);
+  background: #b91c1c;
+  border: 1.5px solid #b91c1c;
   border-radius: 10px;
-  color: #DC2626;
+  color: #fff;
   font-family: var(--font-body);
   font-weight: 700;
   font-size: 13.5px;
@@ -450,12 +452,13 @@
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.logoutBtn:hover {
-  background: #FEF2F2;
-  border-color: #DC2626;
+.logoutBtn.logoutBtn:hover {
+  background: #991b1b;
+  border-color: #991b1b;
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(220, 38, 38, 0.1);
 }
+.logoutBtn:focus-visible { outline: 2px solid #991b1b; outline-offset: 3px; }
 
 .logoutBtn:active {
   transform: translateY(0);

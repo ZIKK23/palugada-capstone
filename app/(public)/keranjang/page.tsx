@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import type { CheckoutGroup, CheckoutSelection, DeliveryAddress } from '@/lib/marketplace/contracts';
+import type { CheckoutGroup, CheckoutPreview, CheckoutSelection, DeliveryAddress } from '@/lib/marketplace/contracts';
 import { money } from '@/lib/marketplace/contracts';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import styles from '../marketplace.module.css';
@@ -24,7 +24,11 @@ export default function CartPage() {
   const [address, setAddress] = useState<Partial<DeliveryAddress>>(emptyAddress);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState<{quote:CheckoutPreview; selections:Partial<CheckoutSelection>[]} | null>(null);
   const request = useRef<{ key: string; fingerprint: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => { if (preview) heading.current?.focus(); }, [preview]);
 
   useEffect(() => {
     if (!user) return;
@@ -68,20 +72,59 @@ export default function CartPage() {
       await refresh();
     });
   };
-  const confirm = () => perform(async () => {
+  const review = () => perform(async () => {
     const selections = groups.map(group => options[group.businessId]);
-    const items = groups.flatMap(group => group.items.map(({productId,quantity,price}) => ({productId,quantity,price})));
-    const fingerprint = JSON.stringify({selections,total,items});
+    const quote = await marketplaceRequest<CheckoutPreview>('checkout-preview','POST',{selections});
+    setPreview({quote,selections});
+  });
+  const confirm = () => perform(async () => {
+    if (!preview) return;
+    const {quote,selections} = preview;
+    const items = quote.shops.flatMap(shop=>shop.items.map(({productId,quantity,price})=>({productId,quantity,price})));
+    const fingerprint = JSON.stringify({selections,total:quote.total,items});
     if (request.current?.fingerprint !== fingerprint) request.current = { key: crypto.randomUUID(), fingerprint };
-    const result = await marketplaceRequest<{ orderIds: string[] }>('checkout','POST',{ key: request.current.key, selections, items, expectedTotal: total });
-    router.push(result.orderIds.length === 1 ? `/pesanan?id=${result.orderIds[0]}` : '/pesanan');
+    const result = await marketplaceRequest<{ orderIds: string[] }>('checkout','POST',{
+      key:request.current.key,selections,items,expectedTotal:quote.total,
+    });
+    router.push(result.orderIds.length === 1 ? `/pesanan?id=${encodeURIComponent(result.orderIds[0])}` : '/pesanan');
   });
 
   if (loading) return <main className={styles.page}><p>Memuat keranjang…</p></main>;
   if (!user || role === 'superadmin') return <main className={styles.page}><h1>Keranjang</h1><Link href="/login">Masuk sebagai pembeli</Link></main>;
+  if (preview) return <main className={styles.page}>
+    <header>
+      <p className={styles.step}>Keranjang / Tinjau pesanan</p>
+      <h1 ref={heading} tabIndex={-1}>Tinjau pesanan</h1>
+      <p>Periksa barang, alamat, dan pembayaran sebelum membuat pesanan.</p>
+    </header>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {preview.quote.shops.map(shop=><section className={styles.panel} key={shop.businessId}>
+      <h2>{shop.businessName}</h2>
+      {shop.demo && <p>Pesanan demo untuk mencoba alur belanja.</p>}
+      {shop.items.map(item=><div className={styles.row} key={item.productId}>
+        <span>{item.name} × {item.quantity}</span><strong>{money(item.price*item.quantity)}</strong>
+      </div>)}
+      <div className={styles.summary}>
+        <div className={styles.row}><span>Subtotal</span><span>{money(shop.subtotal)}</span></div>
+        <div className={styles.row}><span>Ongkir</span><span>{money(shop.deliveryFee)}</span></div>
+        {shop.discount>0 && <div className={styles.row}><span>Potongan promo</span><span>−{money(shop.discount)}</span></div>}
+        <div className={styles.row}><strong>Total toko</strong><strong>{money(shop.total)}</strong></div>
+      </div>
+      <p><strong>Pembayaran</strong> · {shop.payment==='qris'?'QRIS, unggah bukti setelah pesanan dibuat':'Tunai saat barang diterima'}</p>
+      <p><strong>{shop.fulfillment==='ambil'?'Ambil di toko':'Diantar'}</strong> · {
+        shop.address ? `${shop.address.recipient}, ${shop.address.address}` : shop.pickupAddress}</p>
+    </section>)}
+    <footer className={styles.panel}>
+      <div className={styles.row}><strong>Total pembayaran</strong><strong>{money(preview.quote.total)}</strong></div>
+      <div className={styles.actions}>
+        <button disabled={busy} onClick={()=>void perform(async()=>{setPreview(null); await refresh();})}>Ubah keranjang</button>
+        <button className={styles.primary} disabled={busy} onClick={()=>void confirm()}>{busy?'Memproses…':'Buat pesanan'}</button>
+      </div>
+    </footer>
+  </main>;
   return <main className={styles.page}>
-    <header><h1>Keranjang</h1><Link href="/pesanan">Pesanan Saya</Link></header>
-    {error && <p role="alert">{error}</p>}
+    <header><p className={styles.step}>Belanja / Keranjang</p><h1>Keranjang</h1><Link href="/pesanan">Pesanan Saya</Link></header>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
     {!current && !error && <p>Memuat keranjang…</p>}
     {current && !groups.length && !current.unavailable.length && <p>Keranjang kosong. <Link href="/katalog?type=product">Lihat produk</Link></p>}
     {current?.unavailable.map(item => <section className={styles.panel} key={item.productId}>
@@ -91,6 +134,7 @@ export default function CartPage() {
     {groups.length > 1 && <p>Setiap toko akan menerima satu pesanan terpisah.</p>}
     {groups.map(group => <section key={group.businessId} className={styles.panel}>
       <h2>{group.businessName}</h2>
+      {group.demo && <p>Toko demo. Pilihan pembayaran digunakan untuk simulasi.</p>}
       {group.items.map(item => <div key={item.productId} className={styles.row}>
         <div><Link href={`/produk/${encodeURIComponent(item.productId)}`}>{item.name}</Link><p>{money(item.price)} × {item.quantity}</p></div>
         <div className={styles.actions}>
@@ -140,7 +184,7 @@ export default function CartPage() {
       </form>
     </section>}
     {groups.length > 0 && <footer className={styles.panel}><strong>Total {money(total)}</strong>
-      <button className={styles.primary} disabled={!ready || busy} onClick={() => void confirm()}>Buat {groups.length > 1 ? `${groups.length} pesanan` : 'pesanan'}</button>
+      <button className={styles.primary} disabled={!ready || busy} onClick={() => void review()}>Tinjau pesanan</button>
     </footer>}
   </main>;
 }

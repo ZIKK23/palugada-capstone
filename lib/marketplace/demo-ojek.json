@@ -1,0 +1,9 @@
+{
+  "id": "demo-ojek-banjarsari",
+  "name": "Ojek Contoh Banjarsari",
+  "description": "Contoh profil pengemudi untuk perjalanan di sekitar Banjarsari.",
+  "hours": "Contoh jadwal 07.00–17.00 WIB",
+  "phone": "",
+  "active": true,
+  "demo": true
+}

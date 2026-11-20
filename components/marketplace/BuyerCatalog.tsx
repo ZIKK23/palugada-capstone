@@ -59,7 +59,7 @@ export function BuyerCard({item}: {item: BuyerItem}) {
       <h3><Link href={href}>{item.name}</Link></h3>
       <p className={styles.area}><MapPin size={13} aria-hidden/>{item.area || 'Banjarsari'}</p>
       <div className={styles.cardBottom}><strong>{item.priceLabel}</strong>
-        {product && Boolean(item.stock) && user && role !== 'superadmin'
+        {product && item.numericPrice !== null && (item.stock ?? 0)>0 && user && role !== 'superadmin'
           ? <button disabled={pending} type="button" className={styles.quick} aria-label={`Tambah ${item.name} ke keranjang`} onClick={() => void add()}><Plus size={19}/></button>
           : <Link className={styles.quick} href={href} aria-label={`Detail ${item.name}`}><ArrowUpRight size={19}/></Link>}
       </div>

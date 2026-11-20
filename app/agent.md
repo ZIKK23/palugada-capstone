@@ -108,7 +108,7 @@ body, p, span, input, button {
 │   ├── ui/                     # Komponen UI dasar
 │   └── shared/                 # Komponen yang dipakai di banyak halaman
 ├── lib/
-│   ├── firebase.ts             # Konfigurasi Firebase
+│   ├── firestore/client.ts    # Klien data melalui API Edge
 │   └── firestore/              # Helper functions Firestore
 ├── public/                     # Asset statis
 └── styles/
@@ -129,16 +129,9 @@ body, p, span, input, button {
 
 ### Konfigurasi Firebase
 
-Simpan konfigurasi di file `.env.local` (JANGAN di-commit ke git):
-
-```env
-NEXT_PUBLIC_FIREBASE_API_KEY=...
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
-NEXT_PUBLIC_FIREBASE_APP_ID=...
-```
+Isi proyek dan URL publik di `.env.nonprod` atau `.env.prod` sesuai pilihan di `next.config.ts`.
+Untuk pengembangan lokal, simpan `FIREBASE_API_KEY` di `.env.local` yang diabaikan Git.
+Untuk hosting, gunakan konfigurasi Doppler dan variabel runtime server pada [panduan konfigurasi](../README.md).
 
 ---
 
@@ -339,7 +332,7 @@ Lihat `agent.md` di root untuk field lengkap. Keputusan pengajuan dan `audit_log
 | `app/admin/layout.tsx` + `admin.module.css` | Admin layout dengan sidebar + auth guard |
 | `app/admin/page.tsx` + `dashboard.module.css` | Admin dashboard (kosong) |
 | `context/AuthContext.tsx` | React Context: user state + role dari Firestore |
-| `lib/auth.ts` | Helper: `getUserRole()`, `createUserDocument()`, `updateUserDocument()`, `getUserDocument()` |
+| `lib/auth.ts` | Helper: `updateUserDocument()`, `getUserDocument()` |
 
 ## 🔐 Firestore Rules — sumbernya `firestore.rules` di repo
 
@@ -393,7 +386,7 @@ Lihat `agent.md` di root untuk field lengkap. Keputusan pengajuan dan `audit_log
 - ✅ Selalu catat perubahan tech stack di tabel Tech Stack Log
 - ✅ Selalu referensikan UI prototype di `screens/` saat membangun halaman
 - ✅ Selalu gunakan TypeScript dengan type yang proper
-- ✅ Selalu simpan credential Firebase di `.env.local`
+- ✅ Simpan rahasia lokal di `.env.local` dan rahasia hosting di Doppler.
 - ✅ **Selalu cek path folder (`(public)/`, `(akun)/`, `(dashboard)/`) sebelum menyentuh file CSS tema**
 - ✅ **Hanya ubah CSS tema yang sesuai dengan folder yang sedang dikerjakan**
 

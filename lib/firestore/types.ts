@@ -28,6 +28,7 @@ export interface ProdukItem {
   category_id: string;          // FK → categories
   product_name: string;
   product_description: string | null;
+  product_price_available?: boolean;
   product_price: number;        // BIGINT as number
   slug: string;
   whatsapp_number: string | null;

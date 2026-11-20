@@ -1,4 +1,4 @@
-import {
+import { db,
   collection,
   doc,
   getDoc,
@@ -7,8 +7,8 @@ import {
   setDoc,
   updateDoc,
   Timestamp,
-} from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+} from '@/lib/firestore/client';
+import { accountFetch } from '@/lib/account/client';
 import type { SellerApplication } from './types';
 
 // ============================================================
@@ -52,7 +52,8 @@ export const PHONE_PATTERN = /^(08|62)[0-9]{8,13}$/;
 
 export async function getMyApplication(uid: string): Promise<SellerApplication | null> {
   const snap = await getDoc(doc(db, COLLECTION, uid));
-  return snap.exists() ? toApplication(uid, snap.data()) : null;
+  const data = snap.data();
+  return data ? toApplication(uid, data) : null;
 }
 
 /** Kirim pengajuan baru, atau ajukan ulang bila sebelumnya ditolak (dan diizinkan). */
@@ -70,10 +71,9 @@ export async function getAllApplications(): Promise<SellerApplication[]> {
 }
 
 async function callDecision(uid: string, action: 'approve' | 'reject', body: object) {
-  const token = await auth.currentUser?.getIdToken();
-  const res = await fetch(`/api/admin/seller-applications/${encodeURIComponent(uid)}/${action}`, {
+  const res = await accountFetch(`/api/admin/seller-applications/${encodeURIComponent(uid)}/${action}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token ?? ''}` },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   const json = await res.json().catch(() => ({}));

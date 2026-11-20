@@ -1,11 +1,11 @@
 ﻿import {
+  db,
   doc,
   getDoc,
   updateDoc,
   serverTimestamp,
   Timestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase";
+} from "@/lib/firestore/client";
 import type { SeoMeta } from "./types";
 
 // ============================================================
@@ -29,7 +29,7 @@ export async function getSeoMeta(
     const snap = await getDoc(ref);
     if (!snap.exists()) return null;
     const data = snap.data();
-    const raw = data?.seo;
+    const raw = data?.seo as (Partial<SeoMeta> & {updatedAt?:unknown}) | undefined;
     if (!raw) return null;
     return {
       title:         raw.title         ?? "",
