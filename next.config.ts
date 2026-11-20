@@ -39,6 +39,10 @@ if (FIREBASE_ENV === 'prod' && process.env.NODE_ENV !== 'production') {
 }
 
 const nextConfig: NextConfig = {
+  // Environment dan service account lokal hanya dibaca saat runtime.
+  outputFileTracingExcludes: {
+    '/*': ['.env*', '.credentials/**', 'Laporan/**', '**/*service-account*.json', '**/*-firebase-adminsdk-*.json'],
+  },
   // FIREBASE_ENV ikut diteruskan supaya lib/server/admin.ts membaca file env yang sama.
   env: { ...firebaseEnv, FIREBASE_ENV },
   images: {

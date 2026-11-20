@@ -21,8 +21,8 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 function readServerEnv(key: string): string | undefined {
   const envFile = `.env.${process.env.FIREBASE_ENV ?? 'nonprod'}`;
-  if (existsSync(envFile)) {
-    const value = parseEnv(readFileSync(envFile, 'utf8'))[key];
+  if (existsSync(/* turbopackIgnore: true */ envFile)) {
+    const value = parseEnv(readFileSync(/* turbopackIgnore: true */ envFile, 'utf8'))[key];
     if (value) return value;
   }
   return process.env[key] || undefined;
@@ -34,10 +34,10 @@ function loadServiceAccount(): ServiceAccount & { project_id?: string } {
 
   if (json) return JSON.parse(json);
   if (path) {
-    if (!existsSync(path)) {
+    if (!existsSync(/* turbopackIgnore: true */ path)) {
       throw new Error(`[firebase-admin] File service account tidak ditemukan: ${path}`);
     }
-    return JSON.parse(readFileSync(path, 'utf8'));
+    return JSON.parse(readFileSync(/* turbopackIgnore: true */ path, 'utf8'));
   }
   throw new Error(
     '[firebase-admin] Kredensial belum diatur. Isi FIREBASE_SERVICE_ACCOUNT_PATH di ' +
