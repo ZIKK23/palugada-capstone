@@ -11,8 +11,8 @@ if (!host || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Gu
 const app = initializeApp({projectId:'demo-palugada'},'marketplace-test');
 const db = getFirestore(app);
 vi.mock('@/lib/server/admin',() => ({adminDb:()=>db,adminAuth:()=>getAuth(app),prepareAdmin:async()=>{}}));
-const { checkout, previewCheckout, setCartItem, saveAddress } = await import('@/lib/server/marketplace');
-const { updateOrder, orderDetail, expireOverdueOrders } = await import('@/lib/server/orders');
+const { cartOverview, checkout, previewCheckout, setCartItem, saveAddress } = await import('@/lib/server/marketplace');
+const { updateOrder, orderDetail, listOrders, expireOverdueOrders } = await import('@/lib/server/orders');
 const { savePromotion } = await import('@/lib/server/seller-promotions');
 const { listContacts, saveContact } = await import('@/lib/server/seller-contacts');
 const { inventoryOverview, mutateInventory } = await import('@/lib/server/inventory');
@@ -134,6 +134,32 @@ describe('marketplace order transactions', () => {
     expect((await db.collection('orders').get()).empty).toBe(true);
   });
 
+  it('rejects buying from the own shop at cart and checkout while other shops stay available',async () => {
+    await expect(setCartItem('seller-a','p-a',1)).rejects.toMatchObject({status:409});
+    await setCartItem('seller-a','p-b',1);
+    // Isi keranjang lama yang tersimpan sebelum akun menjadi pemilik toko.
+    await db.doc('users/seller-a/cart_items/p-a').set({quantity:1});
+    const cart = await cartOverview('seller-a');
+    expect(cart.groups.map(shop=>shop.businessId)).toEqual(['shop-b']);
+    expect(cart.unavailable.map(item=>item.productId)).toEqual(['p-a']);
+    await setCartItem('seller-a','p-b',0);
+    await expect(checkout('seller-a',attempt('own-shop'))).rejects.toMatchObject({status:409,message:expect.stringContaining('toko sendiri')});
+    expect((await db.collection('orders').get()).empty).toBe(true);
+    await setCartItem('seller-a','p-a',0);
+    expect((await cartOverview('seller-a')).unavailable).toEqual([]);
+  });
+
+  it('names the buyer for the seller only and names moved items',async () => {
+    await db.doc('users/buyer-a').set({noTelepon:'081234567890',displayName:'Pembeli A'});
+    await setCartItem('buyer-a','p-a',1);
+    const {orderIds:[id]} = await checkout('buyer-a',attempt('buyer-name'));
+    const seller = session('seller-a','seller');
+    expect((await listOrders(seller,true))[0].buyerName).toBe('Pembeli A');
+    expect((await orderDetail(seller,id,true)).order.buyerName).toBe('Pembeli A');
+    expect((await orderDetail(session('buyer-a'),id,false)).order.buyerName).toBeUndefined();
+    expect((await inventoryOverview(seller,'7')).movements).toMatchObject([{name:'Kopi a',action:'order_reserved',source_id:id}]);
+  });
+
   it('splits shops into separate orders and rejects unrelated readers',async () => {
     await Promise.all([setCartItem('buyer-a','p-a',1),setCartItem('buyer-a','p-b',1)]);
     const result = await checkout('buyer-a',attempt('split',[group(),group('shop-b')],[cartItem(),cartItem('p-b')],10000));
@@ -250,6 +276,11 @@ describe('marketplace order transactions', () => {
     expect(ledger.totals).toMatchObject({income:5000,revenue:5000,cogs:2200,operating:500});
     expect(ledger.estimate).toBe(2300);
     expect(ledger.cashFlow).toBe(4500);
+    const manual = await sellerFinances(seller,new URLSearchParams({source:'manual'}));
+    expect(manual.entries).toHaveLength(1);
+    expect(manual.cashFlow).toBe(-500);
+    expect(manual.estimate).toBe(2300);
+    expect(ledger.entries.filter(entry=>entry.source==='order').every(entry=>entry.sourceId===id)).toBe(true);
   });
 
   it('archives moderated reviews with reason atomically and confines Ojek mutations to superadmins',async () => {

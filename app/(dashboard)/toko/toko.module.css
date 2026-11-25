@@ -14,7 +14,8 @@
 .field textarea { min-height: 112px; resize: vertical; }
 .check { display: flex; align-items: center; gap: 8px; }
 .preview { max-width: 100%; width: 160px; height: 160px; object-fit: contain; }
-.listItem { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--color-secondary, #AADCAB); padding: 16px 0; overflow-wrap: anywhere; }
+.listItem { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--color-secondary, #AADCAB); padding: 16px 0; overflow-wrap: break-word; }
+.listItem > :first-child { min-width: 0; }
 .notice { padding: 16px; border: 1px solid currentColor; border-radius: 8px; margin: 16px 0; overflow-wrap: anywhere; }
 .workspace button { cursor: pointer; }
 .workspace button:disabled { opacity: .6; cursor: wait; }
@@ -92,12 +93,19 @@
   justify-content: center;
   text-decoration: none;
 }
-.primaryBtn { background: #05472B; color: #FFFFFF; }
-.primaryBtn:hover { background: #013020; }
-.ghostBtn { color: #05472B; border: 1.5px solid rgba(5, 71, 43, 0.2); }
+/* .workspace menaikkan spesifisitas di atas reset .theo-theme button. */
+.primaryBtn, .workspace .primaryBtn { background: #05472B; color: #FFFFFF; }
+.primaryBtn:hover, .workspace .primaryBtn:hover { background: #013020; }
+.ghostBtn, .workspace .ghostBtn { color: #05472B; border: 1.5px solid rgba(5, 71, 43, 0.2); }
 
 @media (max-width: 600px) {
   .card { padding: 24px 16px; }
   .head { flex-direction: column; align-items: flex-start; }
   .primaryBtn, .ghostBtn { width: 100%; }
+  .listItem { flex-wrap: wrap; }
+  .listItem > div:first-child { flex: 1 1 200px; }
+  .listItem .ghostBtn, .workspaceHead .ghostBtn { width: auto; }
+  .workspaceHead .actions { gap: 8px; }
+  .workspaceHead .ghostBtn { height: 44px; padding: 0 12px; }
+  .tabs button { padding: 12px 16px; }
 }

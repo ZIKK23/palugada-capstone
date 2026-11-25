@@ -25,6 +25,7 @@ const pending = {
   business_name: 'Warung Budi',
   business_phone: '081234567890',
   business_address: 'Jl. Banjarsari No. 1',
+  area_name: 'CIBODAS',
   business_logo_url: 'data:image/webp;base64,UklGRg==',
   status: 'menunggu',
   submittedAt: new Date(),
@@ -56,7 +57,7 @@ describe('approve: toko baru', () => {
   it('membuat satu toko aktif, role seller, claims, dan audit', async () => {
     const r = await approveApplication(BUYER, SUPER, null);
     const biz = (await db.doc(`bisnis/${r.businessId}`).get()).data()!;
-    expect(biz).toMatchObject({ business_name: 'Warung Budi', business_phone: '081234567890', owner_uid: BUYER, is_active: true, slug: 'warung-budi' });
+    expect(biz).toMatchObject({ area_name: 'CIBODAS', business_name: 'Warung Budi', business_phone: '081234567890', owner_uid: BUYER, is_active: true, slug: 'warung-budi' });
 
     expect((await db.doc(`users/${BUYER}`).get()).data()).toMatchObject({ role: 'seller', business_id: r.businessId });
     expect((await db.doc(`seller_applications/${BUYER}`).get()).data()).toMatchObject({ status: 'disetujui', business_id: r.businessId, decidedBy: SUPER });

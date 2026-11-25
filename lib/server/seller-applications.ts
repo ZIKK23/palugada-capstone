@@ -67,7 +67,7 @@ export async function approveApplication(
         business_description: null,
         slug: generateSlug(app.business_name),
         marketplace: null,
-        area_name: null,
+        area_name: app.area_name ?? null,
         latitude: null,
         longitude: null,
         owner_name: user.displayName ?? null,

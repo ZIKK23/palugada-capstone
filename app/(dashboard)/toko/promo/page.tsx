@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { marketplaceRequest } from '@/lib/marketplace/client';
+import { money } from '@/lib/marketplace/contracts';
 import type { Promotion } from '@/lib/marketplace/promotions';
 import styles from '../toko.module.css';
 
@@ -15,6 +16,8 @@ interface Form {
 }
 const initial: Form = {name:'',type:'fixed',amount:0,starts:'',ends:'',active:true,productIds:[]};
 const localDateTime = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0,16);
+
+const period = (time: number) => new Date(time).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
 
 export default function SellerPromos() {
   const [data,setData] = useState<Data | null>(null);
@@ -52,7 +55,9 @@ export default function SellerPromos() {
         {!data && !error && <p>Memuat promo…</p>}
         {data?.promotions.length === 0 && <p>Belum ada promo.</p>}
         {data?.promotions.map(promo => <div className={styles.listItem} key={promo.id}>
-          <div><strong>{promo.name}</strong><p>{promo.active ? 'Aktif sesuai periode' : 'Nonaktif'}</p></div>
+          <div><strong>{promo.name}</strong><p>{promo.active ? 'Aktif sesuai periode' : 'Nonaktif'} · Potongan {promo.type==='percent' ? `${promo.amount}%` : money(promo.amount)}</p>
+            <p>{period(promo.startsAt)} – {period(promo.endsAt)}</p>
+            <p>{data.products.filter(product=>promo.productIds.includes(product.id)).map(product=>product.name).join(', ')}</p></div>
           <button type="button" onClick={()=>setForm({...promo,starts:localDateTime(promo.startsAt),ends:localDateTime(promo.endsAt)})}>Edit</button>
         </div>)}
       </section>

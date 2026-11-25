@@ -130,6 +130,7 @@ export interface SellerApplication {
   business_name: string;
   business_phone: string;
   business_address: string;
+  area_name: string;            // '' pada pengajuan sebelum area ditanyakan
   business_logo_url: string;    // Base64 WebP (K1)
   status: SellerApplicationStatus;
   decision_note: string | null;

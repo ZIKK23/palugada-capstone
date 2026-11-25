@@ -1,6 +1,7 @@
 // Tes Firestore Security Rules (Fase 1).
 // Jalankan: npm run test:rules  (otomatis menyalakan Firestore Emulator, tanpa menyentuh nonprod/prod)
 import { readFileSync } from 'node:fs';
+import { AREAS } from '@/lib/marketplace/areas';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import {
   assertFails,
@@ -301,10 +302,24 @@ describe('seller_applications (Fase 2)', () => {
     business_name: 'Warung Budi',
     business_phone: '081234567890',
     business_address: 'Jl. Banjarsari No. 1, RT 01',
+    area_name: 'CIBODAS',
     business_logo_url: LOGO,
     status: 'menunggu',
     submittedAt: serverTimestamp(),
     ...over,
+  });
+  it('area harus salah satu pilihan yang tersedia', async () => {
+    for (const area_name of AREAS) {
+      await env.clearFirestore();
+      await assertSucceeds(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ area_name })));
+    }
+    await env.clearFirestore();
+    for (const area_name of ['', 'Cibodas', 'Wilayah Lain', null, 1]) {
+      await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), app({ area_name })));
+    }
+    const withoutArea: Record<string, unknown> = app();
+    delete withoutArea.area_name;
+    await assertFails(setDoc(doc(as.buyer(), 'seller_applications', BUYER), withoutArea));
   });
   const seedApp = (uid: string, data: Record<string, unknown>) =>
     env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'seller_applications', uid), data));

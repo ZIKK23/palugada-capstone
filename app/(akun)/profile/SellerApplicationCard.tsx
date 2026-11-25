@@ -10,6 +10,7 @@ import {
   PHONE_PATTERN,
   submitApplication,
 } from '@/lib/firestore/seller-applications';
+import { AREAS } from '@/lib/marketplace/areas';
 import type { SellerApplication } from '@/lib/firestore/types';
 import styles from './seller.module.css';
 
@@ -25,6 +26,7 @@ const SellerApplicationCard = () => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [area, setArea] = useState('');
   const [logo, setLogo] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -40,6 +42,7 @@ const SellerApplicationCard = () => {
           setName(a.business_name);
           setPhone(a.business_phone);
           setAddress(a.business_address);
+          setArea(a.area_name);
           setLogo(a.business_logo_url);
         }
       })
@@ -79,6 +82,7 @@ const SellerApplicationCard = () => {
     if (name.trim().length < 3) return setError('Nama usaha minimal 3 karakter.');
     if (!PHONE_PATTERN.test(cleanPhone)) return setError('Nomor WhatsApp harus diawali 08 atau 62, 10–15 digit.');
     if (address.trim().length < 10) return setError('Alamat usaha minimal 10 karakter.');
+    if (!AREAS.includes(area)) return setError('Pilih area usaha.');
     if (!logo) return setError('Logo usaha wajib diunggah.');
 
     setSending(true);
@@ -87,6 +91,7 @@ const SellerApplicationCard = () => {
         business_name: name.trim(),
         business_phone: cleanPhone,
         business_address: address.trim(),
+        area_name: area,
         business_logo_url: logo,
       };
       await submitApplication(user.uid, input, app?.status === 'ditolak');
@@ -175,6 +180,13 @@ const SellerApplicationCard = () => {
         <label className={styles.field}>
           <span className={styles.label}>Alamat usaha *</span>
           <textarea className={styles.textarea} rows={3} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={500} required />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.label}>Area usaha *</span>
+          <select className={styles.input} value={area} onChange={(e) => setArea(e.target.value)} required>
+            <option value="">Pilih area</option>
+            {AREAS.map((name) => <option key={name}>{name}</option>)}
+          </select>
         </label>
 
         {error && <div role="alert" className={styles.error}>{error}</div>}

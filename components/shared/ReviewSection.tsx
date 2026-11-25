@@ -29,7 +29,7 @@ const StarRating = ({ rating, size = 18, interactive = false, onRatingChange }: 
   const displayRating = hoverRating !== null ? hoverRating : rating;
 
   return (
-    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }} {...(interactive ? {} : { role: 'img', 'aria-label': `${rating} dari 5 bintang` })}>
       {[1, 2, 3, 4, 5].map((star) => (
         <button
           key={star}
@@ -42,6 +42,8 @@ const StarRating = ({ rating, size = 18, interactive = false, onRatingChange }: 
             background: 'none',
             border: 'none',
             padding: 0,
+            minWidth: interactive ? 44 : undefined,
+            minHeight: interactive ? 44 : undefined,
             cursor: interactive ? 'pointer' : 'default',
             color: star <= displayRating ? '#FFB800' : '#D1D5DB',
             display: 'flex',

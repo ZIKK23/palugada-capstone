@@ -219,6 +219,7 @@ export default function AdminPengajuanPage() {
               <dt>Email pemohon</dt><dd>{email || 'Memuat…'}</dd>
               <dt>WhatsApp</dt><dd>{selected.business_phone}</dd>
               <dt>Alamat</dt><dd>{selected.business_address}</dd>
+              <dt>Area</dt><dd>{selected.area_name || '—'}</dd>
               <dt>Diajukan</dt><dd>{formatDate(selected.submittedAt)}</dd>
               {selected.status !== 'menunggu' && (
                 <>

@@ -38,7 +38,7 @@ export async function sellerFinances(session: Session, params: URLSearchParams) 
   if (ledger.size > 1000) throw new MarketplaceError('Pilih periode yang lebih pendek untuk memuat seluruh jurnal.');
   const records = ledger.docs.map(doc=>({
     id:doc.id, direction:String(doc.get('direction')), amount:Number(doc.get('amount')), gross:Number(doc.get('gross') ?? 0),
-    discount:Number(doc.get('discount') ?? 0), account:String(doc.get('account')), source:String(doc.get('source_type')),
+    discount:Number(doc.get('discount') ?? 0), account:String(doc.get('account')), source:String(doc.get('source_type')), sourceId:String(doc.get('source_id') ?? ''),
     date:Number(doc.get('createdAt')), description:String(doc.get('description')), costKnown:doc.get('cost_known') !== false,
     recognizedRevenue:Number(doc.get('recognizedRevenue') ?? 0),
   }));
@@ -46,6 +46,15 @@ export async function sellerFinances(session: Session, params: URLSearchParams) 
   const totals = { gross:0,discount:0,income:0,expenses:0,refunds:0,purchases:0,operating:0,cogs:0,unknownCosts:0,revenue:0 };
   const trend = new Map<string,{date:string;income:number;expenses:number}>();
   for (let time=start; time<end; time+=day) trend.set(jktDate(time),{date:jktDate(time),income:0,expenses:0});
+  // Laba dihitung dari semua jurnal; filter sumber hanya memengaruhi arus kas dan daftar.
+  for (const record of records) {
+    if (record.direction==='keluar' && record.source==='manual') totals.operating += record.amount;
+    else if (record.direction==='nonkas' && record.account==='harga_modal') {
+      totals.cogs += record.amount;
+      totals.revenue += record.recognizedRevenue;
+      if (!record.costKnown) totals.unknownCosts++;
+    }
+  }
   for (const entry of entries) {
     const bucket = trend.get(jktDate(entry.date))!;
     if (entry.direction==='masuk') {
@@ -58,11 +67,6 @@ export async function sellerFinances(session: Session, params: URLSearchParams) 
       bucket.expenses += entry.amount;
       if (entry.source==='order') totals.refunds += entry.amount;
       else if (entry.source==='purchase') totals.purchases += entry.amount;
-      else totals.operating += entry.amount;
-    } else if (entry.account==='harga_modal') {
-      totals.cogs += entry.amount;
-      totals.revenue += entry.recognizedRevenue;
-      if (!entry.costKnown) totals.unknownCosts++;
     }
   }
   return {

@@ -21,6 +21,7 @@ export interface DeliveryAddress {
 export interface Order {
   id: string;
   buyerId: string;
+  buyerName?: string;
   businessId: string;
   businessName: string;
   items: OrderItem[];

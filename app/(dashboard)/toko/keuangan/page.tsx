@@ -9,7 +9,7 @@ interface FinanceData {
   start:string;end:string;cashFlow:number;estimate:number|null;
   totals:{income:number;expenses:number;gross:number;discount:number;cogs:number;revenue:number;purchases:number;refunds:number;operating:number};
   trend:{date:string;income:number;expenses:number}[];
-  entries:{id:string;date:number;account:string;direction:string;source:string;description:string;amount:number;costKnown:boolean}[];
+  entries:{id:string;date:number;account:string;direction:string;source:string;sourceId:string;description:string;amount:number;costKnown:boolean}[];
   activeOrders:number;activeProducts:number;lowStock:number;
 }
 const sourceName: Record<string,string> = {order:'Pesanan',purchase:'Pembelian',manual:'Manual'};
@@ -69,10 +69,10 @@ export default function FinancePage() {
         <section className={styles.panel}><h2>Ringkasan</h2>
           <p>{data.activeOrders} pesanan aktif · {data.activeProducts} produk aktif · {data.lowStock} stok menipis</p>
           <div className={styles.columns}>
-            <div><strong>Arus kas</strong><p>Masuk {money(data.totals.income)} · Keluar {money(data.totals.expenses)}</p><p>Netto {money(data.cashFlow)}</p><p>Refund {money(data.totals.refunds)} · Pembelian {money(data.totals.purchases)}</p></div>
-            <div><strong>Estimasi laba operasional</strong><p>Pendapatan pesanan selesai {money(data.totals.revenue)} · Harga modal {money(data.totals.cogs)}</p>
-              <p>{data.estimate===null?'Belum dapat dihitung karena ada harga modal yang belum tercatat.':money(data.estimate)}</p>
+            <div><strong>Arus kas</strong><p>Masuk {money(data.totals.income)} · Keluar {money(data.totals.expenses)}</p><p>Netto {money(data.cashFlow)}</p><p>Refund {money(data.totals.refunds)} · Pembelian {money(data.totals.purchases)}</p>
               <p>Penjualan bruto dibayar {money(data.totals.gross)} · Potongan {money(data.totals.discount)}</p></div>
+            <div><strong>Estimasi laba operasional (semua sumber)</strong><p>Pendapatan pesanan selesai {money(data.totals.revenue)} · Harga modal {money(data.totals.cogs)}</p>
+              <p>{data.estimate===null?'Belum dapat dihitung karena ada harga modal yang belum tercatat.':money(data.estimate)}</p></div>
           </div>
           {data.trend.some(day=>day.income||day.expenses) && <details><summary>Arus kas harian</summary>
             {data.trend.filter(day=>day.income||day.expenses).map(day=><p key={day.date}>{day.date} · Masuk {money(day.income)} · Keluar {money(day.expenses)}</p>)}
@@ -83,7 +83,9 @@ export default function FinancePage() {
             {[...new Set(data.entries.map(item=>item.account))].map(item=><option key={item}>{item}</option>)}
           </select></label>
           {data.entries.filter(item=>!account||item.account===account).map(item=><div className={styles.listItem} key={item.id}>
-            <div><strong>{item.description}</strong><p>{new Date(item.date).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})} · {sourceName[item.source] ?? item.source} · {item.account.replaceAll('_',' ')}</p></div>
+            <div><strong>{item.description}</strong><p>{new Date(item.date).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})} · {sourceName[item.source] ?? item.source} · {item.account.replaceAll('_',' ')}</p>
+              {item.source==='order' && <Link href={`/toko/penjualan?id=${encodeURIComponent(item.sourceId)}`}>Pesanan #{item.sourceId.slice(0,8)}</Link>}
+              {item.source==='purchase' && <Link href="/toko/inventaris">Pembelian #{item.sourceId.slice(0,8)}</Link>}</div>
             <span>{item.costKnown ? money(item.amount) : 'Modal belum tercatat'} · {item.direction}</span>
           </div>)}
           {!data.entries.length && <p>Belum ada jurnal dalam periode ini.</p>}

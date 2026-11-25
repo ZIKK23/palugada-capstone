@@ -22,6 +22,7 @@ export interface ApplicationInput {
   business_name: string;
   business_phone: string;
   business_address: string;
+  area_name: string;
   business_logo_url: string;
 }
 
@@ -33,6 +34,7 @@ function toApplication(uid: string, d: Record<string, unknown>): SellerApplicati
     business_name: (d.business_name as string) ?? '',
     business_phone: (d.business_phone as string) ?? '',
     business_address: (d.business_address as string) ?? '',
+    area_name: (d.area_name as string) ?? '',
     business_logo_url: (d.business_logo_url as string) ?? '',
     status: (d.status as SellerApplication['status']) ?? 'menunggu',
     decision_note: (d.decision_note as string) ?? null,

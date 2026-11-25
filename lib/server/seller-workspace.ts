@@ -2,6 +2,7 @@ import 'server-only';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import { requireSession } from './session';
+import { AREAS } from '@/lib/marketplace/areas';
 import { generateSlug } from '@/lib/firestore/types';
 
 type Data = Record<string, unknown>;
@@ -10,7 +11,7 @@ export class WorkspaceError extends Error {
 }
 function text(value: unknown, label: string, max: number, min = 0) {
   if (typeof value !== 'string' || value.trim().length < min || value.length > max) {
-    throw new WorkspaceError(`${label} tidak valid (${min}â€“${max} karakter).`);
+    throw new WorkspaceError(`${label} tidak valid (${min}–${max} karakter).`);
   }
   return value.trim();
 }
@@ -33,7 +34,7 @@ function phone(value: unknown) {
 
 export function validateWorkspaceData(kind: string, input: Data, creating: boolean): Data {
   const allowed = kind === 'settings'
-    ? ['business_name','business_phone','business_address','email','business_logo_url','payment_cash','payment_qris','qris_image_url','fulfillment_pickup','fulfillment_delivery','delivery_fee']
+    ? ['business_name','business_phone','business_address','area_name','email','business_logo_url','payment_cash','payment_qris','qris_image_url','fulfillment_pickup','fulfillment_delivery','delivery_fee']
     : kind === 'produk'
       ? ['product_name','product_description','product_price','category_id','thumbnail_url','is_active','min_stock','cost_price', ...(creating ? ['stock_available'] : [])]
       : ['service_name','service_description','minimum_price','maximum_price','price_type','availability_type','is_negotiable','category_id','thumbnail_url','is_active'];
@@ -48,7 +49,10 @@ export function validateWorkspaceData(kind: string, input: Data, creating: boole
       result[key] = value === null && ['minimum_price','maximum_price'].includes(key) ? null : number(value,key,['stock_available','min_stock','product_price','cost_price','delivery_fee'].includes(key));
     } else if (key.endsWith('image_url') || ['thumbnail_url','business_logo_url'].includes(key)) result[key] = image(value);
     else if (key === 'business_phone') result[key] = phone(value);
-    else if (key === 'price_type') {
+    else if (key === 'area_name') {
+      if (!AREAS.includes(String(value))) throw new WorkspaceError('Pilih area usaha.');
+      result[key] = value;
+    } else if (key === 'price_type') {
       if (!['FIXED','STARTING_FROM','RANGE','CONTACT_PROVIDER'].includes(String(value))) throw new WorkspaceError('Tipe harga tidak valid.');
       result[key] = value;
     } else if (key === 'availability_type') {

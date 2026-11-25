@@ -9,8 +9,13 @@ interface Product { id:string; name:string; available:number;reserved:number;low
 interface Material { id:string; name:string; stock:number;unit:string }
 interface Vendor { id:string; name:string }
 interface Purchase { id:string; materialName:string; vendorName:string; quantity:number;unit:string;total:number;status:string }
-interface Movement { id:string; target:string;action:string;delta:number;reservedDelta?:number;createdAt:number;reason?:string;source_id?:string }
+interface Movement { id:string; name:string;action:string;delta:number;reservedDelta?:number;createdAt:number;reason?:string;source_id?:string }
 interface Status {products:Product[];materials:Material[];vendors:Vendor[];purchases:Purchase[];movements:Movement[]}
+
+const movementLabels: Record<string,string> = {
+  initial:'Stok awal',adjusted:'Penyesuaian',order_reserved:'Dicadangkan untuk pesanan',
+  order_completed:'Pesanan selesai',order_released:'Cadangan dilepas',purchase_received:'Pembelian diterima',
+};
 
 export default function InventoryPage() {
   const [days,setDays] = useState(7);
@@ -97,14 +102,18 @@ export default function InventoryPage() {
         <button className={styles.primaryBtn} disabled={busy || !data.materials.length || !data.vendors.length}>Catat pembelian</button>
       </form>
       <section className={styles.panel}><h2>Riwayat pembelian</h2>
-        {data.purchases.map(item=><div key={item.id} className={styles.listItem}><div><strong>{item.materialName}</strong><p>{item.vendorName} · {item.quantity} {item.unit} · {money(item.total)} · {item.status}</p></div>
+        {data.purchases.map(item=><div key={item.id} className={styles.listItem}><div><strong>{item.materialName} · #{item.id.slice(0,8)}</strong><p>{item.vendorName} · {item.quantity} {item.unit} · {money(item.total)} · {item.status}</p></div>
           {item.status==='menunggu' && <button disabled={busy} onClick={()=>void submit({action:'receive',id:item.id})}>Terima bahan</button>}
         </div>)}
         {!data.purchases.length && <p>Belum ada pembelian.</p>}
       </section>
       <section className={styles.panel}><h2>Mutasi stok terbaru</h2>
         {data.movements.map(item=><div className={styles.listItem} key={item.id}>
-          <div><strong>{item.target}</strong><p>{item.action.replaceAll('_',' ')} · {new Date(item.createdAt).toLocaleDateString('id-ID')}</p><p>{item.reason || item.source_id}</p></div>
+          <div><strong>{item.name}</strong><p>{movementLabels[item.action] ?? item.action.replaceAll('_',' ')} · {new Date(item.createdAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})}</p>
+            {item.reason && <p>{item.reason}</p>}
+            {item.source_id && (item.action.startsWith('order_')
+              ? <Link href={`/toko/penjualan?id=${encodeURIComponent(item.source_id)}`}>Pesanan #{item.source_id.slice(0,8)}</Link>
+              : <p>Pembelian #{item.source_id.slice(0,8)}</p>)}</div>
           <span>Perubahan {item.delta}{item.reservedDelta ? ` · Cadangan ${item.reservedDelta}` : ''}</span>
         </div>)}
         {!data.movements.length && <p>Belum ada mutasi stok.</p>}

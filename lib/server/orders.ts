@@ -32,7 +32,17 @@ export async function listOrders(session: Session, seller: boolean) {
   const value = seller ? await sellerBusiness(session) : session.uid;
   const result = await db.collection('orders').where(seller ? 'businessId' : 'buyerId','==',value)
     .orderBy('createdAt','desc').limit(50).get();
-  return result.docs.map(doc => doc.data() as Order);
+  const orders = result.docs.map(doc => doc.data() as Order);
+  return seller ? withBuyerNames(orders) : orders;
+}
+
+/** Nama pembeli menurut kontak toko; hanya untuk tampilan seller. */
+async function withBuyerNames(orders: Order[]): Promise<Order[]> {
+  const db = adminDb();
+  const ids = [...new Set(orders.flatMap(order => order.contactId ? [order.contactId] : []))];
+  const contacts = ids.length ? await db.getAll(...ids.map(id => db.doc(`contacts/${id}`)),{fieldMask:['name']}) : [];
+  const names = new Map(contacts.map(contact => [contact.id,contact.get('name')]));
+  return orders.map(order => ({ ...order, buyerName: names.get(order.contactId ?? '') ?? order.address?.recipient ?? 'Pembeli' }));
 }
 
 export async function orderDetail(session: Session, id: unknown, seller: boolean) {
@@ -46,7 +56,7 @@ export async function orderDetail(session: Session, id: unknown, seller: boolean
     ref.collection('private').doc('payment').get(), ref.collection('history').orderBy('createdAt','desc').limit(30).get(),
   ]);
   return {
-    order,
+    order: seller ? (await withBuyerNames([order]))[0] : order,
     qrisImage: seller ? null : payment.get('qrisImage') ?? null,
     proof: payment.get('proof') ?? null,
     history: history.docs.map(item => ({ ...item.data(), id: item.id })),

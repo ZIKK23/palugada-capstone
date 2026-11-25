@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { accountFetch, passwordReset } from '@/lib/account/client';
 import { compressToWebPBase64 } from '@/lib/imageUtils';
+import { AREAS } from '@/lib/marketplace/areas';
 import styles from './toko.module.css';
 
 type Kind='produk'|'jasa'|'settings';
@@ -14,9 +15,9 @@ interface Category {id:string;name:string}
 const defaults:Record<Kind,Form>={
   produk:{product_name:'',product_description:'',product_price:0,category_id:'',thumbnail_url:'',is_active:true,stock_available:0,min_stock:0,cost_price:0},
   jasa:{service_name:'',service_description:'',minimum_price:0,maximum_price:0,price_type:'CONTACT_PROVIDER',availability_type:'ALWAYS_AVAILABLE',is_negotiable:false,category_id:'',thumbnail_url:'',is_active:true},
-  settings:{business_name:'',business_phone:'',business_address:'',email:'',business_logo_url:'',payment_cash:true,payment_qris:false,qris_image_url:'',fulfillment_pickup:true,fulfillment_delivery:false,delivery_fee:0},
+  settings:{business_name:'',business_phone:'',business_address:'',area_name:'',email:'',business_logo_url:'',payment_cash:true,payment_qris:false,qris_image_url:'',fulfillment_pickup:true,fulfillment_delivery:false,delivery_fee:0},
 };
-const labels:Record<string,string>={product_name:'Nama produk',product_description:'Deskripsi produk',product_price:'Harga jual (Rp)',category_id:'Kategori',thumbnail_url:'Foto',is_active:'Tampilkan di katalog',stock_available:'Stok awal',min_stock:'Batas stok minimum',cost_price:'Harga modal (Rp)',service_name:'Nama jasa',service_description:'Deskripsi jasa',minimum_price:'Harga / minimum (Rp)',maximum_price:'Harga maksimum (Rp)',price_type:'Tipe harga',availability_type:'Ketersediaan',is_negotiable:'Dapat dinegosiasikan',business_name:'Nama usaha',business_phone:'WhatsApp usaha',business_address:'Alamat usaha',email:'Email usaha',business_logo_url:'Logo usaha',payment_cash:'Pembayaran tunai',payment_qris:'Pembayaran QRIS',qris_image_url:'Gambar QRIS',fulfillment_pickup:'Ambil di toko',fulfillment_delivery:'Diantar',delivery_fee:'Ongkir tetap (Rp)'};
+const labels:Record<string,string>={product_name:'Nama produk',product_description:'Deskripsi produk',product_price:'Harga jual (Rp)',category_id:'Kategori',thumbnail_url:'Foto',is_active:'Tampilkan di katalog',stock_available:'Stok awal',min_stock:'Batas stok minimum',cost_price:'Harga modal (Rp)',service_name:'Nama jasa',service_description:'Deskripsi jasa',minimum_price:'Harga / minimum (Rp)',maximum_price:'Harga maksimum (Rp)',price_type:'Tipe harga',availability_type:'Ketersediaan',is_negotiable:'Dapat dinegosiasikan',business_name:'Nama usaha',business_phone:'WhatsApp usaha',business_address:'Alamat usaha',area_name:'Area usaha',email:'Email usaha',business_logo_url:'Logo usaha',payment_cash:'Pembayaran tunai',payment_qris:'Pembayaran QRIS',qris_image_url:'Gambar QRIS',fulfillment_pickup:'Ambil di toko',fulfillment_delivery:'Diantar',delivery_fee:'Ongkir tetap (Rp)'};
 const choices:Record<string,Record<string,string>>={price_type:{CONTACT_PROVIDER:'Hubungi penyedia',FIXED:'Tetap',STARTING_FROM:'Mulai dari',RANGE:'Rentang'},availability_type:{ALWAYS_AVAILABLE:'Selalu tersedia',BY_SCHEDULE:'Sesuai jadwal',BY_REQUEST:'Sesuai permintaan',TEMPORARILY_UNAVAILABLE:'Sementara tidak tersedia'}};
 async function api(kind:Kind,method='GET',body?:Record<string,unknown>){
   const response=await accountFetch(`/api/seller/${kind}`,{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
@@ -30,7 +31,7 @@ export default function TokoSayaPage(){
   const resetForm=(next:Kind=kind)=>{setLoading(true);setError('');setEditing(null);setForm({...defaults[next]});};
   useEffect(()=>{let active=true;
     api(kind).then(data=>{if(!active)return;if(kind==='settings'){
-      const next={...defaults.settings};for(const key of Object.keys(next))if(data.business[key]!=null)next[key]=data.business[key];setForm(next);
+      const next={...defaults.settings};for(const key of Object.keys(next))if(data.business[key]!=null)next[key]=data.business[key];if(!AREAS.includes(String(next.area_name)))next.area_name='';setForm(next);
     }else{setItems(data.items);setCategories(data.categories);}}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[kind,reload]);
@@ -63,6 +64,7 @@ export default function TokoSayaPage(){
           if(key==='stock_available'&&editing)return <p key={key}>Stok tersedia: {Number(value)}. Penyesuaian melalui modul inventaris.</p>;
           if(typeof value==='boolean')return <label key={key} className={styles.check}><input type="checkbox" checked={value} onChange={e=>change(key,e.target.checked)}/>{labels[key]}</label>;
           if(['thumbnail_url','business_logo_url','qris_image_url'].includes(key))return <label className={styles.field} key={key}>{labels[key]}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void upload(key,e.target.files?.[0])}/>{value&&<Image className={styles.preview} src={String(value)} width={160} height={160} unoptimized alt={labels[key]}/>}<button type="button" className={styles.ghostBtn} onClick={()=>change(key,'')}>Hapus gambar</button></label>;
+          if(key==='area_name')return <label className={styles.field} key={key}>{labels[key]}<select required value={String(value)} onChange={e=>change(key,e.target.value)}><option value="">Pilih area</option>{AREAS.map(area=><option key={area}>{area}</option>)}</select></label>;
           if(key==='category_id'||choices[key])return <label className={styles.field} key={key}>{labels[key]}<select required value={String(value)} onChange={e=>change(key,e.target.value)}>{key==='category_id'?<><option value="">Pilih kategori</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</>:Object.entries(choices[key]).map(([v,label])=><option value={v} key={v}>{label}</option>)}</select></label>;
           if(key.endsWith('description')||key==='business_address')return <label className={styles.field} key={key}>{labels[key]}<textarea maxLength={key==='business_address'?500:3000} value={String(value)} onChange={e=>change(key,e.target.value)}/></label>;
           return <label key={key} className={styles.field}>{labels[key]}<input type={typeof value==='number'?'number':key==='email'?'email':'text'} min={typeof value==='number'?0:undefined} step={['stock_available','min_stock','product_price','delivery_fee'].includes(key)?1:'any'} value={String(value)} onChange={e=>change(key,typeof value==='number'?Number(e.target.value):e.target.value)}/></label>;

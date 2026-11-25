@@ -22,9 +22,21 @@ const fulfillmentLabels = {
   selesai: 'Selesai', dibatalkan: 'Dibatalkan', kedaluwarsa: 'Kedaluwarsa',
 };
 const actionLabels: Record<string,string> = {
-  dibuat:'Pesanan dibuat', bukti:'Bukti pembayaran dikirim', terima_qris:'Validasi QRIS',
+  terima_qris:'Validasi QRIS',
   tolak_qris:'Tolak bukti', catat_tunai:'Catat pembayaran tunai', proses:'Mulai proses', siap:'Tandai siap',
   antar:'Mulai antar', selesai:'Selesaikan', batal:'Batalkan', refund:'Catat pengembalian dana', kedaluwarsa:'Tutup pesanan kedaluwarsa',
+};
+const historyLabels: Record<string,string> = {
+  dibuat:'Pesanan dibuat', bukti:'Bukti pembayaran dikirim', terima_qris:'Pembayaran QRIS divalidasi',
+  tolak_qris:'Bukti ditolak', catat_tunai:'Pembayaran tunai dicatat', proses:'Mulai diproses', siap:'Pesanan siap',
+  antar:'Mulai diantar', selesai:'Pesanan selesai', batal:'Pesanan dibatalkan', refund:'Dana dikembalikan', kedaluwarsa:'Pesanan kedaluwarsa',
+};
+const confirmations: Record<string,string> = {
+  terima_qris:'Pastikan dana QRIS sudah masuk. Validasi pembayaran ini?',
+  catat_tunai:'Catat pembayaran tunai sebagai lunas?',
+  selesai:'Selesaikan pesanan ini? Status tidak bisa diubah lagi.',
+  batal:'Batalkan pesanan ini? Pembatalan tidak bisa diurungkan.',
+  refund:'Catat bahwa dana sudah dikembalikan ke pembeli?',
 };
 const date = (value: number) => new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(value);
 const day = (value: number) => new Date(value + 7 * 3_600_000).toISOString().slice(0,10);
@@ -71,12 +83,11 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
   useEffect(() => {
     if (!user) return;
     let active = true;
-    Promise.all([
-      marketplaceRequest<{orders: Order[]}>(resource),
-      selected ? marketplaceRequest<Detail>(detailUrl) : Promise.resolve(null),
-    ]).then(([list,order]) => {
-      if (active) { setOrders(list.orders); setDetail(order); setLoaded(true); }
-    }).catch(error => { if (active) { setError(error.message); setLoaded(true); } });
+    const fail = (error: Error) => { if (active) setError(error.message); };
+    marketplaceRequest<{orders: Order[]}>(resource)
+      .then(list => { if (active) { setOrders(list.orders); setLoaded(true); } }).catch(fail);
+    if (selected) marketplaceRequest<Detail>(detailUrl)
+      .then(order => { if (active) setDetail(order); }).catch(fail);
     return () => { active = false; };
   },[user,resource,selected,detailUrl,revision]);
 
@@ -85,9 +96,11 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
     const date = day(order.createdAt);
     const term = search.trim().toLowerCase();
     return (!filter || order.fulfillmentStatus===filter) && (!start || date>=start) && (!end || date<=end)
-      && (!term || [order.id,order.address?.recipient,...order.items.map(item=>item.name)].some(text=>text?.toLowerCase().includes(term)));
+      && (!term || [order.id,order.buyerName,order.address?.recipient,...order.items.map(item=>item.name)].some(text=>text?.toLowerCase().includes(term)));
   });
   async function perform(action: string, file?: File) {
+    const question = confirmations[action];
+    if (question && !window.confirm(question)) return;
     setBusy(true);
     setError('');
     try {
@@ -112,20 +125,21 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
         <label>Status pemenuhan<select value={filter} onChange={event => setFilter(event.target.value)}>
           <option value="">Semua status</option>{Object.entries(fulfillmentLabels).map(([value,label]) => <option value={value} key={value}>{label}</option>)}
         </select></label>
-        <label>Cari di 50 pesanan terbaru<input value={search} placeholder="Nomor, produk, atau penerima" onChange={event=>setSearch(event.target.value)}/></label>
+        <label>Cari di 50 pesanan terbaru<input value={search} placeholder="Nomor, pembeli, atau produk" onChange={event=>setSearch(event.target.value)}/></label>
         <div className={actions}>
           <label>Mulai (WIB)<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label>
           <label>Sampai (WIB)<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label>
         </div>
       </>}
       {filtered.map(order => <div className={row} key={order.id}>
-        <div><strong>{order.businessName} · #{order.id.slice(0,8)}</strong><p>{date(order.createdAt)}</p><p>{fulfillmentLabels[order.fulfillmentStatus]} · {paymentLabels[order.paymentStatus]}</p></div>
+        <div><strong>{seller ? order.buyerName : order.businessName} · #{order.id.slice(0,8)}</strong><p>{date(order.createdAt)}</p><p>{fulfillmentLabels[order.fulfillmentStatus]} · {paymentLabels[order.paymentStatus]}</p></div>
         <strong>{money(order.total)}</strong><button type="button" onClick={() => { setError(''); setSelected(order.id); setReason(''); }}>Detail</button>
       </div>)}
       {!filtered.length && <p>Tidak ada pesanan.</p>}
     </section>}
     {shown && <section className={panel}>
       <h2>Pesanan #{shown.order.id.slice(0,8)}</h2>
+      {seller && <p>Pembeli {shown.order.buyerName}</p>}
       {shown.order.demo && <p>Pesanan demo. Gunakan gambar uji untuk bukti QRIS.</p>}
       <p>{fulfillmentLabels[shown.order.fulfillmentStatus]} · {paymentLabels[shown.order.paymentStatus]}</p>
       {shown.order.items.map(item => <div className={row} key={item.productId}><span>{item.name} × {item.quantity}</span><span>{money(item.price * item.quantity)}</span></div>)}
@@ -160,7 +174,7 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
         disabled={busy || (['batal','refund','tolak_qris'].includes(action) && reason.trim().length < 5)}
         onClick={() => void perform(action)}>{actionLabels[action]}</button>)}</div>
       <h3>Riwayat</h3>
-      <ul>{shown.history.map(item => <li key={item.id}>{date(item.createdAt)} · {actionLabels[item.action] ?? item.action}{item.reason ? ` · ${item.reason}` : ''}</li>)}</ul>
+      <ul>{shown.history.map(item => <li key={item.id}>{date(item.createdAt)} · {historyLabels[item.action] ?? item.action}{item.reason ? ` · ${item.reason}` : ''}</li>)}</ul>
     </section>}
   </>;
 }

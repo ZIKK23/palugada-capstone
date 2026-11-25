@@ -93,7 +93,7 @@ export default function BuyerCatalog({items,kind,initialQuery,initialCategory,fo
     <div className={styles.filterBar}>
       <label>Cari<input value={query} onChange={event=>{setQuery(event.target.value);setCount(24);}} placeholder="Nama produk atau jasa"/></label>
       <label>Kategori<select value={category} onChange={event=>{setCategory(event.target.value);setCount(24);}}><option value="">Semua kategori</option>{categories.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-      <label>Wilayah<select value={area} onChange={event=>{setArea(event.target.value);setCount(24);}}><option value="">Semua wilayah</option>{areas.map(name=><option key={name}>{name}</option>)}</select></label>
+      <label>Area<select value={area} onChange={event=>{setArea(event.target.value);setCount(24);}}><option value="">Semua area</option>{areas.map(name=><option key={name}>{name}</option>)}</select></label>
       <label>Urutan<select value={sort} onChange={event=>setSort(event.target.value)}><option value="">Terbaru</option><option value="populer">Terfavorit</option><option value="murah">Harga terendah</option></select></label>
     </div>
     <p role="status">{results.length} hasil</p>

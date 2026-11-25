@@ -133,7 +133,7 @@ Seller masuk melalui menu **Toko Saya**. Dashboard menggunakan pola ringkasan da
 ### 8.1 Pengajuan seller dan aktivasi
 
 - Form **Mulai Berjualan** berada di pengaturan/halaman Profil.
-- Field wajib: nama usaha, nomor WhatsApp usaha, alamat usaha, dan foto/logo usaha.
+- Field wajib: nama usaha, nomor WhatsApp usaha, alamat usaha, area usaha (dipilih dari daftar), dan foto/logo usaha.
 - Sebelum kirim, validasi field wajib, format nomor, dan berkas gambar.
 - Pengajuan memiliki status **Menunggu**, **Disetujui**, atau **Ditolak** serta waktu pengajuan/keputusan dan catatan keputusan.
 - Superadmin melihat antrean **Pengajuan Seller**, dapat membuka detail, lalu menyetujui atau menolak dengan alasan.

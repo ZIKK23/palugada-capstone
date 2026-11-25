@@ -4,6 +4,17 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-11-25 — Perbaikan temuan UAT nonprod
+
+- Seller tidak bisa membeli produk tokonya sendiri. Server menolak di keranjang, tinjauan, dan checkout.
+- Daftar dan detail pesanan seller menampilkan nama pembeli dari kontak toko. Daftar pesanan tetap tampil saat detail ditolak.
+- Mutasi stok menampilkan nama barang. Mutasi dan buku besar menampilkan nomor pesanan atau pembelian beserta tautannya.
+- Estimasi laba selalu dihitung dari semua sumber; filter sumber hanya mengubah arus kas dan daftar jurnal.
+- Formulir pengajuan dan Setting Toko menambah pilihan Area wajib dari tujuh area katalog. Area tersalin ke toko baru saat pengajuan disetujui. Rules memvalidasi pilihan ini dan sudah di-deploy ke `palugada-nonprod`. Filter katalog memakai label Area.
+- Pembatalan, penyelesaian, validasi QRIS, pencatatan tunai, dan refund meminta konfirmasi. Baris promo menampilkan nilai, periode, dan produk.
+- Tampilan ponsel: daftar seller, navigasi toko, dan bintang ulasan. Tombol utama di `/toko` tidak lagi transparan.
+- Hasil UAT ada di `docs/uat-nonprod.md`.
+
 ## 2026-11-20 — Landing page, checkout, dan demo Ojek
 
 - Beranda menjelaskan PALUGADA Banjarsari dan memberi akses ke katalog, Ojek, serta pengajuan toko.

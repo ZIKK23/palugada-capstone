@@ -57,6 +57,12 @@ describe('seller workspace isolation and validation',()=>{
   expect((await request('settings','PATCH',{payment_cash:true,payment_qris:true,fulfillment_pickup:true})).status).toBe(400);
   expect((await request('settings','PATCH',{payment_cash:true,payment_qris:false,fulfillment_pickup:false,fulfillment_delivery:false})).status).toBe(400);
  });
+ it('stores only a listed area',async()=>{
+  const settings={payment_cash:true,payment_qris:false,fulfillment_pickup:true,fulfillment_delivery:false};
+  for(const area_name of ['','Cibodas',null])expect((await request('settings','PATCH',{...settings,area_name})).status).toBe(400);
+  expect((await request('settings','PATCH',{...settings,area_name:'CIBODAS'})).status).toBe(200);
+  expect((await db.doc('bisnis/shop-a').get()).get('area_name')).toBe('CIBODAS');
+ });
  it('updates settings and records audit atomically',async()=>{
   expect((await request('settings','PATCH',{business_name:'Usaha Baru',payment_cash:true,payment_qris:false,fulfillment_pickup:true,fulfillment_delivery:false})).status).toBe(200);
   expect((await db.doc('bisnis/shop-a').get()).get('business_name')).toBe('Usaha Baru');expect((await db.collection('audit_logs').get()).size).toBe(1);

@@ -44,6 +44,10 @@ export async function inventoryOverview(session: Session, requestedDays: string 
     const id = movement.get('productId');
     sold.set(id,(sold.get(id) ?? 0) + Number(movement.get('quantity') ?? 0));
   }
+  const names = new Map([
+    ...products.docs.map(doc => [doc.ref.path,doc.get('product_name')] as const),
+    ...materials.docs.map(doc => [doc.ref.path,doc.get('name')] as const),
+  ]);
   return {
     targetDays, salesWindow: { start, end },
     products: products.docs.map(doc=>{
@@ -61,7 +65,7 @@ export async function inventoryOverview(session: Session, requestedDays: string 
     }),
     materials: materials.docs.map(doc=>({...doc.data(),id:doc.id})),
     purchases: purchases.docs.map(doc=>({...doc.data(),id:doc.id})),
-    movements: movements.docs.map(doc=>({...doc.data(),id:doc.id})),
+    movements: movements.docs.map(doc=>({...doc.data(),id:doc.id,name:names.get(doc.get('target')) ?? 'Barang dihapus'})),
     vendors: vendors.docs.filter(doc=>!doc.get('archived')).map(doc=>({ id:doc.id, name:doc.get('name') })),
   };
 }

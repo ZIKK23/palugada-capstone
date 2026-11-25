@@ -87,6 +87,10 @@ export async function setCartItem(uid: string, id: unknown, amount: unknown, add
     if (!product.exists || product.get('is_active') !== true || product.get('deletedAt')) {
       throw new MarketplaceError('Produk ini sudah tidak tersedia.', 409);
     }
+    const businessId = product.get('business_id');
+    if (typeof businessId === 'string' && businessId && !businessId.includes('/')) {
+      rejectOwnShop(await tx.get(db.doc(`bisnis/${businessId}`)), uid);
+    }
     if (!next || !Number.isSafeInteger(product.get('stock_available')) || product.get('stock_available') < next) {
       throw new MarketplaceError('Stok produk tidak cukup.', 409);
     }
@@ -107,7 +111,12 @@ function productItem(product: DocumentSnapshot, units: number): OrderItem {
   return { productId: product.id, name, price, quantity: units };
 }
 
-function shopOptions(shop: DocumentSnapshot): CheckoutGroup {
+function rejectOwnShop(shop: DocumentSnapshot, uid: string) {
+  if (shop.get('owner_uid') === uid) throw new MarketplaceError('Produk dari toko sendiri tidak bisa dibeli.', 409);
+}
+
+function shopOptions(shop: DocumentSnapshot, uid: string): CheckoutGroup {
+  rejectOwnShop(shop, uid);
   if (!shop.exists || shop.get('is_active') !== true || shop.get('deletedAt')) {
     throw new MarketplaceError('Ada toko yang tidak lagi menerima pesanan.', 409);
   }
@@ -152,7 +161,7 @@ export async function cartOverview(uid: string) {
         throw new MarketplaceError('Stok tidak cukup.', 409);
       }
       const item = productItem(product, units);
-      const group = groups.get(shop.id) ?? shopOptions(shop);
+      const group = groups.get(shop.id) ?? shopOptions(shop, uid);
       group.items.push(item);
       group.subtotal += item.price * item.quantity;
       groups.set(shop.id, group);
@@ -285,7 +294,7 @@ export async function checkout(uid: string, input: Record<string, unknown>) {
     const promotionsById = new Map(promoSnapshots.filter(doc=>doc.exists).map(doc=>[doc.id,{...doc.data(),id:doc.id} as Promotion & {business_id:string}]));
     const profile = await tx.get(user);
     const orders: Order[] = shops.map(shop => {
-      const options = shopOptions(shop);
+      const options = shopOptions(shop, uid);
       const selection = selections.get(shop.id)!;
       if (!options.paymentOptions.includes(selection.payment) || !options.fulfillmentOptions.includes(selection.fulfillment)) {
         throw new MarketplaceError(`Pilihan toko ${options.businessName} berubah.`, 409);
