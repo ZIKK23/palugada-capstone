@@ -4,9 +4,8 @@ export const db = 'palugada';
 type Database = typeof db;
 type Ref = {scope:string;id:string};
 type Query = {scope:string; clauses:Clause[]};
-export type Unsubscribe = () => void;
 export class Timestamp {
-  constructor(private readonly value:string) {}
+  constructor(readonly value:string) {}
   toDate() { return new Date(this.value); }
 }
 
@@ -15,6 +14,7 @@ function encode(value: unknown): WireValue {
   if (typeof value==='string') return {stringValue:value};
   if (typeof value==='boolean') return {booleanValue:value};
   if (typeof value==='number' && Number.isFinite(value)) return Number.isSafeInteger(value) ? {integerValue:String(value)} : {doubleValue:value};
+  if (value instanceof Timestamp) return {timestampValue:value.value};
   if (value instanceof Date) return {timestampValue:value.toISOString()};
   if (Array.isArray(value)) return {arrayValue:{values:value.map(encode)}};
   if (value && typeof value==='object') return {mapValue:{fields:encodeFields(value)}};
@@ -55,7 +55,7 @@ async function exchange(input: FirestoreRequest) {
 
 export const collection = (_db:Database,scope:string):Query => ({scope,clauses:[]});
 export const doc = (_db:Database,scope:string,id:string):Ref => ({scope,id});
-export const where = (field:string,_op:'==',value:unknown):Clause => ({kind:'where',field,value:encode(value)});
+export const where = (field:string,op:'=='|'>=',value:unknown):Clause => ({kind:'where',field,op,value:encode(value)});
 export const orderBy = (field:string,direction:'asc'|'desc'='asc'):Clause => ({kind:'order',field,direction});
 export const limit = (count:number):Clause => ({kind:'limit',count});
 export const query = (ref:Query,...clauses:Clause[]):Query => ({scope:ref.scope,clauses});
@@ -104,21 +104,4 @@ export async function addDoc(ref:Query,data:object) {
   const id=globalThis.crypto.randomUUID();
   await write({scope:ref.scope,id},data,'create');
   return {id};
-}
-
-export function onSnapshot(ref:Query,callback:(result:Awaited<ReturnType<typeof getDocs>>)=>void,onError?:(error:Error)=>void):Unsubscribe {
-  let active=true;
-  let timer:ReturnType<typeof setTimeout>|undefined;
-  async function poll() {
-    try {
-      const result=await getDocs(ref);
-      if(active) callback(result);
-    } catch(error) {
-      if(active) onError?.(error instanceof Error?error:new Error('Firebase tidak tersedia.'));
-    } finally {
-      if(active) timer=setTimeout(poll,60_000);
-    }
-  }
-  void poll();
-  return ()=>{active=false; clearTimeout(timer);};
 }

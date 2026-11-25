@@ -95,6 +95,27 @@ describe('Firestore Edge transport', () => {
       },idToken)).rejects.toMatchObject({status:403});
     } finally { emulatorFetch.mockRestore(); }
   });
+
+  it('reads only events from a timestamp onward and rejects unknown operators', async () => {
+    const at = (second: number) => new Date(Date.UTC(2026,10,25,10,0,second));
+    for (const second of [1,2,3]) await db.doc(`analytics_events/e${second}`).set({createdAt:at(second)});
+    const from = (op: string) => ({
+      operation:'query',collection:'analytics_events',clauses:[
+        {kind:'where',field:'createdAt',op,value:{timestampValue:at(2).toISOString()}},
+        {kind:'order',field:'createdAt',direction:'desc'},{kind:'limit',count:1000},
+      ],
+    }) as FirestoreRequest;
+    const originalFetch = globalThis.fetch;
+    const emulatorFetch = vi.spyOn(globalThis,'fetch').mockImplementation((url,options)=>
+      originalFetch(String(url).replace('https://firestore.googleapis.com',`http://${host}`),options));
+    try {
+      // Token "owner" hanya berlaku di emulator.
+      const result = await exchangeFirestore('demo-palugada',from('>='),'owner');
+      expect(result.documents?.map(item=>item.name.split('/').at(-1))).toEqual(['e3','e2']);
+      await expect(exchangeFirestore('demo-palugada',from('!='),'owner')).rejects.toMatchObject({status:400});
+      await expect(exchangeFirestore('demo-palugada',from('>='))).rejects.toMatchObject({status:401});
+    } finally { emulatorFetch.mockRestore(); }
+  });
 });
 
 describe('marketplace order transactions', () => {

@@ -7,7 +7,7 @@ export type WireValue =
   | {arrayValue:{values?:WireValue[]}} | {mapValue:{fields?:Record<string,WireValue>}};
 export interface WireDocument { name: string; fields?: Record<string,WireValue> }
 export type Clause =
-  | { kind:'where'; field:string; value:WireValue }
+  | { kind:'where'; field:string; op?:'=='|'>='; value:WireValue }
   | { kind:'order'; field:string; direction:'asc'|'desc' }
   | { kind:'limit'; count:number };
 export type Transform =
@@ -58,7 +58,11 @@ export async function exchangeFirestore(project: string, input: FirestoreRequest
         continue;
       }
       if (!validField(clause.field)) throw new FirestoreError(400);
-      if (clause.kind==='where') filters.push({fieldFilter:{field:{fieldPath:clause.field},op:'EQUAL',value:clause.value}});
+      if (clause.kind==='where') {
+        const op = clause.op ?? '==';
+        if (op!=='==' && op!=='>=') throw new FirestoreError(400);
+        filters.push({fieldFilter:{field:{fieldPath:clause.field},op:op==='>=' ? 'GREATER_THAN_OR_EQUAL' : 'EQUAL',value:clause.value}});
+      }
       else if (clause.kind==='order' && ['asc','desc'].includes(clause.direction)) {
         order.push({field:{fieldPath:clause.field},direction:clause.direction==='desc'?'DESCENDING':'ASCENDING'});
       } else throw new FirestoreError(400);

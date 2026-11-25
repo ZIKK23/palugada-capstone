@@ -4,9 +4,8 @@ import { db,
   orderBy,
   limit,
   getDocs,
-  onSnapshot,
+  where,
   Timestamp,
-  type Unsubscribe,
   addDoc,
   serverTimestamp,
 } from '@/lib/firestore/client';
@@ -314,31 +313,70 @@ function toLocalDateStr(date: Date): string {
 }
 
 /* ============================================================
-   Subscribe realtime ke koleksi analytics_events
+   Pantau koleksi analytics_events untuk dashboard.
+   Muatan pertama membaca sampai 1.000 event; setelah itu hanya event
+   baru yang diambil, dan pembacaan berhenti selama tab tidak terlihat.
+   Event bersifat tambah-saja di Rules, jadi data lama tidak perlu dibaca ulang.
    ============================================================ */
+const MAX_EVENTS = 1000;
+const POLL_MS = 60_000;
+
 export function subscribeAnalytics(
   callback: (stats: DashboardStats) => void,
   onError?: (err: Error) => void,
-): Unsubscribe {
-  const q = query(
-    collection(db, ANALYTICS_COL),
-    orderBy('createdAt', 'desc'),
-    limit(1000),
-  );
+): () => void {
+  let active = true;
+  let due = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let events: AnalyticsEvent[] = [];
+  let cursor: Timestamp | undefined;
 
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const events: AnalyticsEvent[] = snapshot.docs.map((doc) =>
-        toAnalyticsEvent(doc.id, doc.data() as Record<string, unknown>)
-      );
+  async function poll() {
+    try {
+      const snapshot = await getDocs(query(
+        collection(db, ANALYTICS_COL),
+        ...(cursor ? [where('createdAt', '>=', cursor)] : []),
+        orderBy('createdAt', 'desc'),
+        limit(MAX_EVENTS),
+      ));
+      if (!active) return;
+      const rows = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }));
+      // Siapa pun boleh membuat event, jadi createdAt dari masa depan tidak boleh menahan kursor.
+      const now = Date.now();
+      const newest = rows.map((row) => row.data.createdAt)
+        .find((value): value is Timestamp => value instanceof Timestamp && value.toDate().getTime() <= now);
+      cursor = newest ?? cursor;
+      // ">=" ikut mengembalikan event terakhir, supaya event berwaktu sama tidak terlewat.
+      const ids = new Set(rows.map((row) => row.id));
+      events = [
+        ...rows.map((row) => toAnalyticsEvent(row.id, row.data)),
+        ...events.filter((event) => !ids.has(event.event_id)),
+      ].slice(0, MAX_EVENTS);
       callback(aggregateEvents(events));
-    },
-    (err) => {
+    } catch (err) {
+      if (!active) return;
       console.error('[analytics_events] snapshot error:', err);
-      onError?.(err);
-    },
-  );
+      onError?.(err instanceof Error ? err : new Error('Firebase tidak tersedia.'));
+    } finally {
+      if (active) timer = setTimeout(tick, POLL_MS);
+    }
+  }
+
+  function tick() {
+    due = document.visibilityState === 'hidden';
+    if (!due) void poll();
+  }
+  function resume() {
+    if (due) tick();
+  }
+
+  document.addEventListener('visibilitychange', resume);
+  tick();
+  return () => {
+    active = false;
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', resume);
+  };
 }
 
 /* ============================================================
