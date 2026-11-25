@@ -2,7 +2,7 @@
 
 ## 25 November 2026
 
-Fase 0–8 ada di `main` (`4cc8a97`). Tambahan Fase 6–7, tampilan baru pembeli dan toko, serta penghematan baca analitik ada di branch `feat/buyer-ui-fase-6-7`, belum digabung; lihat [CHANGELOG](../CHANGELOG.md). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.
+Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik ada di `main` (`28e84e1`); lihat [CHANGELOG](../CHANGELOG.md). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.
 
 - UAT nonprod bagian A dikerjakan pemilik, bagian B–G dijalankan di browser. Tiga belas temuan diperbaiki dan diuji ulang, lihat [hasil UAT](uat-nonprod.md).
 - Pengajuan dan Setting Toko memakai pilihan Area dari `lib/marketplace/areas.ts`. Daftarnya harus sama dengan `firestore.rules`.

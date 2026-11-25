@@ -14,7 +14,7 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 | Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. |
 | Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Scheduler, paginasi katalog, dan rilis prod belum. |
 
-Kode sampai `4cc8a97` ada di `main`. Tambahan Fase 6–7, tampilan baru pembeli dan toko, serta penghematan baca analitik ada di branch `feat/buyer-ui-fase-6-7`, belum digabung. Prod (`ecommerce-banjarsari`) belum disentuh.
+Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik (`28e84e1`) ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
 
 **Yang masih perlu dilakukan**
 

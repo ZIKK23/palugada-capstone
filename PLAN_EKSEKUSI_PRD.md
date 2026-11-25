@@ -1,7 +1,7 @@
 # Plan Eksekusi PRD — PALUGADA Marketplace
 
 > Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat itu.
-> Status 25 November 2026: K1–K12 sudah dijawab, Fase 0–8 ada di `main` (tambahan Fase 6–7 di branch `feat/buyer-ui-fase-6-7`), Fase 9 sebagian. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
+> Status 25 November 2026: K1–K12 sudah dijawab, Fase 0–8 ada di `main`, Fase 9 sebagian. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
 
 ## 1. Keputusan yang sudah diambil
 
@@ -71,7 +71,7 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Tahap | Progres |
 |---|---|
 | Fase 0–3 | Di `main`. Rules dan 9 indeks aktif di nonprod. |
-| Tampilan | Pembeli: awalnya mengikuti Capstone-Banjarsari `59ae9f3`, lalu didesain ulang bergaya toko online. Toko seller mengikuti panel admin. Keduanya di branch `feat/buyer-ui-fase-6-7`. |
+| Tampilan | Pembeli: awalnya mengikuti Capstone-Banjarsari `59ae9f3`, lalu didesain ulang bergaya toko online. Toko seller mengikuti panel admin. Keduanya di `main`. |
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
 | Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |

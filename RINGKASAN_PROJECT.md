@@ -1,6 +1,6 @@
 # Ringkasan Project — PALUGADA (Marketplace UMKM & Jasa Banjarsari)
 
-> Diperbarui 25 November 2026 dari branch `feat/buyer-ui-fase-6-7`. Kalau kode berubah, file ini bisa ketinggalan.
+> Diperbarui 25 November 2026 dari kode `28e84e1`. Kalau kode berubah, file ini bisa ketinggalan.
 
 ## 1. Ini project apa?
 

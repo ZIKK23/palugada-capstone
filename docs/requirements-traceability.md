@@ -1,6 +1,6 @@
 # Keterlacakan kebutuhan dan gap
 
-Diperbarui 25 November 2026 dari branch `feat/buyer-ui-fase-6-7` dan hasil UAT `palugada-nonprod`. Versi awal 12 November (baseline `4b80be9`) ada di riwayat Git.
+Diperbarui 25 November 2026 dari kode `28e84e1` dan hasil UAT `palugada-nonprod`. Versi awal 12 November (baseline `4b80be9`) ada di riwayat Git.
 
 "UAT" berarti dijalankan di browser pada nonprod, rinciannya di [uat-nonprod.md](uat-nonprod.md). UAT toko dijalankan sebelum tampilannya mengikuti panel admin; tampilan baru dicoba di emulator. "Emulator" berarti hanya dibuktikan oleh tes otomatis.
 
