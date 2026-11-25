@@ -240,12 +240,7 @@ export async function getBusiness(id: string): Promise<Business | null> {
 export async function incrementProductClicks(id: string): Promise<void> {
   try {
     const docRef = doc(db, 'produk', id);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-      await updateDoc(docRef, {
-        clickCount: increment(1),
-      });
-    }
+    await updateDoc(docRef, { clickCount: increment(1) });
   } catch (error) {
     console.error('Error incrementing product clicks:', error);
   }
@@ -254,12 +249,7 @@ export async function incrementProductClicks(id: string): Promise<void> {
 export async function incrementServiceClicks(id: string): Promise<void> {
   try {
     const docRef = doc(db, 'jasa', id);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-      await updateDoc(docRef, {
-        clickCount: increment(1),
-      });
-    }
+    await updateDoc(docRef, { clickCount: increment(1) });
   } catch (error) {
     console.error('Error incrementing service clicks:', error);
   }

@@ -44,7 +44,9 @@ const decodeFields = (fields: Record<string,WireValue>) =>
 async function exchange(input: FirestoreRequest) {
   if (typeof window==='undefined') {
     if (!catalogCollections.has(input.collection) || (input.operation!=='get' && input.operation!=='query')) throw new FirestoreError(403);
-    return exchangeFirestore(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? '',input);
+    const project = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? '';
+    const { cachedCatalogRead } = await import('./catalog-cache');
+    return cachedCatalogRead(project,input,()=>exchangeFirestore(project,input));
   }
   const response = await fetch('/api/catalog/data',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store',

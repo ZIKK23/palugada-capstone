@@ -111,6 +111,8 @@ Ada **tiga jalur data**:
 
 **Browser tidak memakai client SDK Firebase.** Dua jalur pertama, bila dipanggil dari browser, lewat `POST /api/catalog/data` (Edge). Endpoint memeriksa origin, mengambil token dari cookie HttpOnly, membatasi koleksi dan operasi, lalu meneruskan ke Firestore REST memakai token pengguna sehingga Rules tetap berlaku. Konsekuensinya tidak ada listener realtime: data yang perlu segar harus diambil ulang, dan tiap dokumen yang diambil dihitung sebagai baca.
 
+**Cache katalog di server.** Pembacaan katalog oleh halaman publik lewat `lib/firestore/catalog-cache.ts`: query dipakai ulang sampai 5 menit, dokumen tunggal 5 detik, dan data terakhir dipakai saat Firestore terganggu. Endpoint yang mengubah katalog memanggil `refreshCatalog()` dari `catalog-version.ts`. Query dari browser tidak memakai cache. `GET /api/catalog/stats` memberi angka untuk halaman login.
+
 ## 6. Cara kerja fitur utama
 
 **Login & role** — [context/AuthContext.tsx](context/AuthContext.tsx)
@@ -155,7 +157,7 @@ Meta per produk/jasa disimpan di field `seo`. Kalau kosong, dibuat dari nama + d
 1. **Prod belum disentuh.** Rules, indeks, migrasi, dan aplikasi harus dirilis bersama. Password admin lama di prod pernah terkirim ke browser dan perlu diganti.
 2. **Area diketik bebas di form UMKM admin lama.** Filter katalog mencocokkan tulisan persis, jadi samakan dengan `areas.ts`.
 3. **Gambar Base64** membuat dokumen besar (batas 1 MB per dokumen), dan halaman publik mengunduh seluruh katalog aktif.
-4. **Kuota baca Firestore** pada paket gratis 50 ribu per hari per project, direset tengah malam waktu Pasifik (15.00 WIB pada November). Kalau habis, baca gagal dengan 429 dan tampil sebagai "Data Firebase belum dapat diproses." Jangan mengulang query penuh secara berkala. Beranda, `/katalog`, dan `/bisnis` membaca seluruh katalog aktif di setiap kunjungan.
+4. **Kuota baca Firestore** pada paket gratis 50 ribu per hari per project, direset tengah malam waktu Pasifik (15.00 WIB pada November). Kalau habis, baca gagal dengan 429 dan tampil sebagai "Data Firebase belum dapat diproses." Jangan mengulang query penuh secara berkala. Daftar katalog di halaman publik memakai cache 5 menit; satu instance ramai baru melampaui kuota di sekitar 170 dokumen aktif. Rilis prod harus memuat penghematan baca analitik dan katalog.
 5. **Kode yang tidak lagi dipakai:** `components/shared/{CatalogContainer,Navbar,MostFavoriteSection,RankRow,ProductCard,ServiceCard}.tsx` dan folder `UI Katalog v1/`. Nama package masih `temp-next`.
 6. **Ada dua panduan agent**, `agent.md` dan `app/agent.md`. Ubah keduanya bersamaan.
 

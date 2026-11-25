@@ -1,3 +1,4 @@
+import { refreshCatalog } from '@/lib/firestore/catalog-version';
 import { requireSession } from '@/lib/server/session';
 import { asRecord, cartOverview, checkout, MarketplaceError, previewCheckout, removeAddress, saveAddress, setCartItem } from '@/lib/server/marketplace';
 import { listOrders, orderDetail, updateOrder } from '@/lib/server/orders';
@@ -37,7 +38,11 @@ async function handle(request: Request, {params}: {params: Promise<{resource: st
       const body = asRecord(data);
       if (resource === 'seller-promos') return Response.json(await savePromotion(session,body));
       if (resource === 'seller-contacts') return Response.json(await saveContact(session,body));
-      if (resource === 'seller-inventory') return Response.json(await mutateInventory(session,body));
+      if (resource === 'seller-inventory') {
+        const result = await mutateInventory(session,body);
+        refreshCatalog();
+        return Response.json(result);
+      }
       if (resource === 'seller-finances') return Response.json(await (body.action === 'reverse' ? reverseExpense : addExpense)(session,body));
       if (resource === 'cart') {
         await setCartItem(session.uid,body.productId,body.quantity,request.method === 'POST');

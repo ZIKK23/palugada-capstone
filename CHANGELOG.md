@@ -12,9 +12,9 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 | Fase 3–5 | Selesai dan lulus UAT nonprod, kecuali jasa seller dan reset password yang tidak termasuk UAT. Menu UMKM, Produk, dan Jasa lama masih ada di superadmin. Metode ambil/antar belum tampil di detail produk, dan alamat hanya dikelola di keranjang. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT nonprod; tambahan 25 November (dasar estimasi, tanggal dan referensi pembelian, koreksi pengeluaran, dashboard `/toko`) lulus UAT nonprod, kecuali estimasi dengan penjualan. |
 | Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. |
-| Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Scheduler, paginasi katalog, dan rilis prod belum. |
+| Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Baca katalog sudah dihemat. Scheduler, paginasi katalog, dan rilis prod belum. |
 
-Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik (`28e84e1`) ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
+Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik (`28e84e1`) ada di `main`. Penghematan baca katalog selesai di kode. Prod (`ecommerce-banjarsari`) belum disentuh.
 
 **Yang masih perlu dilakukan**
 
@@ -23,12 +23,22 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik (`28
 3. Tautkan UMKM lama ke pemiliknya, lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
 4. Tambahkan paginasi query katalog. Daftar pesanan masih dibatasi 50 terbaru.
 5. Cek estimasi dengan penjualan di nonprod mulai 26 November (H6).
-6. Tegaskan hosting (K2), lalu rilis prod: backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis.
+6. Tegaskan hosting (K2), lalu rilis prod: backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis. Aplikasi yang dirilis harus memuat penghematan baca analitik **dan** katalog, karena prod juga memakai paket gratis.
 7. Uji login Google, persetujuan pengajuan ber-area, jasa seller, reset password, kategori, dan SEO di nonprod.
-8. Coba tampilan baru toko dan dashboard admin di nonprod setelah kuota baca pulih (26 November pukul 15.00 WIB). Keduanya baru dicoba di emulator.
-9. Hemat baca katalog: beranda, `/katalog`, dan `/bisnis` mengambil seluruh data aktif di setiap kunjungan.
+8. Coba tampilan baru toko, dashboard admin, dan cache katalog di nonprod setelah kuota baca pulih (26 November pukul 15.00 WIB). Ketiganya baru dicoba di emulator.
 
 ---
+
+## 2026-11-25 — Pembacaan katalog dihemat
+
+Sebelumnya setiap kunjungan ke beranda, `/katalog`, `/bisnis`, dan `/ojek` membaca seluruh data aktif. Sekarang jumlah baca tidak lagi mengikuti jumlah pengunjung.
+
+- Query katalog di server dipakai ulang sampai 5 menit (`lib/firestore/catalog-cache.ts`); permintaan bersamaan digabung. Halaman detail menyimpan dokumennya hanya 5 detik supaya harga dan stok tetap baru.
+- Perubahan lewat `/api/catalog/data`, API seller, dan inventaris langsung membuang cache (`refreshCatalog` di `catalog-version.ts`). Pesanan, persetujuan pengajuan, dan data Ojek dari panel admin terlihat di daftar paling lama 5 menit. Keranjang dan checkout tetap memeriksa stok langsung.
+- Kalau kuota habis atau Firestore terganggu, daftar memakai data terakhir (maksimal 24 jam) dan mencoba lagi tiap 30 detik.
+- Halaman login mengambil dua angka dari `GET /api/catalog/stats`, tidak lagi membaca seluruh toko dan kategori dari browser. Penghitung klik dan suka tidak lagi membaca dokumen sebelum menambah angka.
+- **Batas:** cache ada di memori tiap instance server, jadi instance baru memuat sekali. Pembuangan langsung antar-instance bergantung pada cache Next milik hosting; tanpa itu berlaku batas 5 menit. Satu instance yang terus ramai membaca paling banyak 288 kali seluruh katalog per hari, sehingga 50 ribu baca mulai terlampaui di sekitar 170 dokumen aktif. Query dari browser lewat `/api/catalog/data` tidak memakai cache.
+- 119 tes lulus (49 rules, 51 server, 19 unit), TypeScript dan build lulus. Di emulator, 15 kunjungan ulang menghasilkan 0 baca, satu perubahan menghasilkan tepat satu muat ulang, dan halaman tetap tampil saat Firestore dimatikan. Pembuangan dari endpoint Edge dan Node juga dicoba di build produksi lewat aplikasi kecil terpisah. Rules, indeks, dan kode admin tidak berubah.
 
 ## 2026-11-25 — Pembacaan analitik dashboard admin dihemat
 

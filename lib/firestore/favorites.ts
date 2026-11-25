@@ -1,4 +1,4 @@
-import { db, doc, updateDoc, increment, getDoc } from '@/lib/firestore/client';
+import { db, doc, updateDoc, increment } from '@/lib/firestore/client';
 
 const STORAGE_KEY_PRODUCTS = 'banjarsari_fav_products';
 const STORAGE_KEY_SERVICES = 'banjarsari_fav_services';
@@ -77,12 +77,7 @@ export async function toggleProductFavoriteInFirestore(productId: string, userId
   // Sync to Firestore
   try {
     const ref = doc(db, 'produk', productId);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      await updateDoc(ref, {
-        like_count: increment(delta),
-      });
-    }
+    await updateDoc(ref, { like_count: increment(delta) });
   } catch (err) {
     console.warn('[toggleProductFavoriteInFirestore] Firestore update failed (using local fallback):', err);
   }
@@ -116,12 +111,7 @@ export async function toggleServiceFavoriteInFirestore(serviceId: string, userId
   // Sync to Firestore
   try {
     const ref = doc(db, 'jasa', serviceId);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      await updateDoc(ref, {
-        like_count: increment(delta),
-      });
-    }
+    await updateDoc(ref, { like_count: increment(delta) });
   } catch (err) {
     console.warn('[toggleServiceFavoriteInFirestore] Firestore update failed (using local fallback):', err);
   }

@@ -75,7 +75,7 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
 | Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
-| Fase 9 | Build, 111 tes otomatis, UAT nonprod, dan uji ponsel 390 px selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka. |
+| Fase 9 | Build, 119 tes otomatis, UAT nonprod, uji ponsel 390 px, serta penghematan baca analitik dan katalog selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka; rilis prod harus memuat kedua penghematan baca. |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
 

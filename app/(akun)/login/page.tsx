@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { emailAccount } from '@/lib/account/client';
 import { useAuth } from '@/context/AuthContext';
-import { getBusinesses, getCategories } from '@/lib/firestore/data-loader';
 import styles from './login.module.css';
 
 export default function LoginPage() {
@@ -41,13 +40,9 @@ export default function LoginPage() {
 
   // Fetch real stats
   useEffect(() => {
-    Promise.all([getBusinesses(), getCategories()]).then(([bisnis, kategori]) => {
-      setStatsUmkm(bisnis.length);
-      // Hanya kategori PRODUCT
-      const produkKategori = kategori.filter(
-        (k) => (k.category_type || '').toUpperCase() === 'PRODUCT'
-      );
-      setStatsKategori(produkKategori.length);
+    fetch('/api/catalog/stats').then((response) => response.json()).then((stats: { umkm: number; kategori: number }) => {
+      setStatsUmkm(stats.umkm);
+      setStatsKategori(stats.kategori);
     }).catch(() => {});
   }, []);
 

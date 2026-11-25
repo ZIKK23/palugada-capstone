@@ -221,6 +221,7 @@ Ada **dua tema terpisah**, masing-masing punya file CSS sendiri di `app/styles/`
 ### 3. Firebase / Data Fetching
 - Browser tidak memakai client SDK Firebase. Operasi Firestore dari browser dibungkus di `lib/firestore/` dan lewat `/api/catalog/data`; operasi sensitif lewat `app/api` dan `lib/server/`
 - Tidak ada listener realtime. Jangan mengulang query penuh secara berkala; ambil hanya data baru dan berhenti saat tab tersembunyi (contoh: `subscribeAnalytics`). Kuota gratis 50 ribu baca per hari
+- Halaman publik membaca katalog lewat cache server (`lib/firestore/catalog-cache.ts`). Endpoint baru yang mengubah `produk`, `jasa`, `bisnis`, `kategori`, atau `ojek` harus memanggil `refreshCatalog()` dari `catalog-version.ts`. Modul itu server-only; jangan diimpor dari komponen browser
 - Gunakan **Server Components** Next.js untuk fetching data yang tidak butuh interaktivitas
 - Gunakan **Client Components** (`'use client'`) hanya jika perlu state atau event handler
 - Jangan expose Firebase config di client-side yang tidak perlu

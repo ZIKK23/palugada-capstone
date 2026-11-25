@@ -21,6 +21,6 @@ Diperbarui 25 November 2026 dari kode `28e84e1` dan hasil UAT `palugada-nonprod`
 | Setting toko §8.8 | `bisnis`, `audit_logs` | `/toko`, `lib/server/seller-workspace.ts` | UAT dan emulator | Reset password belum diuji |
 | Superadmin §9 | pengajuan, `ulasan`, `review_archive`, `kategori`, SEO, metrik | `/admin`, `/admin/marketplace` | UAT untuk pengajuan, metrik, dan moderasi | Kategori dan SEO belum diuji ulang; menu UMKM, Produk, dan Jasa lama belum dipangkas |
 | Jasa §6 | `jasa` | Katalog, detail, kontak; CRUD milik seller di `/toko` | Kode; CRUD jasa tidak termasuk UAT | Checkout jasa di luar cakupan |
-| Nonfungsional §12 | - | Rules, transaksi server, audit, tampilan ponsel | 111 tes otomatis; 19 halaman pada 390 px | Paginasi dan hemat baca katalog; gladi rilis dan rilis prod |
+| Nonfungsional §12 | - | Rules, transaksi server, audit, tampilan ponsel | 119 tes otomatis; cache baca katalog; 19 halaman pada 390 px | Paginasi katalog; gladi rilis dan rilis prod |
 
 Daftar sisa pekerjaan lengkap ada di [execution-status.md](execution-status.md).

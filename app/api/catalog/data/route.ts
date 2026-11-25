@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { accessToken, sameOrigin, setSession } from '@/lib/edge/session';
+import { changesCatalog } from '@/lib/firestore/catalog-cache';
+import { refreshCatalog } from '@/lib/firestore/catalog-version';
 import { exchangeFirestore, FirestoreError, type FirestoreRequest } from '@/lib/firestore/wire';
 
 export const runtime = 'edge';
@@ -19,6 +21,7 @@ export async function POST(request: NextRequest) {
       session = await accessToken(request,true);
       result = await send();
     }
+    if (changesCatalog(input)) refreshCatalog();
     const response = NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}});
     return session.renewed ? setSession(response,session.renewed) : response;
   } catch (error) {

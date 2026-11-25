@@ -1,4 +1,5 @@
 import React from 'react';
+import '@/lib/firestore/catalog-version';
 import BuyerNav from "@/components/marketplace/BuyerNav";
 import Footer from "@/components/shared/Footer";
 import { FavoritesProvider } from "@/context/FavoritesContext";

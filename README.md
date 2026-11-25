@@ -68,8 +68,9 @@ Doppler melalui backend. Gunakan prefiks publik hanya untuk nilai yang boleh
 dibaca siapa saja.
 
 Project dengan paket gratis Firestore dibatasi 50 ribu baca per hari. Bila habis,
-halaman menampilkan "Data Firebase belum dapat diproses." sampai kuota direset
-(tengah malam waktu Pasifik). Pakai emulator di bawah untuk terus bekerja.
+data yang belum tersimpan di cache server gagal dimuat ("Data Firebase belum dapat
+diproses.") sampai kuota direset (tengah malam waktu Pasifik).
+Daftar katalog di halaman publik disimpan 5 menit. Pakai emulator di bawah untuk terus bekerja.
 
 ## Demo checkout dan Ojek
 
