@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { money } from '@/lib/marketplace/contracts';
@@ -47,19 +46,23 @@ export default function SellerPromos() {
   }
 
   return <main className={styles.workspace}>
-    <header className={styles.workspaceHead}><h1 className={styles.title}>Promo Toko</h1><Link href="/toko" className={styles.ghostBtn}>Toko Saya</Link></header>
+    <header className={styles.workspaceHead}><h1 className={styles.title}>Promo Toko</h1></header>
     {error && <p role="alert" className={styles.notice}>{error}</p>}
     {saved && <p role="status" className={styles.notice}>{saved}</p>}
-    <div className={styles.sales}>
-      <section className={styles.panel}>
-        {!data && !error && <p>Memuat promo…</p>}
-        {data?.promotions.length === 0 && <p>Belum ada promo.</p>}
-        {data?.promotions.map(promo => <div className={styles.listItem} key={promo.id}>
-          <div><strong>{promo.name}</strong><p>{promo.active ? 'Aktif sesuai periode' : 'Nonaktif'} · Potongan {promo.type==='percent' ? `${promo.amount}%` : money(promo.amount)}</p>
-            <p>{period(promo.startsAt)} – {period(promo.endsAt)}</p>
-            <p>{data.products.filter(product=>promo.productIds.includes(product.id)).map(product=>product.name).join(', ')}</p></div>
-          <button type="button" onClick={()=>setForm({...promo,starts:localDateTime(promo.startsAt),ends:localDateTime(promo.endsAt)})}>Edit</button>
-        </div>)}
+    <div className={styles.split}>
+      <section className={styles.tableWrap} aria-label="Daftar promo">
+        {!data && !error && <p role="status" className={styles.empty}>Memuat promo…</p>}
+        {data?.promotions.length === 0 && <p className={styles.empty}>Belum ada promo.</p>}
+        {data && data.promotions.length > 0 && <div className={styles.tableScroll}><table className={styles.table}>
+          <thead><tr><th>Promo</th><th>Potongan</th><th>Status</th><th><span aria-hidden>Aksi</span></th></tr></thead>
+          <tbody>{data.promotions.map(promo => <tr key={promo.id} data-selected={promo.id === form.id}>
+            <td><div><strong>{promo.name}</strong><p>{period(promo.startsAt)} – {period(promo.endsAt)}</p>
+              <p>{data.products.filter(product=>promo.productIds.includes(product.id)).map(product=>product.name).join(', ')}</p></div></td>
+            <td data-label="Potongan" className={styles.num}>{promo.type==='percent' ? `${promo.amount}%` : money(promo.amount)}</td>
+            <td data-label="Status"><span className={styles.tag} data-tone={promo.active ? undefined : 'off'}>{promo.active ? 'Aktif sesuai periode' : 'Nonaktif'}</span></td>
+            <td><button type="button" className={styles.ghostBtn} aria-label={`Edit ${promo.name}`} onClick={()=>setForm({...promo,starts:localDateTime(promo.startsAt),ends:localDateTime(promo.endsAt)})}>Edit</button></td>
+          </tr>)}</tbody>
+        </table></div>}
       </section>
       {data && <form className={styles.panel} onSubmit={event=>void submit(event)}>
         <h2>{form.id ? 'Edit promo' : 'Tambah promo'}</h2>
@@ -75,7 +78,7 @@ export default function SellerPromos() {
             <input type="checkbox" checked={form.productIds.includes(product.id)} onChange={event=>setForm({...form,productIds:event.target.checked?[...form.productIds,product.id]:form.productIds.filter(id=>id!==product.id)})}/>{product.name}
           </label>)}
           <button type="submit" className={styles.primaryBtn} disabled={!form.productIds.length}>Simpan</button>
-          {form.id && <button type="button" onClick={()=>setForm(initial)}>Batal edit</button>}
+          {form.id && <button type="button" className={styles.ghostBtn} onClick={()=>setForm(initial)}>Batal edit</button>}
         </fieldset>
       </form>}
     </div>

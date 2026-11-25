@@ -67,25 +67,27 @@ function Inventory() {
 
   const products = data?.products.filter(product=>!lowOnly || (product.active && product.low)) ?? [];
   return <main className={styles.workspace}>
-    <header className={styles.workspaceHead}><h1 className={styles.title}>Inventaris</h1><Link href="/toko" className={styles.ghostBtn}>Toko Saya</Link></header>
+    <header className={styles.workspaceHead}><h1 className={styles.title}>Inventaris</h1></header>
     {error && <p role="alert" className={styles.notice}>{error}</p>}
     {note && <p role="status" className={styles.notice}>{note}</p>}
     {!data && !error && <p>Memuat inventaris…</p>}
-    {data && <div className={styles.sales}>
-      <section className={styles.panel}><h2>Stok produk</h2>
-        <label>Target hari stok <select value={days} onChange={event=>setDays(Number(event.target.value))}>
+    {data && <div className={styles.stack}>
+      <section className={styles.tableWrap}><div className={styles.tableHead}><div className={styles.cardHead}><h2>Stok produk</h2>
+        <label className={styles.period}>Target hari stok<select value={days} onChange={event=>setDays(Number(event.target.value))}>
           {[3,7,14,21,30].map(value=><option key={value}>{value}</option>)}
-        </select></label>
+        </select></label></div>
         <p>Dasar estimasi: penjualan selesai {day(data.salesWindow.start)} – {day(data.salesWindow.end - 1)} (14 hari kalender terakhir, WIB, tanpa hari ini).
           Rata-rata = terjual ÷ hari histori. Target = rata-rata × {data.targetDays} hari. Tambah = target − stok tersedia. Angka ini perkiraan, bukan kepastian penjualan.</p>
-        <label className={styles.check}><input type="checkbox" checked={lowOnly} onChange={event=>setLowOnly(event.target.checked)}/>Hanya produk aktif yang stoknya menipis</label>
-        {products.length ? products.map(product=><div className={styles.listItem} key={product.id}>
-          <div><strong>{product.name}</strong><p>Tersedia {product.available} · Dicadangkan {product.reserved} · Minimum {product.minimum}</p>
-            {product.low && <p>Stok menipis</p>}
+        <label className={styles.check}><input type="checkbox" checked={lowOnly} onChange={event=>setLowOnly(event.target.checked)}/>Hanya produk aktif yang stoknya menipis</label></div>
+        {products.length ? <div className={styles.tableScroll}><table className={styles.table}>
+          <thead><tr><th>Produk</th><th>Tersedia</th><th>Dicadangkan</th><th>Minimum</th><th>Target</th><th>Tambah</th></tr></thead>
+          <tbody>{products.map(product=><tr key={product.id}>
+          <td><div><strong>{product.name}</strong> {product.low && <span className={styles.tag} data-tone="warn">Stok menipis</span>}
             <p>Terjual {product.sold} unit · rata-rata {decimal(product.average)} unit/hari{product.averageDays > 0 && ` (dibagi ${product.averageDays} hari)`}</p>
-            {product.coveredDays < 14 && <p>Estimasi awal: {!product.historyKnown ? 'awal pencatatan stok tidak diketahui' : product.coveredDays ? `histori baru ${product.coveredDays} dari 14 hari` : 'stok baru mulai dicatat hari ini'}.</p>}</div>
-          <p>Target {product.target} unit · Tambah {product.recommendation} unit</p>
-        </div>) : <p>{lowOnly ? 'Tidak ada produk aktif yang stoknya menipis.' : 'Belum ada produk.'}</p>}
+            {product.coveredDays < 14 && <p>Estimasi awal: {!product.historyKnown ? 'awal pencatatan stok tidak diketahui' : product.coveredDays ? `histori baru ${product.coveredDays} dari 14 hari` : 'stok baru mulai dicatat hari ini'}.</p>}</div></td>
+          <td data-label="Tersedia" className={styles.num}>{product.available}</td><td data-label="Dicadangkan" className={styles.num}>{product.reserved}</td><td data-label="Minimum" className={styles.num}>{product.minimum}</td>
+          <td data-label="Target" className={styles.num}>{product.target} unit</td><td data-label="Tambah" className={styles.num}>{product.recommendation} unit</td>
+        </tr>)}</tbody></table></div> : <p className={styles.empty}>{lowOnly ? 'Tidak ada produk aktif yang stoknya menipis.' : 'Belum ada produk.'}</p>}
       </section>
       <div className={styles.columns}>
         <form className={styles.panel} onSubmit={event=>submitForm(event,'adjust')}><h2>Penyesuaian stok</h2>
@@ -105,7 +107,7 @@ function Inventory() {
         </form>
       </div>
       <form className={styles.panel} onSubmit={event=>submitForm(event,'purchase')}><h2>Pembelian bahan</h2>
-        {!data.vendors.length && <Link href="/toko/kontak">Tambahkan vendor di Kontak</Link>}
+        {!data.vendors.length && <Link className={styles.link} href="/toko/kontak">Tambahkan vendor di Kontak</Link>}
         <div className={styles.columns}>
           <label>Bahan<select name="material" defaultValue="" required><option value="">Pilih bahan</option>{data.materials.map(item=><option value={item.id} key={item.id}>{item.name} ({item.unit})</option>)}</select></label>
           <label>Vendor<select name="vendor" defaultValue="" required><option value="">Pilih vendor</option>{data.vendors.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
@@ -116,24 +118,31 @@ function Inventory() {
         </div>
         <button className={styles.primaryBtn} disabled={busy || !data.materials.length || !data.vendors.length}>Catat pembelian</button>
       </form>
-      <section className={styles.panel}><h2>Riwayat pembelian</h2>
-        {data.purchases.map(item=><div key={item.id} className={styles.listItem}><div><strong>{item.materialName} · #{item.id.slice(0,8)}</strong><p>{item.vendorName} · {item.quantity} {item.unit} · {money(item.total)} · {item.status}</p>
+      <section className={styles.tableWrap}><div className={styles.tableHead}><h2>Riwayat pembelian</h2></div>
+        {data.purchases.length > 0 && <div className={styles.tableScroll}><table className={styles.table}>
+          <thead><tr><th>Pembelian</th><th>Jumlah</th><th>Total</th><th>Status</th><th><span aria-hidden>Aksi</span></th></tr></thead>
+          <tbody>{data.purchases.map(item=><tr key={item.id}><td><div><strong>{item.materialName} · #{item.id.slice(0,8)}</strong><p>{item.vendorName}</p>
           {item.purchasedAt !== undefined && <p>Dibeli {day(item.purchasedAt)}{item.receivedAt ? ` · Diterima ${day(item.receivedAt)}` : ''}</p>}
-          {item.reference && <p>Ref. {item.reference}</p>}</div>
-          {item.status==='menunggu' && <button disabled={busy} onClick={()=>void submit({action:'receive',id:item.id})}>Terima bahan</button>}
-        </div>)}
-        {!data.purchases.length && <p>Belum ada pembelian.</p>}
+          {item.reference && <p>Ref. {item.reference}</p>}</div></td>
+          <td data-label="Jumlah" className={styles.num}>{item.quantity} {item.unit}</td><td data-label="Total" className={styles.num}>{money(item.total)}</td>
+          <td data-label="Status"><span className={styles.tag} data-tone={item.status==='menunggu' ? 'act' : undefined}>{item.status}</span></td>
+          <td>{item.status==='menunggu' && <button type="button" className={styles.ghostBtn} disabled={busy} onClick={()=>void submit({action:'receive',id:item.id})}>Terima bahan</button>}</td>
+        </tr>)}</tbody></table></div>}
+        {!data.purchases.length && <p className={styles.empty}>Belum ada pembelian.</p>}
       </section>
-      <section className={styles.panel}><h2>Mutasi stok terbaru</h2>
-        {data.movements.map(item=><div className={styles.listItem} key={item.id}>
-          <div><strong>{item.name}</strong><p>{movementLabels[item.action] ?? item.action.replaceAll('_',' ')} · {new Date(item.createdAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})}</p>
+      <section className={styles.tableWrap}><div className={styles.tableHead}><h2>Mutasi stok terbaru</h2></div>
+        {data.movements.length > 0 && <div className={styles.tableScroll}><table className={styles.table}>
+          <thead><tr><th>Barang</th><th>Jenis</th><th>Perubahan</th><th>Cadangan</th></tr></thead>
+          <tbody>{data.movements.map(item=><tr key={item.id}>
+          <td><div><strong>{item.name}</strong><p>{new Date(item.createdAt).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})}</p>
             {item.reason && <p>{item.reason}</p>}
             {item.source_id && (item.action.startsWith('order_')
-              ? <Link href={`/toko/penjualan?id=${encodeURIComponent(item.source_id)}`}>Pesanan #{item.source_id.slice(0,8)}</Link>
-              : <p>Pembelian #{item.source_id.slice(0,8)}</p>)}</div>
-          <span>Perubahan {item.delta}{item.reservedDelta ? ` · Cadangan ${item.reservedDelta}` : ''}</span>
-        </div>)}
-        {!data.movements.length && <p>Belum ada mutasi stok.</p>}
+              ? <Link className={styles.link} href={`/toko/penjualan?id=${encodeURIComponent(item.source_id)}`}>Pesanan #{item.source_id.slice(0,8)}</Link>
+              : <p>Pembelian #{item.source_id.slice(0,8)}</p>)}</div></td>
+          <td data-label="Jenis"><span className={styles.tag}>{movementLabels[item.action] ?? item.action.replaceAll('_',' ')}</span></td>
+          <td data-label="Perubahan" className={styles.num}>{item.delta}</td><td data-label="Cadangan" className={styles.num}>{item.reservedDelta || '–'}</td>
+        </tr>)}</tbody></table></div>}
+        {!data.movements.length && <p className={styles.empty}>Belum ada mutasi stok.</p>}
       </section>
     </div>}
   </main>;

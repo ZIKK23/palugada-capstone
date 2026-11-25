@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { money } from '@/lib/marketplace/contracts';
@@ -40,28 +39,35 @@ export default function SellerContacts() {
     });
   }
 
+  const visible = contacts?.filter(contact=>showArchived || !contact.archived) ?? [];
   return <main className={styles.workspace}>
-    <header className={styles.workspaceHead}><h1 className={styles.title}>Kontak Toko</h1><Link href="/toko" className={styles.ghostBtn}>Toko Saya</Link></header>
+    <header className={styles.workspaceHead}><h1 className={styles.title}>Kontak Toko</h1></header>
     {error && <p role="alert" className={styles.notice}>{error}</p>}
     {note && <p role="status" className={styles.notice}>{note}</p>}
-    <div className={styles.sales}>
-      <section className={styles.panel}>
-        <label className={styles.check}><input type="checkbox" checked={showArchived} onChange={event=>setShowArchived(event.target.checked)}/>Tampilkan kontak diarsipkan</label>
-        {!contacts && !error && <p>Memuat kontak…</p>}
-        {contacts?.filter(contact=>showArchived || !contact.archived).map(contact=><div key={contact.id} className={styles.listItem}>
-          <div><strong>{contact.name}</strong><p>{contact.kind==='buyer'?'Pembeli':'Vendor'} · {contact.phone || 'Nomor belum tercatat'}</p></div>
-          <div className={styles.actions}>
-            <button disabled={busy} onClick={()=>setForm(contact)}>Edit</button>
-            {contact.kind === 'buyer' && <button disabled={busy} onClick={()=>void perform(async ()=>{
+    <div className={styles.split}>
+      <div className={styles.stack}>
+      <section className={styles.tableWrap} aria-label="Daftar kontak">
+        <div className={styles.tableHead}><label className={styles.check}><input type="checkbox" checked={showArchived} onChange={event=>setShowArchived(event.target.checked)}/>Tampilkan kontak diarsipkan</label></div>
+        {!contacts && !error && <p role="status" className={styles.empty}>Memuat kontak…</p>}
+        {contacts && !visible.length && <p className={styles.empty}>Belum ada kontak.</p>}
+        {visible.length > 0 && <div className={styles.tableScroll}><table className={styles.table}>
+          <thead><tr><th>Nama</th><th>Jenis</th><th><span aria-hidden>Aksi</span></th></tr></thead>
+          <tbody>{visible.map(contact=><tr key={contact.id} data-selected={contact.id === form.id}>
+          <td><div><strong>{contact.name}</strong><p>{contact.phone || 'Nomor belum tercatat'}</p></div></td>
+          <td data-label="Jenis"><span className={styles.tag} data-tone={contact.archived ? 'off' : undefined}>{contact.kind==='buyer'?'Pembeli':'Vendor'}{contact.archived && ' · arsip'}</span></td>
+          <td><div className={styles.actions}>
+            <button type="button" className={styles.ghostBtn} disabled={busy} aria-label={`Edit ${contact.name}`} onClick={()=>setForm(contact)}>Edit</button>
+            {contact.kind === 'buyer' && <button type="button" className={styles.ghostBtn} disabled={busy} aria-label={`Riwayat ${contact.name}`} onClick={()=>void perform(async ()=>{
               const data = await marketplaceRequest<{orders:ContactOrder[]}>(`seller-contacts?id=${encodeURIComponent(contact.id!)}`);
               setHistory({name:contact.name,orders:data.orders});
             })}>Riwayat</button>}
-          </div>
-        </div>)}
+          </div></td>
+        </tr>)}</tbody></table></div>}
       </section>
       {history && <section className={styles.panel}><h2>Pesanan {history.name}</h2>
         {history.orders.length ? history.orders.map(order=><p key={order.id}>#{order.id.slice(0,8)} · {money(order.total)} · {order.status.replaceAll('_',' ')}</p>) : <p>Belum ada pesanan.</p>}
       </section>}
+      </div>
       <form className={styles.panel} onSubmit={event=>void save(event)}>
         <h2>{form.id ? 'Edit kontak' : 'Tambah kontak'}</h2>
         <fieldset className={styles.fields} disabled={busy}>
@@ -70,7 +76,7 @@ export default function SellerContacts() {
           <label>Nomor telepon<input type="tel" required={!form.id} value={form.phone} onChange={event=>setForm({...form,phone:event.target.value})}/></label>
           <label className={styles.check}><input type="checkbox" checked={form.archived} onChange={event=>setForm({...form,archived:event.target.checked})}/>Arsipkan kontak</label>
           <button className={styles.primaryBtn} type="submit">Simpan</button>
-          {form.id && <button type="button" onClick={()=>setForm(initial)}>Batal edit</button>}
+          {form.id && <button type="button" className={styles.ghostBtn} onClick={()=>setForm(initial)}>Batal edit</button>}
         </fieldset>
       </form>
     </div>

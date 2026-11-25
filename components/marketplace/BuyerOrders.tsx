@@ -8,7 +8,7 @@ import { compressToWebPBase64 } from '@/lib/imageUtils';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { money, type Order } from '@/lib/marketplace/contracts';
 import CategoryIcon from './CategoryIcon';
-import { closedStatuses, date, fulfillmentLabels, historyLabels, paymentLabels, type OrderDetail } from './OrderWorkspace';
+import { closedStatuses, date, fulfillmentLabels, historyLabels, paymentLabels, type OrderDetail } from '@/lib/marketplace/order-labels';
 import styles from './checkout.module.css';
 import store from './storefront.module.css';
 
