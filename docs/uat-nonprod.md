@@ -1,6 +1,6 @@
 # Panduan UAT nonprod
 
-Disusun 25 November 2026 untuk `palugada-nonprod`. Dijalankan manual di browser. Sudah dijalankan pada tanggal yang sama; hasilnya ada di kolom Hasil dan bagian Temuan.
+Disusun 25 November 2026 untuk `palugada-nonprod`. Dijalankan manual di browser. Sudah dijalankan pada tanggal yang sama; hasilnya ada di kolom Hasil dan bagian Temuan. Setelah UAT, tampilan pembeli dan `/toko` diganti: menu toko kini sidebar seperti panel admin, dan tab Ringkasan, Produk, Jasa, serta Setting Toko menjadi menu. Fungsinya sama.
 
 ## Kesiapan sebelum UAT
 

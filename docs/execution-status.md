@@ -2,11 +2,12 @@
 
 ## 25 November 2026
 
-Fase 0–8 ada di `main` (`87ed71a`); tambahan Fase 6–7 dikerjakan setelahnya, lihat [CHANGELOG](../CHANGELOG.md). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.
+Fase 0–8 ada di `main` (`4cc8a97`). Tambahan Fase 6–7, tampilan baru pembeli dan toko, serta penghematan baca analitik ada di branch `feat/buyer-ui-fase-6-7`, belum digabung; lihat [CHANGELOG](../CHANGELOG.md). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.
 
 - UAT nonprod bagian A dikerjakan pemilik, bagian B–G dijalankan di browser. Tiga belas temuan diperbaiki dan diuji ulang, lihat [hasil UAT](uat-nonprod.md).
 - Pengajuan dan Setting Toko memakai pilihan Area dari `lib/marketplace/areas.ts`. Daftarnya harus sama dengan `firestore.rules`.
-- 105 tes lulus (49 rules, 50 server, 6 unit). TypeScript dan build lulus. Lint `app components lib tests context` masih 30 error dan 14 warning.
+- 111 tes lulus (49 rules, 51 server, 11 unit). TypeScript dan build lulus. Lint `app components lib tests context` masih 30 error dan 13 warning.
+- Kuota baca nonprod habis sekitar pukul 20.16 WIB; penyebab utamanya diperkirakan dashboard admin yang membaca ulang sampai 1.000 event tiap menit. Sekarang hanya event baru yang diambil; lulus tes dan dicoba di emulator.
 
 ### Yang masih terbuka
 
@@ -16,9 +17,9 @@ Fase 0–8 ada di `main` (`87ed71a`); tambahan Fase 6–7 dikerjakan setelahnya,
 | Pesanan | Scheduler untuk `GET /api/maintenance/expire-orders` (`Authorization: Bearer` berisi `CRON_SECRET`, maksimal 50 pesanan per panggilan). Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
 | Buyer | Metode ambil/antar belum tampil di detail produk. Alamat hanya dikelola di keranjang. |
 | Inventaris dan keuangan | Estimasi dengan penjualan belum UAT; bisa dicek mulai 26 November (H6). |
-| Katalog | Query memuat seluruh katalog aktif; kartu hanya ditampilkan bertahap di browser. |
-| Belum diuji di nonprod | Login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
-| Rilis prod | Penegasan hosting, backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. |
+| Katalog | Query memuat seluruh katalog aktif di setiap kunjungan, jadi ikut memakai kuota baca; kartu hanya ditampilkan bertahap di browser. |
+| Belum diuji di nonprod | Tampilan baru `/toko` dan pembacaan analitik admin (dicoba di emulator; kuota pulih 26 November 15.00 WIB), login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
+| Rilis prod | Penegasan hosting, backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik harus ikut rilis, karena prod juga memakai paket gratis. |
 
 Data uji UAT masih ada di nonprod; daftarnya di [hasil UAT](uat-nonprod.md).
 

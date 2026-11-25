@@ -14,7 +14,7 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 | Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. |
 | Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Scheduler, paginasi katalog, dan rilis prod belum. |
 
-Kode sampai `4cc8a97` ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
+Kode sampai `4cc8a97` ada di `main`. Tambahan Fase 6–7, tampilan baru pembeli dan toko, serta penghematan baca analitik ada di branch `feat/buyer-ui-fase-6-7`, belum digabung. Prod (`ecommerce-banjarsari`) belum disentuh.
 
 **Yang masih perlu dilakukan**
 
@@ -25,8 +25,32 @@ Kode sampai `4cc8a97` ada di `main`. Prod (`ecommerce-banjarsari`) belum disentu
 5. Cek estimasi dengan penjualan di nonprod mulai 26 November (H6).
 6. Tegaskan hosting (K2), lalu rilis prod: backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis.
 7. Uji login Google, persetujuan pengajuan ber-area, jasa seller, reset password, kategori, dan SEO di nonprod.
+8. Coba tampilan baru toko dan dashboard admin di nonprod setelah kuota baca pulih (26 November pukul 15.00 WIB). Keduanya baru dicoba di emulator.
+9. Hemat baca katalog: beranda, `/katalog`, dan `/bisnis` mengambil seluruh data aktif di setiap kunjungan.
 
 ---
+
+## 2026-11-25 — Pembacaan analitik dashboard admin dihemat
+
+Kuota baca gratis nonprod (50 ribu per hari) habis sekitar pukul 20.16 WIB; katalog dan dashboard ditolak dengan status 429.
+
+**Penyebab:** `c80195f` memindahkan akses Firestore dari client SDK ke endpoint server. Pengganti `onSnapshot` di sana menjalankan ulang seluruh query (sampai 1.000 event) tiap 60 detik, termasuk saat tab tersembunyi, sedangkan listener SDK hanya membaca dokumen yang berubah. Satu tab `/admin` yang terbuka bisa memakai sampai 60 ribu baca per jam. Pembagian pemakaian hari itu diperkirakan dari grafik dan log: sekitar 28 ribu setelah pukul 19.00 cocok dengan tab admin, sisanya UAT dan pemakaian lain.
+
+
+- `subscribeAnalytics` memuat penuh sekali, lalu hanya meminta event sejak `createdAt` terakhir (`>=`). Pembacaan berhenti saat tab tersembunyi dan langsung jalan saat tab dibuka lagi. Tanpa event baru, biayanya sekitar satu baca per menit.
+- `lib/firestore/wire.ts` menerima filter `>=`; operator lain ditolak dengan 400. `onSnapshot` di `lib/firestore/client.ts` dihapus karena tidak dipakai lagi.
+- Event yang ditulis dengan `createdAt` mundur baru muncul setelah halaman dimuat ulang. Event dari aplikasi selalu memakai waktu server.
+- 111 tes lulus (49 rules, 51 server, 11 unit). Dashboard dicoba di Firebase Emulator. Kode halaman `/admin`, login, rules, dan indeks tidak berubah.
+
+## 2026-11-25 — Tampilan toko seller mengikuti panel admin
+
+**Keputusan pemilik:** tampilan `/toko` dibuat mirip dashboard admin. Menggantikan pembekuan tampilan seller di entri bawah; fungsi seller tetap dan `/admin` tidak diubah.
+
+- `/toko` memakai sidebar seperti admin (laci di ponsel) dengan penanda menu aktif, Laman User, dan Keluar. Tab Produk, Jasa, dan Setting Toko menjadi menu dengan alamat `/toko?tab=`.
+- Ringkasan memakai empat kartu angka, grafik garis tren penjualan, dan bilah keuangan. Sumber angkanya sama.
+- Produk, jasa, penjualan, promo, kontak, inventaris, dan buku besar tampil sebagai tabel dengan label status; di ponsel tiap baris menjadi tumpukan.
+- `OrderWorkspace` diganti `toko/penjualan/SellerOrders.tsx` tanpa cabang pembeli yang tidak terpakai. Label status pindah ke `lib/marketplace/order-labels.ts`.
+- 105 tes, TypeScript, ESLint berkas toko, dan build lulus. Pindah menu, edit produk, promo, dan pesanan tunai sampai selesai dicoba di browser dengan Firebase Emulator, termasuk 390 px. API, rules, dan data tidak berubah.
 
 ## 2026-11-25 — Tampilan baru sisi pembeli
 
@@ -38,6 +62,7 @@ Kode sampai `4cc8a97` ada di `main`. Prod (`ecommerce-banjarsari`) belum disentu
 - Peta hanya tampil bila toko punya koordinat (sebelumnya memakai lokasi bawaan). Tautan mati di footer diganti. Nomor WhatsApp toko dinormalkan ke 62.
 - Pesanan pembeli dipisah ke `BuyerOrders`. `OrderWorkspace` hanya menambah `export`; alur seller sama.
 - 105 tes lulus (49 rules, 50 server, 6 unit). TypeScript dan build lulus. Alur masuk, keranjang, alamat, checkout QRIS, unggah bukti, proses seller sampai selesai, dan ulasan dicoba di browser dengan Firebase Emulator. Rules, indeks, API, dan data tidak berubah.
+- `apphosting.yaml` ditambahkan: konfigurasi Firebase App Hosting untuk prod tanpa nilai rahasia. Belum dipakai untuk rilis.
 
 ## 2026-11-25 — Melengkapi Fase 6–7
 

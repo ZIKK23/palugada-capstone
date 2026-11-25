@@ -1,7 +1,7 @@
 # Plan Eksekusi PRD — PALUGADA Marketplace
 
 > Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat itu.
-> Status 25 November 2026: K1–K12 sudah dijawab, Fase 0–8 ada di `main`, Fase 9 sebagian. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
+> Status 25 November 2026: K1–K12 sudah dijawab, Fase 0–8 ada di `main` (tambahan Fase 6–7 di branch `feat/buyer-ui-fase-6-7`), Fase 9 sebagian. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
 
 ## 1. Keputusan yang sudah diambil
 
@@ -15,7 +15,7 @@
 ## 2. Prinsip teknis
 
 1. **Dua jalur akses data.**
-   - *Baca publik dan tulis sederhana milik sendiri* (katalog, profil, ulasan): lewat endpoint Edge yang meneruskan sesi pengguna, dijaga Firestore Security Rules. Browser tidak lagi memakai client SDK (20 November 2026).
+   - *Baca publik dan tulis sederhana milik sendiri* (katalog, profil, ulasan): lewat endpoint Edge yang meneruskan sesi pengguna, dijaga Firestore Security Rules. Browser tidak lagi memakai client SDK (20 November 2026), jadi tidak ada listener realtime; pembacaan berkala hanya mengambil data baru.
    - *Cart, alamat, dan semua yang menyangkut uang, stok, role, atau data lintas pihak*: endpoint server di `app/api/...`. Server memverifikasi ID token Firebase, mengambil role dan toko dari data server (bukan dari kiriman browser), lalu menjalankan transaksi Firestore.
 2. **Role otoritatif.** Role (`pelanggan`, `seller`, `superadmin`) disimpan di `users/{uid}` dan di custom claims Firebase Auth. Hanya server yang boleh mengubahnya. Penulisan role dari browser ditutup lewat Rules di Fase 1.
 3. **Kepemilikan toko.** `bisnis/{id}.owner_uid` adalah satu-satunya sumber kebenaran "toko milik siapa". Setiap data seller membawa `business_id`, dan server/Rules mencocokkannya dengan `owner_uid`.
@@ -71,11 +71,11 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Tahap | Progres |
 |---|---|
 | Fase 0–3 | Di `main`. Rules dan 9 indeks aktif di nonprod. |
-| Tampilan buyer | Beranda, katalog, navigasi responsif, dan detail mengikuti Capstone-Banjarsari `59ae9f3`. Firebase PALUGADA tetap menjadi sumber data. |
+| Tampilan | Pembeli: awalnya mengikuti Capstone-Banjarsari `59ae9f3`, lalu didesain ulang bergaya toko online. Toko seller mengikuti panel admin. Keduanya di branch `feat/buyer-ui-fase-6-7`. |
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
 | Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
-| Fase 9 | Build, 105 tes otomatis, UAT nonprod, dan uji ponsel 390 px selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka. |
+| Fase 9 | Build, 111 tes otomatis, UAT nonprod, dan uji ponsel 390 px selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka. |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
 
@@ -190,7 +190,7 @@ Semua sudah dijawab.
 | # | Keputusan | Keterangan | Menahan |
 |---|---|---|---|
 | K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | Fase 4: keduanya juga Base64 di dokumen Firestore. | - |
-| K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | Sejak 20 November rahasia hosting dibaca dari Doppler (lihat README). Host prod perlu ditegaskan ulang sebelum rilis. | Rilis prod |
+| K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | Sejak 20 November rahasia hosting dibaca dari Doppler (lihat README). Host prod perlu ditegaskan ulang sebelum rilis: repo kini memuat `apphosting.yaml` (Firebase App Hosting). | Rilis prod |
 | K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
 | K4 | ✅ **Dijawab 2026-11-12:** seller mengelola produk dan jasa milik tokonya, tanpa checkout jasa. | Disetujui user. | - |
 | K5 | ✅ **Dijawab 2026-11-12:** WhatsApp/marketplace tetap berdampingan dengan keranjang. | Disetujui user. | - |

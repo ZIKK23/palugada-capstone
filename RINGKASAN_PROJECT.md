@@ -1,6 +1,6 @@
 # Ringkasan Project — PALUGADA (Marketplace UMKM & Jasa Banjarsari)
 
-> Diperbarui 25 November 2026 dari kode `87ed71a`. Kalau kode berubah, file ini bisa ketinggalan.
+> Diperbarui 25 November 2026 dari branch `feat/buyer-ui-fase-6-7`. Kalau kode berubah, file ini bisa ketinggalan.
 
 ## 1. Ini project apa?
 
@@ -49,15 +49,15 @@ app/
 ├── (akun)/                 ← login/ register/ profile/ (tema .theo-theme)
 ├── (dashboard)/            ← PANEL (tema .theo-theme)
 │   ├── admin/              Superadmin: pengajuan, marketplace, umkm, produk, jasa, kategori, ulasan, seo
-│   └── toko/               Seller: produk/jasa/setting, penjualan, promo, kontak, inventaris, keuangan
+│   └── toko/               Seller: ringkasan, produk/jasa/setting, penjualan, promo, kontak, inventaris, keuangan
 └── api/                    account, catalog, marketplace, seller, admin, maintenance
 
-components/marketplace/     BuyerNav, BuyerCatalog, BuyerDetail, BuyerOrders, OrderWorkspace (seller)
-components/shared/          Footer, AddToCart, ReviewSection, peta, kartu di profil UMKM
+components/marketplace/     BuyerNav, BuyerCatalog, BuyerDetail, BuyerOrders
+components/shared/          Footer, AddToCart, ReviewSection, peta, ikon
 context/                    AuthContext, FavoritesContext
 lib/
 ├── account/, edge/         Sesi akun di browser dan endpoint Edge (cookie, rahasia Doppler)
-├── firestore/              Akses data katalog dari browser dan server
+├── firestore/              Akses data katalog: browser lewat `/api/catalog/data`, server langsung ke Firestore REST
 ├── marketplace/            Area, katalog buyer, promo, Ojek, tipe kontrak, klien API
 ├── server/                 Logika server: pesanan, stok, jurnal, kontak, promo, toko, pengajuan
 ├── auth.ts                 Helper dokumen users/{uid}
@@ -82,7 +82,7 @@ Ada dua CSS tema (`styles/theme-public.css` dan `styles/theme-dashboard.css`); `
 | `/ojek` | Kontak Ojek lewat WhatsApp |
 | `/keranjang`, `/pesanan` | Wajib login |
 | `/login`, `/register`, `/profile` | Profil memuat **Mulai Berjualan** |
-| `/toko`, `/toko/{penjualan,promo,kontak,inventaris,keuangan}` | Hanya role `seller` |
+| `/toko`, `/toko?tab={produk,jasa,settings}`, `/toko/{penjualan,promo,kontak,inventaris,keuangan}` | Hanya role `seller` |
 | `/admin` dan turunannya | Hanya role `superadmin` |
 
 ## 5. Data (Firestore)
@@ -109,6 +109,8 @@ Ada **tiga jalur data**:
 - **Admin lama** → `produk.ts`, `jasa.ts`, `bisnis.ts`, `kategori.ts`. Tanpa filter status, dan delete-nya **hapus permanen**. Produk yang sudah punya saldo stok ditolak Rules.
 - **Marketplace dan seller** → `app/api/{marketplace,seller,admin}` ke `lib/server/`. Role dan kepemilikan toko diperiksa di server.
 
+**Browser tidak memakai client SDK Firebase.** Dua jalur pertama, bila dipanggil dari browser, lewat `POST /api/catalog/data` (Edge). Endpoint memeriksa origin, mengambil token dari cookie HttpOnly, membatasi koleksi dan operasi, lalu meneruskan ke Firestore REST memakai token pengguna sehingga Rules tetap berlaku. Konsekuensinya tidak ada listener realtime: data yang perlu segar harus diambil ulang, dan tiap dokumen yang diambil dihitung sebagai baca.
+
 ## 6. Cara kerja fitur utama
 
 **Login & role** — [context/AuthContext.tsx](context/AuthContext.tsx)
@@ -128,7 +130,7 @@ Harga, stok, dan promo diperiksa ulang dalam transaksi, lalu stok dicadangkan. S
 Seller tidak bisa membeli produk tokonya sendiri.
 
 **Inventaris dan keuangan** — [lib/server/inventory.ts](lib/server/inventory.ts), [lib/server/finances.ts](lib/server/finances.ts)
-Perubahan stok dan jurnal memakai ID tetap agar tindakan berulang tidak tercatat dua kali. Pengeluaran manual yang salah dibatalkan dengan jurnal balik. Tab Ringkasan `/toko` memakai perhitungan keuangan yang sama. Harga modal disimpan privat di `produk/{id}/internal/finance`.
+Perubahan stok dan jurnal memakai ID tetap agar tindakan berulang tidak tercatat dua kali. Pengeluaran manual yang salah dibatalkan dengan jurnal balik. Halaman Ringkasan `/toko` memakai perhitungan keuangan yang sama. Harga modal disimpan privat di `produk/{id}/internal/finance`.
 
 **Favorit** — [context/FavoritesContext.tsx](context/FavoritesContext.tsx)
 Wajib login. Daftarnya disimpan di **localStorage browser**; yang masuk Firestore hanya `like_count`. Favorit tidak ikut pindah perangkat.
@@ -137,7 +139,7 @@ Wajib login. Daftarnya disimpan di **localStorage browser**; yang masuk Firestor
 Satu user satu ulasan per item, bisa diedit. Superadmin menghapus lewat server dengan alasan; salinannya masuk `review_archive`.
 
 **Analitik** — [lib/firestore/analytics.ts](lib/firestore/analytics.ts)
-`trackClickEvent()` menulis ke `analytics_events`. Dashboard admin membaca 1000 event terakhir dan memperbarui tiap 60 detik. Grafiknya SVG buatan sendiri.
+`trackClickEvent()` menulis ke `analytics_events`. Dashboard admin membaca sampai 1.000 event terakhir saat dibuka, lalu tiap 60 detik hanya mengambil event yang lebih baru. Pembacaan berhenti saat tab tersembunyi. Grafiknya SVG buatan sendiri.
 
 **Gambar** — [lib/imageUtils.ts](lib/imageUtils.ts)
 Foto dikompres di browser lalu disimpan sebagai **Base64 di dokumen Firestore**, termasuk logo, QRIS, dan bukti bayar. Firebase Storage tidak dipakai.
@@ -153,8 +155,9 @@ Meta per produk/jasa disimpan di field `seo`. Kalau kosong, dibuat dari nama + d
 1. **Prod belum disentuh.** Rules, indeks, migrasi, dan aplikasi harus dirilis bersama. Password admin lama di prod pernah terkirim ke browser dan perlu diganti.
 2. **Area diketik bebas di form UMKM admin lama.** Filter katalog mencocokkan tulisan persis, jadi samakan dengan `areas.ts`.
 3. **Gambar Base64** membuat dokumen besar (batas 1 MB per dokumen), dan halaman publik mengunduh seluruh katalog aktif.
-4. **Kode yang tidak lagi dipakai:** `components/shared/{CatalogContainer,Navbar,MostFavoriteSection,RankRow}.tsx` dan folder `UI Katalog v1/`. Nama package masih `temp-next`.
-5. **Ada dua panduan agent**, `agent.md` dan `app/agent.md`. Ubah keduanya bersamaan.
+4. **Kuota baca Firestore** pada paket gratis 50 ribu per hari per project, direset tengah malam waktu Pasifik (15.00 WIB pada November). Kalau habis, baca gagal dengan 429 dan tampil sebagai "Data Firebase belum dapat diproses." Jangan mengulang query penuh secara berkala. Beranda, `/katalog`, dan `/bisnis` membaca seluruh katalog aktif di setiap kunjungan.
+5. **Kode yang tidak lagi dipakai:** `components/shared/{CatalogContainer,Navbar,MostFavoriteSection,RankRow,ProductCard,ServiceCard}.tsx` dan folder `UI Katalog v1/`. Nama package masih `temp-next`.
+6. **Ada dua panduan agent**, `agent.md` dan `app/agent.md`. Ubah keduanya bersamaan.
 
 Pekerjaan yang masih terbuka ada di [docs/execution-status.md](docs/execution-status.md).
 

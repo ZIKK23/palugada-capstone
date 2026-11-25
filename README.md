@@ -51,17 +51,25 @@ rahasia runtime server di hosting. Simpan `FIREBASE_API_KEY`,
 `APP_ORIGIN` dengan origin HTTPS situs dan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
 dengan ID proyek Firebase.
 
+[apphosting.yaml](apphosting.yaml) menyiapkan Firebase App Hosting untuk prod dan tidak
+berisi nilai rahasia. Hosting prod belum ditegaskan (K2) dan belum dirilis.
+
 Untuk masuk lewat Google, simpan `FIREBASE_GOOGLE_CLIENT_ID` dan
 `FIREBASE_GOOGLE_CLIENT_SECRET` di Doppler. Daftarkan URL
 `${APP_ORIGIN}/api/account/google` sebagai redirect URI di Google Cloud,
 dan aktifkan provider Google serta domain situs di Firebase Authentication.
 
-Browser memanggil endpoint Edge dengan cookie HttpOnly. Endpoint meneruskan
+Browser tidak memakai client SDK Firebase; browser memanggil endpoint Edge dengan
+cookie HttpOnly. Endpoint meneruskan
 operasi Firestore memakai sesi pengguna agar Firestore Security Rules tetap
 berlaku. Operasi Firebase Admin yang memerlukan Node.js berjalan di backend.
 Integrasi pihak ketiga yang kelak ditambahkan harus membaca rahasia dari
 Doppler melalui backend. Gunakan prefiks publik hanya untuk nilai yang boleh
 dibaca siapa saja.
+
+Project dengan paket gratis Firestore dibatasi 50 ribu baca per hari. Bila habis,
+halaman menampilkan "Data Firebase belum dapat diproses." sampai kuota direset
+(tengah malam waktu Pasifik). Pakai emulator di bawah untuk terus bekerja.
 
 ## Demo checkout dan Ojek
 

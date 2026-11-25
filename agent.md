@@ -100,7 +100,7 @@ body, p, span, input, button {
 │   │   └── toko/               # Toko Saya (seller)
 │   └── api/                    # account, catalog, marketplace, seller, admin, maintenance
 ├── components/
-│   ├── marketplace/            # Storefront pembeli (storefront.module.css, checkout.module.css) dan OrderWorkspace seller
+│   ├── marketplace/            # Storefront pembeli (storefront.module.css, checkout.module.css)
 │   └── shared/                 # Komponen yang dipakai di banyak halaman
 ├── context/                    # AuthContext, FavoritesContext
 ├── lib/
@@ -113,7 +113,7 @@ body, p, span, input, button {
 └── public/                     # Asset statis
 ```
 
-> **Batas perubahan (25 November 2026):** hanya sisi pembeli yang boleh diubah tampilannya. Tampilan dan fungsi `/toko` dan `/admin` dibekukan atas permintaan stakeholder. `OrderWorkspace.tsx` dipakai seller; pembeli memakai `BuyerOrders.tsx`.
+> **Batas perubahan (25 November 2026):** tampilan dan fungsi `/admin` dibekukan. Tampilan `/toko` mengikuti panel admin atas permintaan pemilik; fungsinya tetap. Kerangka sidebar toko memakai `admin/admin.module.css`, isi halaman memakai `toko/toko.module.css`. Pesanan seller ada di `toko/penjualan/SellerOrders.tsx`, pesanan pembeli di `BuyerOrders.tsx`, label status bersama di `lib/marketplace/order-labels.ts`.
 
 ---
 
@@ -136,7 +136,7 @@ Untuk hosting, gunakan konfigurasi Doppler dan variabel runtime server pada [pan
 
 ## 📄 Halaman & Screens (Referensi UI Katalog v1)
 
-Prototipe awal ada di folder `UI Katalog v1/screens/`. Tampilan storefront sekarang mengikuti Capstone-Banjarsari `59ae9f3`.
+Prototipe awal ada di folder `UI Katalog v1/screens/`. Tampilan pembeli didesain ulang bergaya toko online pada 25 November 2026 (lihat CHANGELOG).
 
 | File Prototype           | Halaman di Next.js         | Keterangan                         |
 |--------------------------|----------------------------|------------------------------------|
@@ -182,7 +182,8 @@ Prototipe awal ada di folder `UI Katalog v1/screens/`. Tampilan storefront sekar
   ```
 
 ### 3. Firebase / Data Fetching
-- Operasi Firestore dari browser dibungkus di `lib/firestore/`; operasi sensitif lewat `app/api` dan `lib/server/`
+- Browser tidak memakai client SDK Firebase. Operasi Firestore dari browser dibungkus di `lib/firestore/` dan lewat `/api/catalog/data`; operasi sensitif lewat `app/api` dan `lib/server/`
+- Tidak ada listener realtime. Jangan mengulang query penuh secara berkala; ambil hanya data baru dan berhenti saat tab tersembunyi (contoh: `subscribeAnalytics`). Kuota gratis 50 ribu baca per hari
 - Gunakan **Server Components** Next.js untuk fetching data yang tidak butuh interaktivitas
 - Gunakan **Client Components** (`'use client'`) hanya jika perlu state atau event handler
 - Jangan expose Firebase config di client-side yang tidak perlu
@@ -354,5 +355,5 @@ Struktur dan cara kerja tiap fitur ada di `RINGKASAN_PROJECT.md`.
 
 - `purchases`: tambah `purchasedAt` (number, awal hari WIB, wajib, 2020 sampai hari ini) dan `reference` (string maks 200 atau null). Kas keluar dicatat saat penerimaan.
 - `ledger_entries/{id}_reversal`: jurnal balik pengeluaran manual. `direction: 'keluar'`, `amount` negatif, `reversal_of`, `reason`, `createdAt` saat pembatalan. Entri asal tidak diubah; satu entri hanya dibatalkan sekali; audit `expense.reverse`.
-- Dashboard toko adalah tab Ringkasan di `/toko` dan membaca `GET seller-summary`, yang memakai perhitungan yang sama dengan `seller-finances`. `GET seller-orders?status=` untuk status terbuka atau `aktif` mengembalikan semua pesanan terbuka.
+- Dashboard toko adalah halaman Ringkasan di `/toko` dan membaca `GET seller-summary`, yang memakai perhitungan yang sama dengan `seller-finances`. `GET seller-orders?status=` untuk status terbuka atau `aktif` mengembalikan semua pesanan terbuka.
 - `lib/marketplace/dates.ts` adalah tempat konversi tanggal WIB untuk modul baru.
