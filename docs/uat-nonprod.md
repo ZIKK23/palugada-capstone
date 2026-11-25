@@ -1,8 +1,8 @@
 # Panduan UAT nonprod
 
-Disusun 25 November 2026 untuk `palugada-nonprod`. Dijalankan manual di browser. Isi kolom Hasil dengan **OK** atau **GAGAL**, lalu catat rinciannya di bagian Temuan.
+Disusun 25 November 2026 untuk `palugada-nonprod`. Dijalankan manual di browser. Sudah dijalankan pada tanggal yang sama; hasilnya ada di kolom Hasil dan bagian Temuan.
 
-## Kesiapan
+## Kesiapan sebelum UAT
 
 | Cek (25 November 2026) | Status |
 |---|---|
@@ -29,6 +29,7 @@ Disusun 25 November 2026 untuk `palugada-nonprod`. Dijalankan manual di browser.
 **Belum teruji di nonprod**
 - Menautkan UMKM lama (A6).
 - Penutupan otomatis pesanan QRIS dan login Google.
+- CRUD jasa seller, reset password, kategori, dan SEO (tidak ada langkahnya di panduan ini).
 - Menyetujui pengajuan yang berisi area (lulus di emulator).
 
 **Data uji yang tertinggal:** toko dan tiga produk UAT (dua masih tampil di katalog), promo, vendor, bahan, satu pembelian, satu pengeluaran, tujuh pesanan, satu pengajuan buyer yang ditolak, dan kontak Ojek nonaktif.

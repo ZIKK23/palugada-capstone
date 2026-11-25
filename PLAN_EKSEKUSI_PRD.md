@@ -1,28 +1,28 @@
 # Plan Eksekusi PRD — PALUGADA Marketplace
 
-> Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat ini (lihat `RINGKASAN_PROJECT.md`).
-> Status: draft, menunggu jawaban di bagian 6 sebelum fase terkait dimulai.
+> Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat itu.
+> Status 25 November 2026: K1–K12 sudah dijawab, Fase 0–8 ada di `main`, Fase 9 sebagian. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
 
 ## 1. Keputusan yang sudah diambil
 
 | Topik | Keputusan |
 |---|---|
 | Database | Tetap Firebase (Firestore + Auth). Tidak pindah ke SQL. |
-| Lingkungan | Dua project Firebase: **prod** (`ecommerce-banjarsari`, tidak disentuh selama pengembangan) dan **nonprod** (project baru). Kode sama, beda `.env.local`. |
+| Lingkungan | Dua project Firebase: **prod** (`ecommerce-banjarsari`, tidak disentuh selama pengembangan) dan **nonprod** (project baru). Kode sama; project dipilih lewat `FIREBASE_ENV` di `next.config.ts` (`.env.nonprod` / `.env.prod`). |
 | Operasi sensitif | Lewat server Next.js (Route Handler) dengan `firebase-admin`. Browser tidak lagi menulis langsung untuk checkout, stok, role, pesanan, dan jurnal. |
 | Cakupan | Seluruh PRD, dikerjakan bertahap; tiap fase bisa dites dan dirilis sendiri. |
 
 ## 2. Prinsip teknis
 
 1. **Dua jalur akses data.**
-   - *Baca publik dan tulis sederhana milik sendiri* (katalog, profil, ulasan, cart): tetap client SDK, dijaga Firestore Security Rules.
-   - *Semua yang menyangkut uang, stok, role, atau data lintas pihak*: endpoint server di `app/api/...`. Server memverifikasi ID token Firebase, mengambil role dan toko dari data server (bukan dari kiriman browser), lalu menjalankan transaksi Firestore.
-2. **Role otoritatif.** Role (`pelanggan`, `seller`, `superadmin`) disimpan di `users/{uid}` dan di custom claims Firebase Auth. Hanya server yang boleh mengubahnya. Saat ini `createUserDocument()` menulis role dari browser; itu ditutup lewat Rules di Fase 1.
+   - *Baca publik dan tulis sederhana milik sendiri* (katalog, profil, ulasan): lewat endpoint Edge yang meneruskan sesi pengguna, dijaga Firestore Security Rules. Browser tidak lagi memakai client SDK (20 November 2026).
+   - *Cart, alamat, dan semua yang menyangkut uang, stok, role, atau data lintas pihak*: endpoint server di `app/api/...`. Server memverifikasi ID token Firebase, mengambil role dan toko dari data server (bukan dari kiriman browser), lalu menjalankan transaksi Firestore.
+2. **Role otoritatif.** Role (`pelanggan`, `seller`, `superadmin`) disimpan di `users/{uid}` dan di custom claims Firebase Auth. Hanya server yang boleh mengubahnya. Penulisan role dari browser ditutup lewat Rules di Fase 1.
 3. **Kepemilikan toko.** `bisnis/{id}.owner_uid` adalah satu-satunya sumber kebenaran "toko milik siapa". Setiap data seller membawa `business_id`, dan server/Rules mencocokkannya dengan `owner_uid`.
    **Satu seller satu toko** (keputusan user 2026-11-11): akses seller harus cocok dengan `owner_uid` DAN claim `business_id` (satu nilai). `owner_uid` tidak bisa diubah dari browser oleh siapa pun; hanya endpoint server yang menautkan, dalam satu transaksi yang memastikan akun belum punya toko (`users.business_id == null`) dan toko belum punya pemilik (`owner_uid == null`).
 4. **Anti-ganda (idempoten).** Pesanan, mutasi stok, dan jurnal memakai ID dokumen deterministik (misal `ledger/order_{orderId}_payment`) sehingga tindakan yang diulang tidak membuat entri kedua.
 5. **Riwayat tidak dihapus.** Perubahan status, penyesuaian stok, dan koreksi keuangan ditulis sebagai entri baru (jurnal balik), bukan menimpa entri lama.
-6. **Rules dan indeks ada di repo** (`firestore.rules`, `firestore.indexes.json`, `storage.rules`) dan di-deploy ke dua project supaya selalu sama.
+6. **Rules dan indeks ada di repo** (`firestore.rules`, `firestore.indexes.json`) dan di-deploy ke dua project supaya selalu sama.
 7. **Aturan `agent.md` tetap dipakai:** palet hijau, font, tanpa Tailwind, CSS Modules, pemisahan `styles/theme-public.css`/`styles/theme-dashboard.css`, library baru dicatat di Tech Stack Log, dan struktur data dikonfirmasi ke lu di awal tiap fase.
 
 ## 3. Struktur aplikasi yang dituju
@@ -31,10 +31,10 @@
 |---|---|---|
 | Publik + belanja (katalog, cart, checkout, Pesanan Saya, Ojek) | `app/(public)/` | public |
 | Akun (login, register, profil, Mulai Berjualan) | `app/(akun)/` | dashboard |
-| Seller "Toko Saya" | `app/(dashboard)/toko/` (baru) | dashboard |
-| Superadmin | `app/(dashboard)/admin/` (dipangkas) | dashboard |
-| Endpoint server | `app/api/` (baru) | - |
-| Logika server | `lib/server/` (baru): admin SDK, verifikasi sesi, aturan pesanan/stok/jurnal | - |
+| Seller "Toko Saya" | `app/(dashboard)/toko/` | dashboard |
+| Superadmin | `app/(dashboard)/admin/` (menu UMKM, Produk, dan Jasa belum dipangkas) | dashboard |
+| Endpoint server | `app/api/` | - |
+| Logika server | `lib/server/`: admin SDK, verifikasi sesi, aturan pesanan/stok/jurnal | - |
 
 ## 4. Model data
 
@@ -43,36 +43,39 @@ Koleksi yang sudah ada tetap dipakai; yang ditambah:
 | Koleksi | Isi | Ditulis oleh |
 |---|---|---|
 | `users/{uid}` (ubah) | role jadi `pelanggan` / `seller` / `superadmin`; tambah `business_id` untuk seller | role: server saja |
-| `users/{uid}/addresses` | alamat pengantaran | pemilik |
-| `users/{uid}/cart_items` | isi keranjang | pemilik |
-| `bisnis/{id}` (ubah) | tambah `owner_uid`, `email`, pengaturan pembayaran (tunai/QRIS, gambar QRIS), opsi pemenuhan (ambil/antar) | seller pemilik, lewat server |
+| `users/{uid}/addresses` | alamat pengantaran | pemilik, lewat server |
+| `users/{uid}/cart_items` | isi keranjang | pemilik, lewat server |
+| `bisnis/{id}` (ubah) | tambah `owner_uid`, `email`, pengaturan pembayaran (tunai/QRIS, gambar QRIS), opsi pemenuhan (ambil/antar), ongkir tetap | seller pemilik, lewat server |
 | `produk/{id}` (ubah) | tambah `stock_available`, `stock_reserved`, `min_stock` | seller pemilik; stok hanya lewat server |
 | `produk/{id}/internal/finance` | `cost_price` privat | server setelah memeriksa kepemilikan seller |
-| `seller_applications/{uid}` | pengajuan seller, status, catatan keputusan | pemohon (buat), server (keputusan) |
+| `seller_applications/{uid}` | pengajuan seller termasuk area, status, catatan keputusan | pemohon (buat), server (keputusan) |
 | `orders/{id}` | satu pesanan per toko: snapshot item/harga/promo/aturan toko, status pembayaran, status pemenuhan | server saja |
+| `orders/{id}/private` | bukti bayar dan data privat pesanan | server saja |
 | `orders/{id}/history` | riwayat perubahan status (aktor, waktu, alasan) | server saja |
 | `stock_movements/{id}` | mutasi stok produk dan bahan, dengan referensi sumber | server saja |
 | `materials/{id}`, `purchases/{id}` | bahan baku dan pembelian vendor | server saja |
 | `ledger_entries/{id}` | jurnal pemasukan/pengeluaran, tertaut ke sumber | server saja |
-| `contacts/{id}` | kontak pembeli/vendor per toko | seller pemilik; otomatis dari checkout oleh server |
-| `promos/{id}` | promo per toko | seller pemilik |
-| `ojek/{id}` | nama, deskripsi, jam operasional, WhatsApp, aktif | superadmin |
+| `contacts/{id}` | kontak pembeli/vendor per toko | seller pemilik, lewat server; otomatis dari checkout |
+| `promos/{id}` | promo per toko | seller pemilik, lewat server |
+| `ojek/{id}` | nama, deskripsi, jam operasional, WhatsApp, aktif | superadmin, lewat server |
 | `audit_logs/{id}` | tindakan sensitif (moderasi, persetujuan, perubahan setting) | server saja |
+| `review_archive/{id}` | salinan ulasan yang dimoderasi | server saja |
+| `checkout_requests`, `inventory_operations`, `buyer_contact_links`, `contact_phone_links` | kunci anti-ganda | server saja |
 
 Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 
 ## 5. Fase pengerjaan
 
-### Progres 20 November 2026
+### Progres 25 November 2026
 
 | Tahap | Progres |
 |---|---|
-| Fase 3 | Baseline lulus pengujian dan masuk `main` pada `6bb7055`. |
+| Fase 0–3 | Di `main`. Rules dan 9 indeks aktif di nonprod. |
 | Tampilan buyer | Beranda, katalog, navigasi responsif, dan detail mengikuti Capstone-Banjarsari `59ae9f3`. Firebase PALUGADA tetap menjadi sumber data. |
-| Fase 4–5 | Keranjang, checkout per toko, pembayaran, pesanan, promo, dan kontak tersedia di branch lokal. |
-| Fase 6–7 | Mutasi, pembelian, forecast, dan buku besar tersedia di branch lokal. |
-| Fase 8 | Ojek, metrik marketplace, dan audit moderasi tersedia di shell admin lama. Menu operasional katalog legacy dipertahankan hingga kepemilikan dan alur seller tervalidasi. |
-| Fase 9 | Build, pemeriksaan responsif, dan emulator lokal dilakukan. Aktivasi rules/indeks, scheduler, UAT nonprod, paginasi Firestore katalog, dan rilis produksi masih terbuka. |
+| Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
+| Fase 6–7 | Di `main`. Alur utama lulus UAT; bagian yang belum ada ditulis di tiap fase. |
+| Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
+| Fase 9 | Build, 98 tes emulator, UAT nonprod, dan uji ponsel 390 px selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka. |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
 
@@ -90,7 +93,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** `npm run dev` jalan penuh terhadap nonprod, dan tidak ada satu pun konfigurasi yang menunjuk ke prod.
 
-### Fase 1 — Role, kepemilikan, dan Rules dasar  ✅ kode & tes selesai 2026-11-11 (Rules belum di-deploy)
+### Fase 1 — Role, kepemilikan, dan Rules dasar  ✅ kode & tes 2026-11-11, Rules aktif di nonprod 2026-11-25
 **Tujuan:** fondasi hak akses PRD bagian 5 dan 11.
 - Tiga role + custom claims; `AuthContext` membaca role baru.
 - Skrip migrasi (dites di nonprod): `admin` → `superadmin`.
@@ -103,9 +106,9 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 *Catatan pelaksanaan:* 29 tes di `tests/rules/` lulus (19 di antaranya gagal terhadap Rules lama). Migrasi `scripts/migrate-fase1.mjs` sudah dijalankan di nonprod. Alat penautan UMKM lama dipindah ke Fase 2 (sesuai K3).
 
-### Fase 2 — Pengajuan seller  ✅ kode & tes selesai 2026-11-11 (Rules belum di-deploy, UI belum dicoba di browser)
+### Fase 2 — Pengajuan seller  ✅ kode & tes 2026-11-11, dicoba di nonprod 2026-11-25 (menautkan UMKM lama belum)
 **Tujuan:** PRD 7.4 dan 8.1.
-- Form **Mulai Berjualan** di Profil (nama usaha, WhatsApp, alamat, logo) dengan validasi.
+- Form **Mulai Berjualan** di Profil (nama usaha, WhatsApp, alamat, area, logo) dengan validasi.
 - Status pengajuan di Profil (belum, menunggu, disetujui, ditolak + alasan, boleh ajukan ulang atau tidak).
 - Antrean **Pengajuan Seller** di superadmin: detail, setujui, tolak dengan alasan.
 - Endpoint persetujuan dalam satu transaksi: ubah status, buat atau tautkan `bisnis`, set role + claim, tulis audit. Diulang tidak membuat toko kedua. Ditolak bila akun sudah punya toko atau toko yang dipilih sudah punya pemilik (satu seller satu toko).
@@ -113,17 +116,17 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** pengajuan yang belum disetujui tidak memberi akses seller; persetujuan mengaktifkan Toko Saya hanya untuk akun yang benar.
 
-### Fase 3 — Toko Saya: produk dan setting toko
+### Fase 3 — Toko Saya: produk dan setting toko  ✅ lulus UAT 2026-11-25 (jasa dan reset password tidak termasuk UAT; menu lama superadmin belum dipangkas)
 **Tujuan:** PRD 8.2 (bagian produk) dan 8.8.
 - Kerangka `app/(dashboard)/toko/` dengan navigasi mirip panel admin, ramah ponsel.
 - CRUD produk milik sendiri (memakai ulang form admin yang ada), ditambah stok awal, batas minimum, harga modal. Kategori hanya dipilih, tidak diubah.
-- Setting toko: identitas, logo, metode pembayaran (tunai/QRIS + unggah gambar QRIS), opsi pemenuhan (ambil/antar). Perubahan tercatat di audit.
+- Setting toko: identitas, area, logo, metode pembayaran (tunai/QRIS + unggah gambar QRIS), opsi pemenuhan (ambil/antar). Perubahan tercatat di audit.
 - Reset password lewat alur Firebase Auth.
 - Menu UMKM/Produk/Jasa di superadmin dipindahkan atau dihapus setelah seller bisa mengelola sendiri.
 
 **Selesai jika:** seller tidak bisa membuka atau mengubah produk toko lain, termasuk lewat URL atau permintaan langsung.
 
-### Fase 4 — Cart, checkout, dan pesanan
+### Fase 4 — Cart, checkout, dan pesanan  ✅ lulus UAT 2026-11-25 (scheduler tenggat belum dipasang)
 **Tujuan:** PRD 7.2, 7.3, 8.3. Fase terbesar.
 - Tombol tambah ke keranjang di kartu dan detail produk; halaman cart (ubah jumlah, hapus, subtotal per toko).
 - Alamat pengantaran tersimpan (lebih dari satu).
@@ -136,14 +139,16 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** dua checkout bersamaan untuk stok terakhir hanya satu yang berhasil; item nonaktif atau stok kurang ditolak; perubahan status terlihat di kedua sisi dan tersimpan di riwayat.
 
-### Fase 5 — Promo dan Kontak (CRM)
+### Fase 5 — Promo dan Kontak (CRM)  ✅ lulus UAT 2026-11-25
 **Tujuan:** PRD 8.6 dan 8.7.
 - Promo: nominal atau persen, untuk satu atau beberapa produk, periode aktif; tersambung ke validasi checkout Fase 4.
 - Kontak: CRUD + arsip pembeli dan vendor; kontak pembeli dibuat atau ditautkan otomatis saat checkout (dedup dengan nomor telepon); riwayat pesanan di kontak.
 
 **Selesai jika:** promo toko A tidak bisa dipakai untuk produk toko B; checkout membuat tepat satu kontak per pembeli per toko.
 
-### Fase 6 — Inventaris dan Purchasing
+### Fase 6 — Inventaris dan Purchasing  🟡 alur utama lulus UAT 2026-11-25
+*Belum ada:* periode dan dasar perhitungan estimasi di layar; tanggal dan referensi pembelian.
+
 **Tujuan:** PRD 8.4.
 - Buku mutasi stok (masuk/keluar, pelaku, waktu, referensi); penyesuaian dengan alasan wajib.
 - Peringatan stok menipis; estimasi kebutuhan dari penjualan 14 hari dengan label "estimasi awal" bila data kurang.
@@ -151,7 +156,9 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** setiap angka stok bisa ditelusuri ke pesanan, pembelian, atau penyesuaian asalnya.
 
-### Fase 7 — Keuangan
+### Fase 7 — Keuangan  🟡 alur utama lulus UAT 2026-11-25
+*Belum ada:* dashboard ringkasan di `/toko`; koreksi pengeluaran manual.
+
 **Tujuan:** PRD 8.5.
 - Jurnal otomatis dari pembayaran pesanan, pembelian, pembatalan/pengembalian; pengeluaran manual.
 - Buku besar per akun dan periode, laba-rugi, arus kas, filter tanggal dan sumber; pemisahan bruto/neto.
@@ -159,7 +166,9 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** angka dashboard dan buku besar sama untuk periode yang sama; pembelian tidak menghasilkan entri ganda saat tindakan diulang.
 
-### Fase 8 — Superadmin dan Ojek
+### Fase 8 — Superadmin dan Ojek  🟡 Ojek, moderasi, dan metrik selesai
+*Belum:* menu operasional lama (UMKM, Produk, Jasa) masih ada sampai UMKM lama tertaut ke pemiliknya.
+
 **Tujuan:** PRD 7.5 dan 9. Bagian Ojek mandiri dan bisa dimajukan kapan saja setelah Fase 1.
 - Ojek: CRUD di superadmin, halaman publik dengan tombol WhatsApp, tanpa cart/checkout.
 - Moderasi ulasan dengan alasan dan jejak audit (sekarang hapus langsung tanpa alasan).
@@ -168,29 +177,29 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** superadmin bisa mengelola pengajuan, ulasan, kategori, SEO, Ojek, dan grafik, tanpa akses ke operasi harian seller.
 
-### Fase 9 — Penguatan dan rilis ke prod
+### Fase 9 — Penguatan dan rilis ke prod  🟡 uji ponsel dan UAT nonprod selesai
 - Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi); aksesibilitas dasar.
 - Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko.
 - Gladi rilis di nonprod dengan salinan data prod terbaru.
 - Rilis: backup prod → deploy Rules dan indeks → jalankan skrip migrasi → deploy aplikasi → verifikasi.
 
-## 6. Keputusan yang masih gua butuhkan
+## 6. Keputusan produk
 
-Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir tidak gua mulai sebelum ada jawaban.
+Semua sudah dijawab.
 
-| # | Pertanyaan | Saran gua | Menahan |
+| # | Keputusan | Keterangan | Menahan |
 |---|---|---|---|
-| K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | - | - |
-| K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | - | - |
+| K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | Fase 4: keduanya juga Base64 di dokumen Firestore. | - |
+| K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | Sejak 20 November rahasia hosting dibaca dari Doppler (lihat README). Host prod perlu ditegaskan ulang sebelum rilis. | Rilis prod |
 | K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
-| K4 | ? Dijawab 2026-11-12: seller mengelola produk dan jasa milik tokonya, tanpa checkout jasa. | Disetujui user. | - |
-| K5 | ? Dijawab 2026-11-12: WhatsApp/marketplace tetap berdampingan dengan keranjang. | Disetujui user. | - |
-| K6 | ? Dijawab 2026-11-12: Bukti QRIS wajib gambar; tenggat bayar 24 jam. | Disetujui user. | - |
-| K7 | ? Dijawab 2026-11-12: Pembatalan lunas dengan alasan; refund manual dan jurnal balik. | Disetujui user. | - |
-| K8 | ? Dijawab 2026-11-12: Tarif antar tetap per toko. | Disetujui user. | - |
-| K9 | ? Dijawab 2026-11-12: Satu promo per pesanan; tanpa minimum belanja/kuota. | Disetujui user. | - |
-| K10 | ? Dijawab 2026-11-12: Rata-rata histori 14 hari ? target hari stok; satuan bahan bebas. | Disetujui user. | - |
-| K11 | ? Dijawab 2026-11-12: Seller aktif, pengajuan, pesanan, GMV, pembatalan, tren harian; rentang 7/30/90 hari. | Disetujui user. | - |
+| K4 | ✅ **Dijawab 2026-11-12:** seller mengelola produk dan jasa milik tokonya, tanpa checkout jasa. | Disetujui user. | - |
+| K5 | ✅ **Dijawab 2026-11-12:** WhatsApp/marketplace tetap berdampingan dengan keranjang. | Disetujui user. | - |
+| K6 | ✅ **Dijawab 2026-11-12:** Bukti QRIS wajib gambar; tenggat bayar 24 jam. | Disetujui user. | - |
+| K7 | ✅ **Dijawab 2026-11-12:** Pembatalan lunas dengan alasan; refund manual dan jurnal balik. | Disetujui user. | - |
+| K8 | ✅ **Dijawab 2026-11-12:** Tarif antar tetap per toko. | Disetujui user. | - |
+| K9 | ✅ **Dijawab 2026-11-12:** Satu promo per pesanan; tanpa minimum belanja/kuota. | Disetujui user. | - |
+| K10 | ✅ **Dijawab 2026-11-12:** Rata-rata histori 14 hari × target hari stok; satuan bahan bebas. | Disetujui user. | - |
+| K11 | ✅ **Dijawab 2026-11-12:** Seller aktif, pengajuan, pesanan, GMV, pembatalan, tren harian; rentang 7/30/90 hari. | Disetujui user. | - |
 | K12 | ✅ **Dijawab: boleh.** Vitest 4.1.12 + `@firebase/rules-unit-testing` 5.0.2 (dicatat di Tech Stack Log). | - | - |
 
 ## 7. Yang lu perlu siapkan untuk Fase 0
@@ -200,10 +209,12 @@ Belum ada yang gua asumsikan. Kolom "Saran" hanya usulan; fase di kolom terakhir
 3. Service account key nonprod (untuk server), dan service account key prod dengan akses baca (hanya untuk skrip salin data). Simpan di luar folder project.
 4. Salinan Firestore Rules prod saat ini (Firebase Console → Firestore → Rules).
 
-## Catatan eksekusi lokal ? 12 November 2026
+## Catatan historis, 12 November 2026
+
+Kondisi saat itu. Service account, rules, dan UAT nonprod sudah tersedia per 25 November 2026.
 
 - Branch kerja `feat/execute-marketplace-plan`; tidak ada push sesuai instruksi user.
 - Login admin nonprod berhasil; role dokumen dan token sama-sama superadmin. Kredensial tidak disimpan dalam kode/dokumentasi.
 - Kontrak Fase 3 disetujui: satu toko, stok server-only, settings tunai/QRIS dan ambil/antar, serta audit. Implementasi lokal tersedia; hasil verifikasi dicatat di CHANGELOG.
 - Service account belum terdeteksi pada path env; user menunjuk direktori repository tetapi belum ditemukan file credential yang cocok. Integrasi server nyata dan uji browser seller belum dapat diselesaikan.
-- K5?K11 disetujui sebagai keputusan produk; implementasi Fase 4 dan selanjutnya tetap mengikuti gate fase sebelumnya. Perubahan data, rules, migrasi dan rilis produksi tidak dijalankan pada tahap ini.
+- K5–K11 disetujui sebagai keputusan produk; implementasi Fase 4 dan selanjutnya tetap mengikuti gate fase sebelumnya. Perubahan data, rules, migrasi dan rilis produksi tidak dijalankan pada tahap ini.

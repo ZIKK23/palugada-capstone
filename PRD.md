@@ -17,22 +17,22 @@ PRD ini mendefinisikan arah pengembangan berikutnya: menjadikan katalog produk s
 
 Fokus pengalaman adalah belanja yang sederhana di ponsel. Area seller dan superadmin tetap nyaman dipakai di desktop maupun ponsel.
 
-## 2. Kondisi project saat ini
+## 2. Kondisi project saat PRD disusun
 
-Ringkasan ini disusun dari struktur kode yang tersedia, bukan asumsi bahwa semua modul sudah siap produksi.
+Ringkasan ini menggambarkan kode per 10 November 2026, sebelum pengembangan dimulai. Kondisi terkini ada di [status eksekusi](docs/execution-status.md) dan [keterlacakan kebutuhan](docs/requirements-traceability.md).
 
-| Area | Kondisi dalam kode saat ini |
+| Area | Kondisi dalam kode per 10 November 2026 |
 |---|---|
 | Halaman publik | Beranda, katalog produk/jasa dengan pencarian dan filter, detail produk/jasa, serta daftar dan profil UMKM. |
 | Cara menghubungi penjual | Detail produk/jasa mengarahkan pengguna ke WhatsApp atau marketplace eksternal; belum ada alur checkout di dalam project. |
-| Akun dan profil | Registrasi/login email dan Google, serta pengaturan data profil seperti nama, alamat, nomor telepon, dan foto. Role yang dikenali saat ini adalah `admin` dan `pelanggan`. |
+| Akun dan profil | Registrasi/login email dan Google, serta pengaturan data profil seperti nama, alamat, nomor telepon, dan foto. Role yang dikenali saat itu adalah `admin` dan `pelanggan`. |
 | Panel admin | Dashboard analitik; pengelolaan UMKM, produk, jasa, kategori, ulasan/rating, serta SEO dan meta tag. |
 | Data dan layanan | Next.js App Router, Firebase Authentication, Firestore, dan Firebase Storage tercantum/terpakai di project. Koleksi/domain yang terlihat mencakup `users`, `bisnis`, `produk`, `jasa`, `kategori`, `ulasan`, dan data analitik. |
 | Responsif | Beberapa halaman dan panel sudah memiliki tata letak responsif. Pengalaman mobile-first untuk penemuan produk, cart, checkout, dan dashboard seller masih menjadi kebutuhan pengembangan. |
 
-Referensi kode utama: `app/(davy)/`, `app/(theo)/login/`, `app/(theo)/register/`, `app/(theo)/profile/`, `app/(theo)/admin/`, `context/AuthContext.tsx`, `lib/auth.ts`, dan `lib/firestore/`.
+Referensi kode saat itu (folder kemudian dinamai ulang menjadi `(public)`, `(akun)`, dan `(dashboard)`): `app/(davy)/`, `app/(theo)/login/`, `app/(theo)/register/`, `app/(theo)/profile/`, `app/(theo)/admin/`, `context/AuthContext.tsx`, `lib/auth.ts`, dan `lib/firestore/`.
 
-**Dampak perubahan:** role `admin` yang sekarang ada perlu dipetakan menjadi `superadmin`; proses membuat dan mengelola data toko/produk perlu beralih ke seller untuk toko miliknya; data lama perlu ditautkan ke akun pemilik yang benar sebelum pembatasan akses seller diaktifkan.
+**Dampak perubahan:** role `admin` saat itu perlu dipetakan menjadi `superadmin`; proses membuat dan mengelola data toko/produk perlu beralih ke seller untuk toko miliknya; data lama perlu ditautkan ke akun pemilik yang benar sebelum pembatasan akses seller diaktifkan.
 
 ## 3. Masalah dan peluang
 
@@ -188,7 +188,7 @@ Seller masuk melalui menu **Toko Saya**. Dashboard menggunakan pola ringkasan da
 
 ### 8.8 Setting toko
 
-- Seller dapat mengubah nama usaha, nomor WhatsApp, email usaha, alamat, dan logo/foto toko.
+- Seller dapat mengubah nama usaha, nomor WhatsApp, email usaha, alamat, area, dan logo/foto toko.
 - Seller dapat mengatur ulang password melalui alur autentikasi yang aman.
 - Seller dapat mengaktifkan metode pembayaran tunai dan/atau QRIS. Saat QRIS aktif, seller mengunggah gambar QRIS yang akan ditampilkan saat checkout.
 - Seller mengatur apakah pesanan dapat diantar, diambil di toko, atau keduanya. Pilihan pengantaran hanya ditampilkan ke pelanggan jika tersedia.
@@ -275,6 +275,8 @@ Semua akses superadmin dan seller harus dibatasi di backend/Firestore Security R
 - **Data forecasting:** produk dengan sedikit histori tidak menghasilkan prakiraan yang andal; UI perlu membedakan data aktual dan estimasi.
 
 ## 15. Pertanyaan yang perlu diputuskan sebelum implementasi
+
+Semua sudah dijawab; lihat K4–K11 di [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md).
 
 1. Untuk QRIS manual, apakah bukti transfer wajib berupa unggahan gambar, dan berapa lama seller diberi waktu untuk memvalidasi sebelum pesanan dibatalkan?
 2. Apakah seller boleh membatalkan pesanan setelah pembayaran diterima; bagaimana proses pengembalian uang dicatat?

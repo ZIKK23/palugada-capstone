@@ -4,8 +4,38 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
-## 2026-11-25 — Perbaikan temuan UAT nonprod
+## Status saat ini (2026-11-25)
 
+| Fase | Status |
+|---|---|
+| Fase 0–2 | Selesai. Rules dan indeks aktif di nonprod, alur pengajuan sudah dicoba di browser. Menautkan UMKM lama belum dicoba. |
+| Fase 3–5 | Selesai dan lulus UAT nonprod, kecuali jasa seller dan reset password yang tidak termasuk UAT. Menu UMKM, Produk, dan Jasa lama masih ada di superadmin. Metode ambil/antar belum tampil di detail produk, dan alamat hanya dikelola di keranjang. |
+| Fase 6–7 | Alur utama lulus UAT nonprod. Belum ada: dasar perhitungan estimasi 14 hari, tanggal dan referensi pembelian, koreksi pengeluaran manual, dan dashboard ringkasan `/toko`. |
+| Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. |
+| Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Scheduler, paginasi katalog, dan rilis prod belum. |
+
+Semua kode ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
+
+**Yang masih perlu dilakukan**
+
+1. Ganti password akun admin lama di prod, karena pernah terkirim ke browser. Belum ada catatan bahwa ini sudah dilakukan.
+2. Pasang scheduler untuk `GET /api/maintenance/expire-orders`. Pesanan tunai belum punya tenggat otomatis.
+3. Tautkan UMKM lama ke pemiliknya, lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
+4. Tambahkan paginasi query katalog. Daftar pesanan masih dibatasi 50 terbaru.
+5. Isi bagian Fase 6–7 yang belum ada.
+6. Tegaskan hosting (K2), lalu rilis prod: backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis.
+7. Uji login Google, persetujuan pengajuan ber-area, jasa seller, reset password, kategori, dan SEO di nonprod.
+
+---
+
+## 2026-11-25 — Perapian dokumentasi
+
+- Status, plan, keterlacakan kebutuhan, README, ringkasan project, dan panduan agent disesuaikan dengan kode di `87ed71a`. Empat dokumen asesmen 12 November ditandai sebagai catatan historis.
+
+## 2026-11-25 — Perbaikan temuan UAT nonprod (`87ed71a`)
+
+- Rules dan 9 indeks di-deploy ke `palugada-nonprod` untuk pertama kali. Rules di-deploy ulang setelah Area ditambahkan.
+- UAT nonprod bagian A dikerjakan pemilik dan bagian B–G dijalankan di browser. Tiga belas temuan diperbaiki dan diuji ulang.
 - Seller tidak bisa membeli produk tokonya sendiri. Server menolak di keranjang, tinjauan, dan checkout.
 - Daftar dan detail pesanan seller menampilkan nama pembeli dari kontak toko. Daftar pesanan tetap tampil saat detail ditolak.
 - Mutasi stok menampilkan nama barang. Mutasi dan buku besar menampilkan nomor pesanan atau pembelian beserta tautannya.
@@ -13,7 +43,8 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 - Formulir pengajuan dan Setting Toko menambah pilihan Area wajib dari tujuh area katalog. Area tersalin ke toko baru saat pengajuan disetujui. Rules memvalidasi pilihan ini dan sudah di-deploy ke `palugada-nonprod`. Filter katalog memakai label Area.
 - Pembatalan, penyelesaian, validasi QRIS, pencatatan tunai, dan refund meminta konfirmasi. Baris promo menampilkan nilai, periode, dan produk.
 - Tampilan ponsel: daftar seller, navigasi toko, dan bintang ulasan. Tombol utama di `/toko` tidak lagi transparan.
-- Hasil UAT ada di `docs/uat-nonprod.md`.
+- 98 tes lulus (49 rules, 43 server, 6 unit). TypeScript dan build lulus.
+- Hasil UAT ada di [docs/uat-nonprod.md](docs/uat-nonprod.md).
 
 ## 2026-11-20 — Landing page, checkout, dan demo Ojek
 
@@ -23,7 +54,7 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 - Seed berulang menambahkan toko, kategori, produk, jasa, dan Ojek demo tanpa mengubah dokumen yang sudah ada. Auth dan Firestore Emulator mendukung demo buyer, seller, dan admin pada proyek `demo-palugada`.
 - Login Firebase memakai endpoint Edge dan cookie HttpOnly. Konfigurasi hosting membaca rahasia dari Doppler. Tombol profil dan formulir akun mendapat perbaikan kontras.
 - Build Next.js, 93 tes dengan Firebase Emulator, dan satu tes tautan Ojek lulus. Skenario browser mencakup checkout tunai, unggah bukti QRIS, dan verifikasi pembayaran oleh seller.
-- Seed cloud dan UAT nonprod menunggu service account Firebase `palugada-nonprod`. Data demo lokal berisi 13 dokumen yang diverifikasi melalui seed ulang.
+- Saat itu seed cloud dan UAT nonprod menunggu service account Firebase `palugada-nonprod`. Data demo lokal berisi 13 dokumen yang diverifikasi melalui seed ulang.
 
 ## 2026-11-20 — Storefront buyer dan alur marketplace lokal
 
@@ -31,9 +62,9 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 - Fase 4–5 menambahkan keranjang, checkout atomik per toko, ongkir tetap, QRIS, penjualan, refund manual, promo per pesanan, dan kontak buyer/vendor dengan riwayat pesanan.
 - Fase 6–7 menambahkan mutasi stok, stok minimum, pembelian bahan, estimasi penjualan 14 hari, buku besar, arus kas, dan harga modal privat.
 - Fase 8 menambahkan Marketplace & Ojek pada shell admin PALUGADA, direktori publik, metrik agregat 7/30/90 hari, dan audit moderasi ulasan.
-- Baseline Fase 3 `6bb7055` dan perbaikan privasi bundel `6f9d8b1` terverifikasi di `main`. Implementasi Fase 4–8 berada di branch lokal `feat/execute-marketplace-plan`.
+- Baseline Fase 3 `6bb7055` dan perbaikan privasi bundel `6f9d8b1` terverifikasi di `main`. Implementasi Fase 4–8 dikerjakan di branch `feat/execute-marketplace-plan`, lalu masuk `main` lewat `af289bb` dan `c80195f`.
 - Verifikasi lokal mencakup 91 tes Firestore/Auth Emulator, build Next.js, pemeriksaan TypeScript, dan smoke test 11 rute. Beranda diperiksa pada 1440 px. Beranda, katalog, detail produk, dan keranjang juga diperiksa pada 390 px tanpa overflow horizontal.
-- Fase 9 masih membutuhkan service account nonprod, rules dan indeks aktif, UAT dengan akun seller, scheduler tenggat, serta pemetaan pemilik untuk pengalihan menu katalog lama.
+- Saat itu Fase 9 masih membutuhkan service account nonprod, rules dan indeks aktif, UAT dengan akun seller, scheduler tenggat, serta pemetaan pemilik untuk pengalihan menu katalog lama.
 
 ## 2026-11-20 — Fase 3 Toko Saya
 
@@ -49,19 +80,9 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 - Menambah pengecualian Git untuk folder `Laporan` tanpa membedakan kapitalisasi. Proposal, laporan Word/PDF, environment aktual, dan observasi lokal tetap di luar tracking.
 - Batas verifikasi: credential server belum ditemukan; rules/indeks aktif dan UAT belum diperiksa; akses push/PR terminal belum tersedia. Tidak ada perubahan kode aplikasi.
 
-## Status saat ini (2026-11-11)
-
-| Fase | Status |
-|---|---|
-| Fase 0 — Fondasi lingkungan | ✅ Selesai |
-| Fase 1 — Role, kepemilikan, Rules dasar | ✅ Kode & tes selesai, **Rules belum di-deploy** ke nonprod/prod |
-| Fase 2 — Pengajuan seller | ✅ Kode & tes selesai, **Rules belum di-deploy**, alur UI belum dicoba di browser |
-
-Keputusan yang sudah dijawab: **K1** logo pengajuan disimpan Base64 WebP (bukti bayar QRIS diputuskan ulang di Fase 4), **K2** Vercel, **K3** superadmin menautkan UMKM lama saat menyetujui pengajuan, **K12** boleh library tes, dan **satu seller hanya boleh punya satu toko**.
-
 ---
 
-## Fase 2 — Pengajuan seller
+## 2026-11-11 — Fase 2: Pengajuan seller
 
 **Keputusan:** logo Base64 (K1); superadmin memilih apakah pengajuan yang ditolak boleh diajukan ulang; toko baru dari pengajuan langsung aktif.
 
@@ -89,7 +110,7 @@ Keputusan yang sudah dijawab: **K1** logo pengajuan disimpan Base64 WebP (bukti 
 
 ---
 
-## Fase 1 — Role, kepemilikan, dan Rules dasar
+## 2026-11-11 — Fase 1: Role, kepemilikan, dan Rules dasar
 
 ### Satu seller satu toko (`368ede0`)
 - Akses seller ke toko/produk/jasa wajib cocok dengan **dua** hal: `bisnis.owner_uid` dan claim `business_id` (satu nilai). Toko kedua yang tidak sengaja tertaut tetap tidak bisa dikelola.
@@ -144,7 +165,7 @@ Keputusan yang sudah dijawab: **K1** logo pengajuan disimpan Base64 WebP (bukti 
 
 ---
 
-## Fase 0 — Fondasi lingkungan
+## 2026-11-11 — Fase 0: Fondasi lingkungan
 
 ### Kerangka admin SDK (`824d2c5`, `90ad4cb`)
 - [lib/server/admin.ts](lib/server/admin.ts) menyalakan `firebase-admin`. Kredensialnya dibaca dari file env yang sama dengan pilihan `FIREBASE_ENV` di `next.config.ts` (`FIREBASE_SERVICE_ACCOUNT_PATH`), atau dari `FIREBASE_SERVICE_ACCOUNT_JSON` di hosting (Vercel).
@@ -164,12 +185,3 @@ Keputusan yang sudah dijawab: **K1** logo pengajuan disimpan Base64 WebP (bukti 
 ### Commit awal (`3ab110a`)
 - Struktur `app/` dirapikan per fungsi: `(public)` halaman publik, `(akun)` login/register/profile, `(dashboard)` panel admin, `styles/` CSS tema. URL tidak berubah, dan CSS dashboard admin identik dengan sebelumnya (dibuktikan dengan perbandingan hasil build).
 - Kredensial prod dihapus **sebelum** commit pertama, jadi tidak ada di riwayat git: `lib/seedAdmin.ts` (password admin, dulu terkirim ke browser semua pengunjung halaman login), `testAuth.mjs`, `testLogin.mjs`, `scripts/clear-analytics.mjs`.
-
----
-
-## Yang masih perlu dilakukan
-
-1. **Deploy Rules ke nonprod**: jalankan `firebase login`, lalu `firebase deploy --only firestore:rules`.
-2. **Ganti password akun admin lama di prod**, karena password itu pernah terkirim ke browser.
-3. **Coba alur Fase 2 di browser** (setelah Rules di-deploy ke nonprod): ajukan dari akun pelanggan, setujui/tolak dari superadmin, cek Toko Saya.
-4. **Jawab K4** (seller mengelola jasa?) untuk mulai Fase 3.

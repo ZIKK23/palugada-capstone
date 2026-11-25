@@ -7,11 +7,11 @@
 
 ## 📌 Tentang Proyek
 
-**Nama Proyek:** PALUGADA — Katalog UMKM & Jasa Banjarsari  
-**Deskripsi:** Platform e-commerce / katalog digital untuk UMKM dan pelaku jasa di Kelurahan Banjarsari.  
+**Nama Proyek:** PALUGADA — Marketplace UMKM & Jasa Banjarsari  
+**Deskripsi:** Marketplace untuk UMKM dan pelaku jasa di Kelurahan Banjarsari.  
 **Referensi UI:** Folder `UI Katalog v1/` (HTML prototype sudah ada di `index.html`)  
 **Framework:** Next.js (App Router)  
-**Database:** Firebase (Firestore + Storage + Auth)
+**Database:** Firebase (Firestore + Auth; gambar disimpan Base64 di Firestore)
 
 ---
 
@@ -90,29 +90,27 @@ body, p, span, input, button {
 
 ```
 /
-├── app/                        # App Router Next.js
-│   ├── layout.tsx              # Root layout (font, metadata global)
-│   ├── page.tsx                # Halaman utama / Home
-│   ├── katalog/
-│   │   └── page.tsx            # Halaman katalog produk
-│   ├── produk/
-│   │   └── [id]/page.tsx       # Detail produk
-│   ├── toko/
-│   │   └── [id]/page.tsx       # Profil toko / pelaku usaha
-│   └── admin/
-│       ├── layout.tsx          # Admin layout (sidebar)
-│       ├── page.tsx            # Dashboard admin
-│       ├── produk/page.tsx     # Manajemen produk
-│       └── toko/page.tsx       # Manajemen toko
-├── components/                 # Komponen reusable
-│   ├── ui/                     # Komponen UI dasar
+├── app/
+│   ├── layout.tsx              # Root layout (font, metadata global, AuthProvider)
+│   ├── styles/                 # CSS tema public dan dashboard
+│   ├── (public)/               # Beranda, katalog, detail, bisnis, ojek, keranjang, pesanan
+│   ├── (akun)/                 # Login, register, profile
+│   ├── (dashboard)/
+│   │   ├── admin/              # Panel superadmin
+│   │   └── toko/               # Toko Saya (seller)
+│   └── api/                    # account, catalog, marketplace, seller, admin, maintenance
+├── components/
+│   ├── marketplace/            # Komponen storefront dan pesanan
 │   └── shared/                 # Komponen yang dipakai di banyak halaman
+├── context/                    # AuthContext, FavoritesContext
 ├── lib/
-│   ├── firestore/client.ts    # Klien data melalui API Edge
-│   └── firestore/              # Helper functions Firestore
-├── public/                     # Asset statis
-└── styles/
-    └── globals.css             # CSS global + design tokens
+│   ├── account/, edge/         # Sesi akun dan endpoint Edge
+│   ├── firestore/              # Akses data katalog
+│   ├── marketplace/            # Area, promo, Ojek, kontrak
+│   └── server/                 # Logika server (firebase-admin)
+├── scripts/                    # Migrasi, seed demo, pembersih emulator
+├── tests/                      # rules, server, unit
+└── public/                     # Asset statis
 ```
 
 ---
@@ -123,9 +121,8 @@ body, p, span, input, button {
 
 | Layanan          | Kegunaan                                |
 |------------------|-----------------------------------------|
-| Firestore        | Database utama (produk, toko, kategori) |
-| Firebase Storage | Upload foto produk dan toko             |
-| Firebase Auth    | Autentikasi admin / pemilik toko        |
+| Firestore        | Database utama                          |
+| Firebase Auth    | Akun pelanggan, seller, dan superadmin  |
 
 ### Konfigurasi Firebase
 
@@ -137,17 +134,17 @@ Untuk hosting, gunakan konfigurasi Doppler dan variabel runtime server pada [pan
 
 ## 📄 Halaman & Screens (Referensi UI Katalog v1)
 
-Berikut adalah daftar halaman yang sudah ada prototipenya di folder `screens/`:
+Prototipe awal ada di folder `UI Katalog v1/screens/`. Tampilan storefront sekarang mengikuti Capstone-Banjarsari `59ae9f3`.
 
 | File Prototype           | Halaman di Next.js         | Keterangan                         |
 |--------------------------|----------------------------|------------------------------------|
-| `screens/home.jsx`       | `app/page.tsx`             | Landing page + hero + produk unggulan |
-| `screens/catalog.jsx`    | `app/katalog/page.tsx`     | Grid produk + filter + search      |
-| `screens/details.jsx`    | `app/produk/[id]/page.tsx` | Detail produk lengkap              |
-| `screens/business.jsx`   | `app/toko/[id]/page.tsx`   | Profil toko / UMKM                 |
-| `screens/admin-dashboard.jsx` | `app/admin/page.tsx`  | Dashboard statistik admin          |
-| `screens/admin-master.jsx`    | `app/admin/produk/page.tsx` | Tabel manajemen produk          |
-| `screens/admin-edit.jsx`      | `app/admin/produk/[id]/page.tsx` | Form edit / tambah produk   |
+| `screens/home.jsx`       | `app/(public)/page.tsx`    | Beranda                            |
+| `screens/catalog.jsx`    | `app/(public)/katalog/page.tsx` | Katalog + filter + search     |
+| `screens/details.jsx`    | `app/(public)/produk/[id]/`, `app/(public)/layanan/[id]/` | Detail |
+| `screens/business.jsx`   | `app/(public)/bisnis/[id]/` | Profil UMKM                       |
+| `screens/admin-dashboard.jsx` | `app/(dashboard)/admin/page.tsx` | Dashboard superadmin    |
+| `screens/admin-master.jsx`    | `app/(dashboard)/admin/produk/page.tsx` | Tabel produk     |
+| `screens/admin-edit.jsx`      | `app/(dashboard)/admin/produk/[id]/edit/page.tsx` | Form produk |
 
 > Selalu jadikan file di `screens/` sebagai referensi visual utama saat membangun halaman.
 
@@ -170,9 +167,9 @@ Ada **dua tema terpisah**, masing-masing punya file CSS sendiri di `app/styles/`
 
 | Folder Route Group | Isi | Tema (class) | File CSS yang Boleh Diubah |
 |--------------------|-----|--------------|----------------------------|
-| `app/(public)/`    | Home, katalog, produk, layanan, bisnis (pakai Navbar + Footer) | `.davy-theme` | `app/styles/theme-public.css`, `app/styles/public-responsive.css` |
+| `app/(public)/`    | Beranda, katalog, detail, bisnis, ojek, keranjang, pesanan (BuyerNav + Footer) | `.davy-theme` | `app/styles/theme-public.css`, `app/styles/public-responsive.css` |
 | `app/(akun)/`      | Login, register, profile | `.theo-theme` | `app/styles/theme-dashboard.css` |
-| `app/(dashboard)/` | Panel admin (nanti juga Toko Saya) | `.theo-theme` | `app/styles/theme-dashboard.css` |
+| `app/(dashboard)/` | Panel superadmin dan Toko Saya | `.theo-theme` | `app/styles/theme-dashboard.css` |
 
 `app/globals.css` hanya mengimpor kedua file tema (urutan: dashboard dulu, lalu public). Jangan isi aturan di sana.
 
@@ -220,7 +217,7 @@ Ada **dua tema terpisah**, masing-masing punya file CSS sendiri di `app/styles/`
   ```
 
 ### 3. Firebase / Data Fetching
-- Semua operasi Firestore dibungkus dalam fungsi helper di `lib/firestore/`
+- Operasi Firestore dari browser dibungkus di `lib/firestore/`; operasi sensitif lewat `app/api` dan `lib/server/`
 - Gunakan **Server Components** Next.js untuk fetching data yang tidak butuh interaktivitas
 - Gunakan **Client Components** (`'use client'`) hanya jika perlu state atau event handler
 - Jangan expose Firebase config di client-side yang tidak perlu
@@ -229,7 +226,7 @@ Ada **dua tema terpisah**, masing-masing punya file CSS sendiri di `app/styles/`
 - **File:** `kebab-case` untuk file CSS, `PascalCase` untuk komponen
 - **Variable/fungsi:** `camelCase`
 - **Konstanta:** `UPPER_SNAKE_CASE`
-- **Koleksi Firestore:** `camelCase` (misal: `produk`, `kategoris`, `pelakuUsaha`)
+- **Koleksi Firestore:** `snake_case`, mengikuti yang sudah ada (misal: `produk`, `seller_applications`, `stock_movements`)
 
 ---
 
@@ -237,48 +234,13 @@ Ada **dua tema terpisah**, masing-masing punya file CSS sendiri di `app/styles/`
 
 > ⚠️ Bagian ini wajib diisi/dikonfirmasi sebelum develop setiap fitur baru.
 
-### Koleksi: `produk`
-> *(Akan dikonfirmasi dengan user sebelum implementasi)*
+### Koleksi katalog: `produk`, `jasa`, `bisnis`, `kategori`
 
-```
-produk/{produkId}
-├── nama          : string
-├── deskripsi     : string
-├── harga         : number
-├── kategori      : string (ref ke koleksi kategori)
-├── tokoId        : string (ref ke koleksi toko)
-├── fotoUrls      : string[]
-├── status        : 'aktif' | 'nonaktif'
-├── createdAt     : Timestamp
-└── updatedAt     : Timestamp
-```
+Field lengkap ada di `lib/firestore/types.ts`. Relasi: `produk` dan `jasa` ke `bisnis` lewat `business_id`, dan ke `kategori` lewat `category_id`. Pengunjung hanya membaca yang `is_active`.
 
-### Koleksi: `toko`
-> *(Akan dikonfirmasi dengan user sebelum implementasi)*
+### Koleksi marketplace
 
-```
-toko/{tokoId}
-├── nama          : string
-├── pemilik       : string
-├── deskripsi     : string
-├── kategori      : string
-├── alamat        : string
-├── noWA          : string
-├── fotoUrl       : string
-├── status        : 'aktif' | 'nonaktif'
-├── createdAt     : Timestamp
-└── updatedAt     : Timestamp
-```
-
-### Koleksi: `kategori`
-> *(Akan dikonfirmasi dengan user sebelum implementasi)*
-
-```
-kategori/{kategoriId}
-├── nama          : string
-├── slug          : string
-└── icon          : string
-```
+Daftar koleksi dan siapa yang boleh menulis ada di `PLAN_EKSEKUSI_PRD.md` bagian 4; tipe datanya di `lib/marketplace/contracts.ts`. Pesanan, stok, pembelian, jurnal, promo, kontak, dan Ojek HANYA ditulis server.
 
 ### Koleksi: `users`
 ```
@@ -309,7 +271,7 @@ Lihat `agent.md` di root untuk field lengkap. Keputusan pengajuan dan `audit_log
 | 2026-06-30 | `next`                      | 16.2.9   | Framework utama (App Router)              |
 | 2026-06-30 | `react` + `react-dom`       | 19.2.4   | UI library                                |
 | 2026-06-30 | `typescript`                | ^5       | Type safety                               |
-| 2026-06-30 | `firebase`                  | ^12.15.0 | Backend: Firestore, Auth, Storage         |
+| 2026-06-30 | `firebase`                  | ^12.15.0 | Sekarang hanya untuk tes Rules           |
 | 2026-06-30 | `eslint` + `eslint-config-next` | ^9 / 16.2.9 | Linting                          |
 | 2026-06-30 | `Plus Jakarta Sans` (font)  | -        | Font body (via next/font/google)          |
 | 2026-06-30 | `JetBrains Mono` (font)     | -        | Font heading (via next/font/google)       |
@@ -319,20 +281,18 @@ Lihat `agent.md` di root untuk field lengkap. Keputusan pengajuan dan `audit_log
 
 ---
 
-## 🗂️ File Baru yang Sudah Dibuat
+## 🗂️ Berkas Penting
+
+Struktur dan cara kerja tiap fitur ada di `RINGKASAN_PROJECT.md`.
 
 | File | Keterangan |
 |---|---|
-| `app/globals.css` | Design system dengan color palette PALUGADA (hijau) |
-| `app/layout.tsx` | Root layout: font JetBrains Mono + Plus Jakarta Sans + AuthProvider |
-| `app/page.tsx` + `page.module.css` | Homepage publik |
-| `app/login/page.tsx` + `login.module.css` | Halaman login (path: `/login`) |
-| `app/register/page.tsx` + `register.module.css` | Halaman registrasi (path: `/register`) |
-| `app/profile/page.tsx` + `profile.module.css` | Halaman profil pengguna (path: `/profile`) |
-| `app/admin/layout.tsx` + `admin.module.css` | Admin layout dengan sidebar + auth guard |
-| `app/admin/page.tsx` + `dashboard.module.css` | Admin dashboard (kosong) |
-| `context/AuthContext.tsx` | React Context: user state + role dari Firestore |
-| `lib/auth.ts` | Helper: `updateUserDocument()`, `getUserDocument()` |
+| `app/globals.css` + `app/styles/` | Design system; `globals.css` hanya mengimpor file tema |
+| `context/AuthContext.tsx` | Sesi dan role dari endpoint akun |
+| `lib/server/session.ts` | Verifikasi sesi dan role di endpoint server |
+| `lib/server/marketplace.ts`, `lib/server/orders.ts` | Keranjang, checkout, dan pesanan |
+| `lib/server/seller-workspace.ts` | Produk, jasa, dan setting toko |
+| `lib/marketplace/areas.ts` | Pilihan area; harus sama dengan `firestore.rules` |
 
 ## 🔐 Firestore Rules — sumbernya `firestore.rules` di repo
 
@@ -392,16 +352,16 @@ Lihat `agent.md` di root untuk field lengkap. Keputusan pengajuan dan `audit_log
 
 ---
 
-*Dokumen ini diperbarui terakhir: 2026-07-13*  
+*Dokumen ini diperbarui terakhir: 2026-11-25*  
 *Jika ada perubahan requirement atau design, update dokumen ini juga.*
 
-## Fase 3 ? Kontrak disetujui 12 November 2026
+## Fase 3 — Kontrak disetujui 12 November 2026
 
 - Seller mengelola produk dan jasa sendiri (tanpa checkout jasa), melalui `/api/seller/produk`, `/api/seller/jasa`, `/api/seller/settings`.
 - Ownership diturunkan dari `users.business_id` dan diverifikasi terhadap `bisnis.owner_uid`, termasuk pemeriksaan ulang dalam transaksi. Role seller diperiksa di server.
-- `produk`: tambah `stock_available`, `stock_reserved`, `min_stock`, `cost_price` (number nonnegatif; stok/batas minimum bilangan bulat). Stok awal diterima server saat create, reserved selalu 0; patch produk tidak menerima perubahan saldo. Saldo, harga modal dan batas minimum tidak boleh ditulis langsung dari browser.
-- `bisnis`: `email`, `payment_cash`, `payment_qris`, `qris_image_url`, `fulfillment_pickup`, `fulfillment_delivery`. Seller mengubah setting sensitif melalui server agar audit tidak dilewati. Minimal satu metode pembayaran dan satu pemenuhan; QRIS aktif mensyaratkan gambar.
+- `produk`: tambah `stock_available`, `stock_reserved`, `min_stock` (bilangan bulat nonnegatif). Harga modal `cost_price` disimpan privat di `produk/{id}/internal/finance`. Stok awal diterima server saat create, reserved selalu 0; patch produk tidak menerima perubahan saldo. Saldo, harga modal dan batas minimum tidak boleh ditulis langsung dari browser.
+- `bisnis`: `email`, `area_name`, `payment_cash`, `payment_qris`, `qris_image_url`, `fulfillment_pickup`, `fulfillment_delivery`, `delivery_fee`. Seller mengubah setting sensitif melalui server agar audit tidak dilewati. Minimal satu metode pembayaran dan satu pemenuhan; QRIS aktif mensyaratkan gambar.
 - Gambar logo/foto Base64 dibatasi 400.000 karakter; QRIS di UI maksimal 280 KB dan disimpan utuh. Audit menyimpan metadata perubahan gambar, bukan salinan gambar yang dapat memperbesar dokumen.
 - Perubahan dilakukan dalam transaksi bersama `audit_logs` (before/after, changed_fields, actor_uid, business_id, target, waktu). Produk dengan saldo dinonaktifkan, bukan dihapus dari browser.
 - UI Toko Saya menambahkan panel produk/jasa/settings dan reset password melalui Firebase Auth. Tidak ada library aplikasi baru.
-- Rules sumber berubah secara lokal; deployment, data produksi dan push GitHub tidak dilakukan.
+- Rules dan indeks aktif di nonprod sejak 25 November 2026. Prod belum disentuh.

@@ -1,5 +1,7 @@
 # Asesmen repository
 
+> **Catatan historis.** Isi dokumen ini menggambarkan kondisi 12 November 2026 dan tidak diperbarui. Kondisi terkini ada di [status eksekusi](execution-status.md).
+
 Tanggal asesmen: 12 November 2026. Baseline kode: `4b80be9c6ad81831d1c987e574732e34cb3a1c12`; branch kerja `docs/initial-project-assessment`.
 
 ## Lokasi, identitas dan kondisi Git

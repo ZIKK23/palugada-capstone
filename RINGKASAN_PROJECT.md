@@ -1,42 +1,34 @@
-# Ringkasan Project — PALUGADA (Katalog UMKM & Jasa Banjarsari)
+# Ringkasan Project — PALUGADA (Marketplace UMKM & Jasa Banjarsari)
 
-> Dibuat 2026-11-11 dari hasil baca kode. Kalau kode berubah, file ini bisa ketinggalan.
+> Diperbarui 25 November 2026 dari kode `87ed71a`. Kalau kode berubah, file ini bisa ketinggalan.
 
 ## 1. Ini project apa?
 
-**PALUGADA** adalah katalog digital UMKM dan penyedia jasa di Kelurahan Banjarsari.
-Walaupun nama foldernya "Ecommerce", **tidak ada keranjang, checkout, atau pembayaran**.
-Alurnya: pengunjung lihat produk/jasa → klik tombol **WhatsApp** atau **link marketplace** → transaksi terjadi di luar website.
-
-Ada dua sisi:
+**PALUGADA** adalah marketplace UMKM dan penyedia jasa di Kelurahan Banjarsari.
+Produk bisa dibeli lewat keranjang dan checkout, dengan pesanan terpisah per toko dan pembayaran tunai atau QRIS manual.
+Tombol **WhatsApp** dan **link marketplace** tetap ada. Jasa dan Ojek hanya dihubungi lewat WhatsApp.
 
 | Sisi | Siapa | Isi |
 |---|---|---|
-| **Publik** | Pengunjung / pelanggan | Home, katalog + filter, detail produk/jasa, profil UMKM, favorit, ulasan |
-| **Admin** | Pengelola kelurahan | Dashboard analitik, CRUD UMKM/produk/jasa/kategori, import Excel, moderasi ulasan, SEO |
+| **Publik** | Pengunjung / pelanggan | Beranda, katalog dan filter, detail, profil UMKM, favorit, ulasan, Ojek, keranjang, pesanan |
+| **Seller** | Pemilik satu toko yang disetujui | Toko Saya: produk, jasa, setting, penjualan, promo, kontak, inventaris, keuangan |
+| **Superadmin** | Pengelola kelurahan | Dashboard, pengajuan seller, Marketplace & Ojek, kategori, ulasan, SEO, dan menu lama UMKM/produk/jasa |
 
 ## 2. Tech stack
 
 | Bagian | Yang dipakai |
 |---|---|
 | Framework | Next.js 16.2.9 (App Router) + React 19 + TypeScript |
-| Database | Firebase Firestore (diakses langsung dari client SDK, **tidak ada API route / backend sendiri**) |
-| Login | Firebase Auth (email+password dan Google) |
-| Styling | CSS biasa + CSS Modules (`*.module.css`) + banyak inline style. **Tanpa Tailwind** |
-| Ikon | `lucide-react` (admin) dan `components/shared/Icons.tsx` (publik) |
+| Database | Firebase Firestore |
+| Backend | Route Handler di `app/api`: endpoint Edge untuk akun dan data katalog, endpoint Node.js dengan `firebase-admin` untuk operasi sensitif |
+| Login | Firebase Auth (email+password dan Google) lewat endpoint Edge dan cookie HttpOnly |
+| Styling | CSS biasa + CSS Modules (`*.module.css`) + inline style. **Tanpa Tailwind** |
+| Ikon | `lucide-react` dan `components/shared/Icons.tsx` |
 | Excel | `xlsx` untuk import massal |
 | Peta | Leaflet + OpenStreetMap, dimuat lewat CDN unpkg saat runtime (bukan dari npm) |
+| Tes | Vitest + Firebase Emulator |
 
-Menjalankan:
-
-```bash
-npm install
-npm run dev
-```
-
-Isi `NEXT_PUBLIC_FIREBASE_PROJECT_ID` dan `NEXT_PUBLIC_SITE_URL` sesuai [.env.example](.env.example).
-Simpan `FIREBASE_API_KEY` di `.env.local` untuk pengembangan atau di Doppler untuk hosting.
-Lihat [konfigurasi Firebase](README.md#konfigurasi-firebase) untuk akses akun dan konfigurasi hosting.
+Cara menjalankan, konfigurasi, dan tes ada di [README.md](README.md).
 
 ## 3. Struktur folder
 
@@ -46,125 +38,131 @@ app/
 ├── globals.css             Mengimpor styles/theme-dashboard.css + styles/theme-public.css
 ├── styles/                 CSS tema (theme-public, theme-dashboard, public-responsive)
 ├── (public)/               ← SISI PUBLIK (tema .davy-theme)
-│   ├── layout.tsx          Navbar + Footer + FavoritesProvider
-│   ├── page.tsx            Home
+│   ├── layout.tsx          BuyerNav + Footer + FavoritesProvider
+│   ├── page.tsx            Beranda
 │   ├── katalog/            Katalog produk & jasa
-│   ├── produk/[id]/        Detail produk
-│   ├── layanan/[id]/       Detail jasa
-│   └── bisnis/, bisnis/[id]/   Daftar & profil UMKM
+│   ├── produk/[id]/, layanan/[id]/   Detail
+│   ├── bisnis/, bisnis/[id]/         Daftar & profil UMKM
+│   ├── ojek/               Direktori Ojek
+│   ├── keranjang/          Keranjang, alamat, dan checkout
+│   └── pesanan/            Pesanan Saya
 ├── (akun)/                 ← login/ register/ profile/ (tema .theo-theme)
-└── (dashboard)/            ← PANEL (tema .theo-theme)
-    └── admin/
-        ├── layout.tsx      Sidebar + penjaga akses admin
-        ├── page.tsx        Dashboard analitik
-        ├── umkm/ produk/ jasa/     list, tambah, [id]/edit, import
-        ├── kategori/               list, tambah, [id]/edit
-        ├── ulasan/                 moderasi ulasan
-        └── seo/                    edit meta tag per produk/jasa
+├── (dashboard)/            ← PANEL (tema .theo-theme)
+│   ├── admin/              Superadmin: pengajuan, marketplace, umkm, produk, jasa, kategori, ulasan, seo
+│   └── toko/               Seller: produk/jasa/setting, penjualan, promo, kontak, inventaris, keuangan
+└── api/                    account, catalog, marketplace, seller, admin, maintenance
 
-components/shared/          Komponen publik (Navbar, CatalogContainer, ReviewSection, peta, kartu)
+components/marketplace/     BuyerNav, BuyerCatalog, BuyerDetail, OrderWorkspace
+components/shared/          Footer, AddToCart, ReviewSection, peta, kartu di profil UMKM
 context/                    AuthContext, FavoritesContext
 lib/
-├── firestore/client.ts    Klien data Firestore lewat endpoint Edge
+├── account/, edge/         Sesi akun di browser dan endpoint Edge (cookie, rahasia Doppler)
+├── firestore/              Akses data katalog dari browser dan server
+├── marketplace/            Area, katalog buyer, promo, Ojek, tipe kontrak, klien API
+├── server/                 Logika server: pesanan, stok, jurnal, kontak, promo, toko, pengajuan
 ├── auth.ts                 Helper dokumen users/{uid}
-├── imageUtils.ts           Kompres gambar → WebP Base64
-├── storage.ts              Upload ke Firebase Storage (TIDAK dipakai)
-└── firestore/              Semua akses data (lihat bagian 5)
-public/                     Logo + 3 template Excel untuk import
+└── imageUtils.ts           Kompres gambar → WebP Base64
+scripts/                    Migrasi Fase 1, seed demo, pembersih emulator
+tests/                      rules/, server/, unit/
+public/                     Logo, ilustrasi, dan template Excel untuk import
 UI Katalog v1/              Prototype HTML/JSX lama, hanya referensi desain
-(skrip bantu lama berisi kredensial sudah dihapus 2026-11-11)
 ```
 
 `(public)`, `(akun)`, dan `(dashboard)` adalah **route group** Next.js: nama dalam kurung tidak muncul di URL.
-Kelihatannya nama dua developer yang membagi kerja; masing-masing punya CSS global sendiri
-(`styles/theme-public.css` vs `styles/theme-dashboard.css`) dan `app/agent.md` melarang mengedit CSS milik tema lain.
+Ada dua CSS tema (`styles/theme-public.css` dan `styles/theme-dashboard.css`); `app/agent.md` melarang mengubah CSS tema lain.
 
 ## 4. Peta URL
 
-| URL | File | Catatan |
-|---|---|---|
-| `/` | `app/(public)/page.tsx` | Hero, statistik, produk/jasa unggulan, terfavorit |
-| `/katalog?type=product\|service&search=...&category=...` | `app/(public)/katalog/page.tsx` | Filter dilakukan di browser oleh `CatalogContainer` |
-| `/produk/[id]` | `app/(public)/produk/[id]/` | `page.tsx` (server, metadata SEO) + `ProductDetailClient.tsx` |
-| `/layanan/[id]` | `app/(public)/layanan/[id]/` | Sama, untuk jasa |
-| `/bisnis`, `/bisnis/[id]` | `app/(public)/bisnis/` | Daftar & profil UMKM + peta lokasi |
-| `/login`, `/register`, `/profile` | `app/(akun)/...` | |
-| `/admin` dan turunannya | `app/(dashboard)/admin/...` | Hanya role `superadmin` |
+| URL | Catatan |
+|---|---|
+| `/` | Beranda |
+| `/katalog?type=product\|service&search=...&category=...` | Filter di browser oleh `BuyerCatalog` |
+| `/produk/[id]`, `/layanan/[id]` | Metadata SEO di server, isi dari `BuyerDetail` |
+| `/bisnis`, `/bisnis/[id]` | Daftar & profil UMKM + peta lokasi |
+| `/ojek` | Kontak Ojek lewat WhatsApp |
+| `/keranjang`, `/pesanan` | Wajib login |
+| `/login`, `/register`, `/profile` | Profil memuat **Mulai Berjualan** |
+| `/toko`, `/toko/{penjualan,promo,kontak,inventaris,keuangan}` | Hanya role `seller` |
+| `/admin` dan turunannya | Hanya role `superadmin` |
 
 ## 5. Data (Firestore)
 
-Tipe lengkapnya ada di [lib/firestore/types.ts](lib/firestore/types.ts).
+Tipe katalog ada di [lib/firestore/types.ts](lib/firestore/types.ts), kontrak marketplace di [lib/marketplace/contracts.ts](lib/marketplace/contracts.ts). Daftar koleksi lengkap ada di [plan bagian 4](PLAN_EKSEKUSI_PRD.md#4-model-data).
 
 | Koleksi | Isi | Field penting |
 |---|---|---|
-| `bisnis` | UMKM / penyedia jasa | `business_name`, `business_phone`, `area_name`, `latitude`, `longitude`, `business_logo_url`, `is_active` |
-| `produk` | Produk | `business_id`, `category_id`, `product_name`, `product_price`, `whatsapp_number`, `marketplace`, `thumbnail_url`, `like_count`, `clickCount`, `seo{}` |
-| `jasa` | Jasa | seperti produk + `price_type` (FIXED / STARTING_FROM / RANGE / CONTACT_PROVIDER), `minimum_price`, `maximum_price`, `availability_type`, `is_negotiable` |
+| `bisnis` | UMKM / toko | `business_name`, `business_phone`, `area_name`, `owner_uid`, `payment_*`, `fulfillment_*`, `delivery_fee`, `is_active` |
+| `produk` | Produk | `business_id`, `category_id`, `product_name`, `product_price`, `stock_available`, `stock_reserved`, `min_stock`, `thumbnail_url`, `seo{}` |
+| `jasa` | Jasa | seperti produk tanpa stok + `price_type`, `minimum_price`, `maximum_price`, `availability_type` |
 | `kategori` | Kategori | `category_name`, `category_type` (PRODUCT / SERVICE), `icon` |
-| `users` | Profil + role | `email`, `role` (`pelanggan` / `seller` / `superadmin`), `business_id`, `displayName`, `photoURL`, `alamat`, `noTelepon` |
-| `ulasan` | Ulasan & rating | `item_id`, `item_type`, `user_id`, `rating`, `comment` |
-| `analytics_events` | Log klik/kunjungan | `session_id`, `event_type`, `product_id` / `service_id` / `business_id` |
+| `users` | Profil + role | `role` (`pelanggan` / `seller` / `superadmin`), `business_id`; subkoleksi `addresses`, `cart_items` |
+| `seller_applications` | Pengajuan seller | data usaha, `area_name`, `status`, keputusan |
+| `orders` | Satu pesanan per toko | snapshot item dan aturan toko, dua status; subkoleksi `private`, `history` |
+| `stock_movements`, `materials`, `purchases` | Stok dan pembelian | referensi ke sumbernya |
+| `ledger_entries` | Jurnal | tertaut ke pesanan atau pembelian |
+| `promos`, `contacts` | Promo dan kontak per toko | `business_id` |
+| `ojek`, `ulasan`, `analytics_events`, `audit_logs` | Ojek, ulasan, kunjungan, audit | - |
 
-Relasi: `produk` dan `jasa` → `bisnis` (lewat `business_id`) dan → `kategori` (lewat `category_id`).
+Ada **tiga jalur data**:
 
-Ada **dua jalur baca data** yang perlu dibedakan:
-
-- **Publik** → [lib/firestore/data-loader.ts](lib/firestore/data-loader.ts): `getProducts()`, `getServices()`, `getBusinesses()`, `getCategories()`, dst.
-  Hanya mengembalikan yang `is_active`. Kalau Firestore kosong atau error: daftar kosong / 404 (data palsu sudah dihapus 2026-11-11).
-- **Admin** → `produk.ts`, `jasa.ts`, `bisnis.ts`, `kategori.ts`: `getAll…`, `get…ById`, `create…`, `update…`, `delete…`.
-  Tanpa filter status, tanpa mock. Delete-nya **hapus permanen**.
+- **Publik** → [data-loader.ts](lib/firestore/data-loader.ts) dan [buyer-catalog.ts](lib/marketplace/buyer-catalog.ts). Hanya yang `is_active`.
+- **Admin lama** → `produk.ts`, `jasa.ts`, `bisnis.ts`, `kategori.ts`. Tanpa filter status, dan delete-nya **hapus permanen**. Produk yang sudah punya saldo stok ditolak Rules.
+- **Marketplace dan seller** → `app/api/{marketplace,seller,admin}` ke `lib/server/`. Role dan kepemilikan toko diperiksa di server.
 
 ## 6. Cara kerja fitur utama
 
 **Login & role** — [context/AuthContext.tsx](context/AuthContext.tsx)
-Firebase Auth menyimpan sesi; role dibaca realtime dari `users/{uid}`. Hook `useAuth()` memberi `user`, `role`, `loading`, `logout`.
-Register selalu membuat role `pelanggan`; role hanya diubah server (Rules + custom claims). Setelah login: superadmin → `/admin`, lainnya → `/`.
-Penjagaan admin ada di [app/(dashboard)/admin/layout.tsx](app/(dashboard)/admin/layout.tsx) dan sifatnya **redirect di sisi browser saja**.
+Sesi disimpan sebagai cookie HttpOnly. Browser memeriksa sesi dan role setiap 30 detik saat halaman terlihat.
+Register selalu membuat role `pelanggan`; role hanya diubah server (dokumen `users` + custom claims). Setelah login: superadmin → `/admin`, lainnya → `/`.
+Penjaga halaman `/admin` dan `/toko` adalah redirect di browser; data dijaga Rules dan pemeriksaan server.
 
-**Katalog** — [components/shared/CatalogContainer.tsx](components/shared/CatalogContainer.tsx)
-Server mengambil semua produk/jasa/UMKM/kategori sekaligus, lalu filter (kategori, wilayah, rentang harga, kata kunci) dan sort (populer / harga) dikerjakan di browser.
-Kalau URL tidak menyebut `type`, halaman menebak apakah kata kunci lebih cocok ke produk atau jasa.
+**Pengajuan seller** — [lib/server/seller-applications.ts](lib/server/seller-applications.ts)
+Pelanggan mengisi data usaha dan memilih Area. Superadmin menyetujui (toko baru atau menautkan UMKM lama) atau menolak. Satu akun satu toko.
+Pilihan Area ada di [lib/marketplace/areas.ts](lib/marketplace/areas.ts) dan harus sama dengan `firestore.rules`.
 
-**Detail produk/jasa**
-Saat halaman dibuka: `clickCount` +1 dan event `view_item` dicatat.
-Tombol WhatsApp membuka `wa.me/<nomor>` dengan pesan otomatis; tombol marketplace membuka link toko. Keduanya dicatat ke analitik.
-Di bawahnya ada peta lokasi UMKM dan bagian ulasan.
+**Katalog** — [components/marketplace/BuyerCatalog.tsx](components/marketplace/BuyerCatalog.tsx)
+Server mengambil semua produk/jasa/UMKM/kategori aktif, lalu filter dan urutan dikerjakan di browser. Kartu tampil 24 per langkah.
+
+**Checkout dan pesanan** — [lib/server/marketplace.ts](lib/server/marketplace.ts), [lib/server/orders.ts](lib/server/orders.ts)
+Harga, stok, dan promo diperiksa ulang dalam transaksi, lalu stok dicadangkan. Status bayar dan status pemenuhan terpisah. QRIS diberi 24 jam untuk mengirim bukti, lalu seller memvalidasi.
+Seller tidak bisa membeli produk tokonya sendiri.
+
+**Inventaris dan keuangan** — [lib/server/inventory.ts](lib/server/inventory.ts), [lib/server/finances.ts](lib/server/finances.ts)
+Perubahan stok dan jurnal memakai ID tetap agar tindakan berulang tidak tercatat dua kali. Harga modal disimpan privat di `produk/{id}/internal/finance`.
 
 **Favorit** — [context/FavoritesContext.tsx](context/FavoritesContext.tsx)
-Wajib login. Daftar favorit per user disimpan di **localStorage browser** (bukan Firestore); yang masuk Firestore hanya angka `like_count` di produk/jasa.
-Artinya favorit tidak ikut pindah ke perangkat lain.
+Wajib login. Daftarnya disimpan di **localStorage browser**; yang masuk Firestore hanya `like_count`. Favorit tidak ikut pindah perangkat.
 
 **Ulasan** — [lib/firestore/reviews.ts](lib/firestore/reviews.ts)
-Satu user satu ulasan per item, bisa diedit. Admin bisa menghapus dari `/admin/ulasan`.
+Satu user satu ulasan per item, bisa diedit. Superadmin menghapus lewat server dengan alasan; salinannya masuk `review_archive`.
 
 **Analitik** — [lib/firestore/analytics.ts](lib/firestore/analytics.ts)
-`trackClickEvent()` menulis ke `analytics_events` dengan `session_id` dari sessionStorage.
-Dashboard admin berlangganan realtime ke 1000 event terakhir lalu menghitung sendiri: jumlah sesi, klik WA/marketplace, produk & UMKM teratas, tren harian/bulanan. Grafiknya SVG buatan sendiri, tanpa library chart.
+`trackClickEvent()` menulis ke `analytics_events`. Dashboard admin membaca 1000 event terakhir dan memperbarui tiap 60 detik. Grafiknya SVG buatan sendiri.
 
 **Gambar** — [lib/imageUtils.ts](lib/imageUtils.ts)
-Foto dikompres di browser (maks lebar 800px, WebP 60%) lalu disimpan sebagai **string Base64 langsung di dokumen Firestore** (`thumbnail_url`, `business_logo_url`). Firebase Storage tidak dipakai.
+Foto dikompres di browser lalu disimpan sebagai **Base64 di dokumen Firestore**, termasuk logo, QRIS, dan bukti bayar. Firebase Storage tidak dipakai.
 
 **Import Excel** — `admin/{umkm,produk,jasa}/import`
-Admin unduh template dari `public/`, isi, unggah. Baris divalidasi dulu (misal nama UMKM harus sudah ada di database), ditampilkan sebagai pratinjau, baru disimpan satu per satu.
+Admin unduh template dari `public/`, isi, unggah. Baris divalidasi dan ditampilkan sebagai pratinjau sebelum disimpan.
 
 **SEO** — [lib/firestore/seo.ts](lib/firestore/seo.ts)
-Meta title/description per produk/jasa disimpan di field `seo` dokumennya. Kalau kosong, dibuat otomatis dari nama + deskripsi + nama UMKM.
+Meta per produk/jasa disimpan di field `seo`. Kalau kosong, dibuat dari nama + deskripsi + nama UMKM.
 
 ## 7. Hal yang perlu diwaspadai
 
-1. **`agent.md` sebagian sudah usang.** Bagian arsitektur dan struktur data di sana (koleksi `toko`, field `nama`/`harga`, folder `app/toko`) tidak cocok dengan kode sekarang. Yang benar: `types.ts` dan bagian 5 di atas. Aturan desainnya (palet hijau, font, larangan Tailwind, pemisahan CSS tema public/dashboard) masih berlaku. Ada dua salinan: `agent.md` dan `app/agent.md` (yang kedua lebih baru).
-2. **Password admin tertulis di kode.** [lib/seedAdmin.ts](lib/seedAdmin.ts) berisi email + password admin dan dipanggil dari halaman login, jadi ikut terkirim ke browser semua pengunjung. `testLogin.mjs` juga berisi daftar tebakan password.
-3. **Keamanan bergantung penuh pada Firestore Rules.** Semua baca/tulis terjadi dari browser dan penjaga admin hanya redirect. `scripts/clear-analytics.mjs` menghapus data tanpa login, yang mengisyaratkan rules-nya masih terbuka. Rules tidak ada di repo ini, jadi perlu dicek di Firebase Console.
-4. ~~Mock data bisa menipu.~~ Sudah dihapus 2026-11-11.
-5. **Gambar Base64 di Firestore** membuat dokumen besar (batas 1 MB per dokumen), dan halaman publik selalu mengunduh seluruh koleksi.
-6. **Kode mati / sisa:** `lib/storage.ts`, `lib/seedAnalytics.ts`, dependensi `firebase-admin`, folder `UI Katalog v1/`, serta README yang masih bawaan create-next-app. Nama package masih `temp-next`.
-7. Folder ini **bukan git repository** dan tidak punya `.env.local`.
+1. **Prod belum disentuh.** Rules, indeks, migrasi, dan aplikasi harus dirilis bersama. Password admin lama di prod pernah terkirim ke browser dan perlu diganti.
+2. **Area diketik bebas di form UMKM admin lama.** Filter katalog mencocokkan tulisan persis, jadi samakan dengan `areas.ts`.
+3. **Gambar Base64** membuat dokumen besar (batas 1 MB per dokumen), dan halaman publik mengunduh seluruh katalog aktif.
+4. **Kode yang tidak lagi dipakai:** `components/shared/{CatalogContainer,Navbar,MostFavoriteSection,RankRow}.tsx` dan folder `UI Katalog v1/`. Nama package masih `temp-next`.
+5. **Ada dua panduan agent**, `agent.md` dan `app/agent.md`. Ubah keduanya bersamaan.
+
+Pekerjaan yang masih terbuka ada di [docs/execution-status.md](docs/execution-status.md).
 
 ## 8. Urutan baca yang disarankan
 
-1. [lib/firestore/types.ts](lib/firestore/types.ts) — bentuk datanya
-2. [lib/firestore/data-loader.ts](lib/firestore/data-loader.ts) — cara data sampai ke halaman publik
-3. [app/(public)/page.tsx](app/(public)/page.tsx) → [katalog/page.tsx](app/(public)/katalog/page.tsx) → [produk/[id]/](app/(public)/produk/[id]/page.tsx) — alur pengunjung
-4. [context/AuthContext.tsx](context/AuthContext.tsx) + [app/(akun)/login/page.tsx](app/(akun)/login/page.tsx) — login & role
-5. [app/(dashboard)/admin/layout.tsx](app/(dashboard)/admin/layout.tsx) → [admin/produk/](app/(dashboard)/admin/produk/page.tsx) (list, tambah, edit) — pola CRUD; UMKM, jasa, kategori mengikuti pola yang sama
-6. [lib/firestore/analytics.ts](lib/firestore/analytics.ts) + [app/(dashboard)/admin/page.tsx](app/(dashboard)/admin/page.tsx) — analitik & dashboard
+1. [lib/firestore/types.ts](lib/firestore/types.ts) dan [lib/marketplace/contracts.ts](lib/marketplace/contracts.ts) — bentuk datanya
+2. [firestore.rules](firestore.rules) dan [lib/server/session.ts](lib/server/session.ts) — hak akses
+3. [app/(public)/page.tsx](<app/(public)/page.tsx>) → [katalog](<app/(public)/katalog/page.tsx>) → [keranjang](<app/(public)/keranjang/page.tsx>) — alur pembeli
+4. [lib/server/marketplace.ts](lib/server/marketplace.ts) dan [lib/server/orders.ts](lib/server/orders.ts) — checkout dan pesanan
+5. [app/(dashboard)/toko/](<app/(dashboard)/toko/page.tsx>) dan [lib/server/seller-workspace.ts](lib/server/seller-workspace.ts) — Toko Saya
+6. [app/(dashboard)/admin/](<app/(dashboard)/admin/layout.tsx>) — superadmin

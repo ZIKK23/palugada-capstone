@@ -1,12 +1,35 @@
 # Status eksekusi plan
 
+## 25 November 2026
+
+Fase 0–8 ada di `main` (`87ed71a`). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.
+
+- UAT nonprod bagian A dikerjakan pemilik, bagian B–G dijalankan di browser. Tiga belas temuan diperbaiki dan diuji ulang, lihat [hasil UAT](uat-nonprod.md).
+- Pengajuan dan Setting Toko memakai pilihan Area dari `lib/marketplace/areas.ts`. Daftarnya harus sama dengan `firestore.rules`.
+- 98 tes lulus (49 rules, 43 server, 6 unit). TypeScript dan build lulus. Lint `app components lib tests context` masih 30 error dan 14 warning.
+
+### Yang masih terbuka
+
+| Bagian | Yang belum |
+|---|---|
+| Data lama | UMKM lama belum ditautkan ke pemilik; penautan baru lulus di emulator. Menu UMKM, Produk, dan Jasa superadmin menunggu ini. |
+| Pesanan | Scheduler untuk `GET /api/maintenance/expire-orders` (`Authorization: Bearer` berisi `CRON_SECRET`, maksimal 50 pesanan per panggilan). Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
+| Buyer | Metode ambil/antar belum tampil di detail produk. Alamat hanya dikelola di keranjang. |
+| Inventaris | Periode dan dasar perhitungan estimasi belum tampil. Pembelian belum punya tanggal dan referensi. |
+| Keuangan | Dashboard ringkasan `/toko` dan koreksi pengeluaran manual. |
+| Katalog | Query memuat seluruh katalog aktif; kartu hanya ditampilkan bertahap di browser. |
+| Belum diuji di nonprod | Login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
+| Rilis prod | Penegasan hosting, backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. |
+
+Data uji UAT masih ada di nonprod; daftarnya di [hasil UAT](uat-nonprod.md).
+
 ## 20 November 2026
 
 Baseline Fase 3 masuk GitHub `main` pada `6bb7055` setelah 76 tes emulator, TypeScript, lint berkas terkait, dan smoke test. Harga modal disimpan pada `produk/{id}/internal/finance` dan hanya dikembalikan oleh API seller setelah pemeriksaan kepemilikan.
 
 Storefront mengambil pola beranda, katalog, detail, dan navigasi responsif serta ilustrasi `public/illustrations/banjarsari-market.png` dari Capstone-Banjarsari `59ae9f3`. Firebase PALUGADA tetap digunakan untuk katalog, login, favorit, ulasan, dan transaksi. Login, registrasi, profil, dan shell admin yang digunakan sebelumnya tetap berlaku.
 
-| Tahap | Implementasi lokal |
+| Tahap | Implementasi |
 |---|---|
 | Fase 4 | Keranjang dan alamat, pesanan terpisah per toko, guard akun/toko, reservasi stok, serta retry idempoten. QRIS diberi 24 jam untuk mengirim bukti. Bukti yang masuk menunggu validasi seller. Refund dicatat setelah pengembalian manual. |
 | Fase 5 | Promo nominal atau persen per produk dan toko. Pilihan dan total diverifikasi ulang saat checkout. Kontak ditautkan berdasarkan toko, nomor telepon, atau UID, serta menampilkan riwayat pesanan. |
@@ -18,9 +41,11 @@ Data internal mencakup `checkout_requests`, `orders/{id}/private`, riwayat pesan
 
 Pada snapshot ini, 91 tes lulus pada Firestore/Auth Emulator. Build Next.js lulus dan 47 manifest penelusuran bundel mengecualikan file environment, kredensial, dan laporan. Smoke test memeriksa rute halaman HTTP 200 dan endpoint privat tanpa sesi HTTP 401. Edge memverifikasi beranda 1440 px dan empat halaman buyer 390 px.
 
-Lint untuk berkas yang diubah lulus tanpa error maupun warning. Lint seluruh repository masih melaporkan 40 error dan 57 warning di berkas di luar perubahan. Perbaikan bundel lokal masuk `main` pada `6f9d8b1`. Kode Fase 4–8 tetap di branch kerja untuk peninjauan.
+Lint untuk berkas yang diubah lulus tanpa error maupun warning. Lint seluruh repository masih melaporkan 40 error dan 57 warning di berkas di luar perubahan. Perbaikan bundel lokal masuk `main` pada `6f9d8b1`. Kode Fase 4–8 kemudian masuk `main` lewat `af289bb` dan `c80195f`.
 
-### Gerbang menuju rilis
+### Gerbang menuju rilis saat itu
+
+Service account, rules, indeks, dan UAT sudah terpenuhi pada 25 November. Daftar terbaru ada di atas.
 
 - `FIREBASE_SERVICE_ACCOUNT_PATH` untuk `palugada-nonprod` belum menunjuk file yang tersedia. UAT seller dan penulisan lewat backend nonprod menunggu file tersebut.
 - Publikasi rules dan indeks memerlukan akses proyek Firebase. Seller perlu menautkan data katalog lama dan mencatat saldo sebelum checkout tersedia. CRUD admin lama masih melayani katalog lama sampai kepemilikan data dan alur seller tervalidasi.
@@ -29,21 +54,21 @@ Lint untuk berkas yang diubah lulus tanpa error maupun warning. Lint seluruh rep
 
 ## 12 November 2026
 
-Branch: `feat/execute-marketplace-plan`. Perubahan lokal, tidak ada push. Dokumen asesmen awal tetap merepresentasikan snapshot baseline sebelum implementasi ini.
+Branch: `feat/execute-marketplace-plan`. Perubahan lokal, tidak ada push. Bagian ini menggambarkan kondisi 12 November.
 
-## Implementasi dan hasil
+### Implementasi dan hasil
 
 Fase 3 mempunyai implementasi lokal untuk produk/jasa/settings Toko Saya, endpoint dengan ownership server-side, transaksi audit dan rules sumber stok/settings. Saldo awal hanya pada create; perubahan stok berikutnya menunggu modul inventaris. Penghapusan katalog dilakukan dengan nonaktifkan, bukan hard delete produk bersaldo. Tidak ada library aplikasi baru.
 
 74 tes lulus di Firestore/Auth Emulator demo-palugada (45 rules, 23 server, 6 unit). Typecheck dan lint berkas terkait lulus; /toko HTTP 200, endpoint seller tanpa sesi HTTP 401. Keberhasilan ini tidak membuktikan rules sumber telah aktif di cloud atau UAT sudah selesai.
 
-## Gate yang masih terbuka
+### Gate yang masih terbuka saat itu
 
 Service account palugada-nonprod belum tersedia pada path yang dapat diverifikasi. Konfigurasi web .env.nonprod dan login aplikasi tidak menggantikan credential Admin SDK. User menyatakan key sudah disimpan, tetapi file belum ditemukan pada direktori proyek, .credentials, maupun unduhan bernama proyek yang cocok. Jangan mengklaim backend nyata siap sebelum file dan project_id-nya terverifikasi.
 
 Akun uji buyer dan calon seller telah diregistrasikan pada nonprod; profil awal keduanya pelanggan. Calon seller belum diaktifkan. Tidak ada password/key yang dicatat di repository. Setelah credential tersedia, uji alur pengajuan/persetujuan dan UI seller, lalu tutup gate Fase 3 sebelum Fase 4.
 
-K4?K11 sudah disepakati di PLAN_EKSEKUSI_PRD.md. Fase 4?9 belum diimplementasikan. Rules belum di-deploy; tidak ada migrasi, rilis produksi, commit baru atau push pada sesi eksekusi ini.
+K4–K11 sudah disepakati di PLAN_EKSEKUSI_PRD.md. Fase 4–9 saat itu belum diimplementasikan. Rules belum di-deploy; tidak ada migrasi, rilis produksi, commit baru atau push pada sesi eksekusi ini.
 
 ## Menjalankan tes
 
