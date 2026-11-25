@@ -95,19 +95,10 @@ export default function RegisterPage() {
       {/* Kolom Kiri: Visual Showcase */}
       <div className={styles.visualCol}>
         <div className={styles.visualOverlay} />
-        
-        <div className={styles.visualGlow1} />
-        <div className={styles.visualGlow2} />
-        
         <div className={styles.visualContent}>
-          <div className={styles.badge}>
-            <span className={styles.badgeDot} />
-            <span>PORTAL PALUGADA</span>
-          </div>
-          
           <h2 className={styles.visualTitle}>
             Bergabung dengan <br />
-            <span className={styles.gradientText}>PALUGADA</span> Sekarang
+            PALUGADA Sekarang
           </h2>
           <p className={styles.visualDescription}>
             Daftarkan diri Anda untuk menjelajahi katalog produk unggulan secara lengkap, berinteraksi dengan pelaku UMKM, dan mendukung pertumbuhan ekonomi lokal Banjarsari.
@@ -136,7 +127,6 @@ export default function RegisterPage() {
 
       {/* Kolom Kanan: Form Register */}
       <div className={styles.formCol}>
-        <div className={styles.formGlow} />
         
         <div className={styles.formContentWrapper}>
           {/* Header Brand untuk Mobile */}

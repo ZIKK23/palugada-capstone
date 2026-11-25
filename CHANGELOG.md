@@ -10,11 +10,11 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 |---|---|
 | Fase 0–2 | Selesai. Rules dan indeks aktif di nonprod, alur pengajuan sudah dicoba di browser. Menautkan UMKM lama belum dicoba. |
 | Fase 3–5 | Selesai dan lulus UAT nonprod, kecuali jasa seller dan reset password yang tidak termasuk UAT. Menu UMKM, Produk, dan Jasa lama masih ada di superadmin. Metode ambil/antar belum tampil di detail produk, dan alamat hanya dikelola di keranjang. |
-| Fase 6–7 | Alur utama lulus UAT nonprod. Belum ada: dasar perhitungan estimasi 14 hari, tanggal dan referensi pembelian, koreksi pengeluaran manual, dan dashboard ringkasan `/toko`. |
+| Fase 6–7 | Kode lengkap. Alur utama lulus UAT nonprod; tambahan 25 November (dasar estimasi, tanggal dan referensi pembelian, koreksi pengeluaran, dashboard `/toko`) lulus UAT nonprod, kecuali estimasi dengan penjualan. |
 | Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. |
 | Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Scheduler, paginasi katalog, dan rilis prod belum. |
 
-Semua kode ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
+Kode sampai `4cc8a97` ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
 
 **Yang masih perlu dilakukan**
 
@@ -22,11 +22,35 @@ Semua kode ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
 2. Pasang scheduler untuk `GET /api/maintenance/expire-orders`. Pesanan tunai belum punya tenggat otomatis.
 3. Tautkan UMKM lama ke pemiliknya, lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
 4. Tambahkan paginasi query katalog. Daftar pesanan masih dibatasi 50 terbaru.
-5. Isi bagian Fase 6–7 yang belum ada.
+5. Cek estimasi dengan penjualan di nonprod mulai 26 November (H6).
 6. Tegaskan hosting (K2), lalu rilis prod: backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis.
 7. Uji login Google, persetujuan pengajuan ber-area, jasa seller, reset password, kategori, dan SEO di nonprod.
 
 ---
+
+## 2026-11-25 — Tampilan baru sisi pembeli
+
+**Keputusan pemilik:** hanya sisi pembeli yang boleh berubah. Tampilan dan fungsi seller (`/toko`) dan superadmin (`/admin`) tidak boleh diubah.
+
+- Beranda, katalog, detail produk/jasa, toko warga, Ojek, keranjang, pesanan, profil, login, dan daftar memakai gaya toko online: kepala hijau dengan lidah tenda kios, kartu produk rapat, dan bilah beli yang menempel di ponsel. Warna tetap dari palet.
+- Navbar memakai logo `app/icon.png` (versi 144 px di `public/logo-palugada.webp`) dan lencana jumlah keranjang. Menu akun menaut ke Toko Saya atau Panel admin sesuai role.
+- Keranjang dan pesanan menampilkan langkah belanja, pilihan bayar/terima berbentuk kartu, tab status, dan garis kemajuan. Rincian pesanan bisa dibuka lewat `/pesanan?id=`.
+- Peta hanya tampil bila toko punya koordinat (sebelumnya memakai lokasi bawaan). Tautan mati di footer diganti. Nomor WhatsApp toko dinormalkan ke 62.
+- Pesanan pembeli dipisah ke `BuyerOrders`. `OrderWorkspace` hanya menambah `export`; alur seller sama.
+- 105 tes lulus (49 rules, 50 server, 6 unit). TypeScript dan build lulus. Alur masuk, keranjang, alamat, checkout QRIS, unggah bukti, proses seller sampai selesai, dan ulasan dicoba di browser dengan Firebase Emulator. Rules, indeks, API, dan data tidak berubah.
+
+## 2026-11-25 — Melengkapi Fase 6–7
+
+**Keputusan pemilik:** tanggal pembelian wajib dan referensi opsional; pengeluaran salah dibatalkan lewat jurnal balik lalu dicatat ulang; dashboard menjadi tab Ringkasan di `/toko`.
+
+- Inventaris menampilkan periode 14 hari, rumus, jumlah terjual, rata-rata per hari, dan label estimasi awal beserta lama histori. Rata-rata dibagi hari kalender yang benar-benar tercatat (sebelumnya bisa meleset dua kali lipat pada produk baru, dan jauh lebih besar pada produk lama yang baru disesuaikan). Ada filter stok menipis.
+- Pembelian bahan menyimpan `purchasedAt` (awal hari WIB, dari 2020 sampai hari ini) dan `reference` (maks 200 karakter atau `null`). Referensi ikut di keterangan jurnal. Kas keluar tetap dicatat saat bahan diterima. Pembelian lama tetap tampil tanpa tanggal.
+- Pengeluaran manual bisa dibatalkan dengan alasan. Server membuat `ledger_entries/{id}_reversal` bernilai negatif bertanggal hari itu (`reversal_of`, `reason`) dan audit `expense.reverse`. Entri asal tidak berubah dan hanya bisa dibatalkan satu kali.
+- `/toko` dibuka di tab Ringkasan: pesanan baru dan aktif, produk aktif, stok menipis, pemasukan, pengeluaran, penjualan selesai, dan tren harian untuk 7/30/90 hari. Data dari endpoint `seller-summary`, yang memakai perhitungan buku besar yang sama; tiap angka menaut ke daftarnya. Bila jurnal periode itu lebih dari 1.000 baris, angka keuangan diganti pesan, tetapi jumlah pesanan dan produk tetap tampil.
+- Penjualan menambah filter "Semua yang aktif" dan menerima `?status=`. Pesanan terbuka diambil lengkap dari server sehingga cocok dengan ringkasan; status selesai, batal, dan kedaluwarsa tetap dari 50 terbaru. Keuangan menerima `?start=&end=`.
+- UAT nonprod bagian H dijalankan; tanpa temuan yang perlu diperbaiki. 14 dari 15 langkah lulus; H6 sebagian ([panduan UAT](docs/uat-nonprod.md)).
+- Review kritis jurnal uang: tidak ada temuan Critical atau High; 3 Medium dan 6 Low sudah diperbaiki.
+- 105 tes lulus (49 rules, 50 server, 6 unit). TypeScript dan build lulus. Alur dicoba di browser pada 390 px dengan Firebase Emulator. Rules dan indeks tidak berubah.
 
 ## 2026-11-25 — Perapian dokumentasi
 

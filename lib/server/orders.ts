@@ -11,6 +11,7 @@ const allowedActions = new Set<OrderAction>([
   'bukti','terima_qris','tolak_qris','catat_tunai','proses','siap','antar','selesai','batal','refund','kedaluwarsa',
 ]);
 const closed = (order: Order) => ['selesai','dibatalkan','kedaluwarsa'].includes(order.fulfillmentStatus);
+export const openStatuses = ['menunggu','diproses','siap','dalam_pengantaran'];
 const canExpire = (order: Order, now: number) =>
   order.paymentMethod === 'qris' && (order.paymentStatus === 'menunggu' || order.paymentStatus === 'ditolak')
   && order.fulfillmentStatus === 'menunggu' && order.paymentDeadlineAt !== null && order.paymentDeadlineAt <= now;
@@ -27,9 +28,15 @@ export async function sellerBusiness(session: Session): Promise<string> {
   return businessId;
 }
 
-export async function listOrders(session: Session, seller: boolean) {
+export async function listOrders(session: Session, seller: boolean, status: string | null = null) {
   const db = adminDb();
   const value = seller ? await sellerBusiness(session) : session.uid;
+  const open = openStatuses.filter(item => status === 'aktif' || status === item);
+  if (seller && open.length) {
+    // Semua pesanan terbuka, supaya daftarnya sama dengan jumlah di ringkasan. Diurutkan di sini agar tidak butuh indeks baru.
+    const result = await db.collection('orders').where('businessId','==',value).where('fulfillmentStatus','in',open).get();
+    return withBuyerNames(result.docs.map(doc => doc.data() as Order).sort((a,b) => b.createdAt - a.createdAt));
+  }
   const result = await db.collection('orders').where(seller ? 'businessId' : 'buyerId','==',value)
     .orderBy('createdAt','desc').limit(50).get();
   const orders = result.docs.map(doc => doc.data() as Order);

@@ -12,15 +12,15 @@ Diperbarui 25 November 2026 dari kode `87ed71a` dan hasil UAT `palugada-nonprod`
 | Cart dan checkout §7.2 | `cart_items`, `addresses`, `checkout_requests`, `orders` | `/keranjang`, `lib/server/marketplace.ts` | UAT dan emulator | Alamat hanya dikelola di keranjang |
 | Pembayaran dan status §7.3 | `orders`, `orders/{id}/private`, `orders/{id}/history` | `/pesanan`, `OrderWorkspace`, `lib/server/orders.ts` | UAT dan emulator | Scheduler tenggat; pesanan tunai tanpa tenggat; daftar 50 terbaru |
 | Ojek §7.5 | `ojek` | `/ojek`, `/admin/marketplace`, `lib/server/platform-marketplace.ts` | UAT dan emulator | - |
-| Dashboard toko §8.2 | `orders`, `produk`, `ledger_entries` | Produk dan jasa di `/toko`; angka keuangan di `/toko/keuangan` | UAT | Dashboard ringkasan `/toko` |
+| Dashboard toko §8.2 | `orders`, `produk`, `ledger_entries` | Tab Ringkasan di `/toko` (`ShopSummary`), `lib/server/finances.ts` | UAT dan emulator | - |
 | Penjualan §8.3 | `orders` | `/toko/penjualan`, `OrderWorkspace` | UAT dan emulator | Daftar 50 terbaru |
-| Inventaris dan pembelian §8.4 | `stock_movements`, `materials`, `purchases`, `inventory_operations` | `/toko/inventaris`, `lib/server/inventory.ts` | UAT dan emulator | Dasar estimasi 14 hari belum tampil; pembelian tanpa tanggal dan referensi |
-| Keuangan §8.5 | `ledger_entries`, `produk/{id}/internal/finance` | `/toko/keuangan`, `lib/server/finances.ts` | UAT dan emulator | Koreksi pengeluaran manual |
+| Inventaris dan pembelian §8.4 | `stock_movements`, `materials`, `purchases`, `inventory_operations` | `/toko/inventaris`, `lib/server/inventory.ts` | UAT dan emulator | Estimasi dengan penjualan baru lulus di emulator |
+| Keuangan §8.5 | `ledger_entries`, `produk/{id}/internal/finance` | `/toko/keuangan`, `lib/server/finances.ts` | UAT dan emulator | - |
 | Kontak §8.6 | `contacts`, `contact_phone_links`, `buyer_contact_links` | `/toko/kontak`, `lib/server/seller-contacts.ts` | UAT dan emulator | - |
 | Promo §8.7 | `promos` | `/toko/promo`, `lib/server/seller-promotions.ts` | UAT dan emulator | - |
 | Setting toko §8.8 | `bisnis`, `audit_logs` | `/toko`, `lib/server/seller-workspace.ts` | UAT dan emulator | Reset password belum diuji |
 | Superadmin §9 | pengajuan, `ulasan`, `review_archive`, `kategori`, SEO, metrik | `/admin`, `/admin/marketplace` | UAT untuk pengajuan, metrik, dan moderasi | Kategori dan SEO belum diuji ulang; menu UMKM, Produk, dan Jasa lama belum dipangkas |
 | Jasa §6 | `jasa` | Katalog, detail, kontak; CRUD milik seller di `/toko` | Kode; CRUD jasa tidak termasuk UAT | Checkout jasa di luar cakupan |
-| Nonfungsional §12 | - | Rules, transaksi server, audit, tampilan ponsel | 98 tes emulator; 19 halaman pada 390 px | Paginasi; gladi rilis dan rilis prod |
+| Nonfungsional §12 | - | Rules, transaksi server, audit, tampilan ponsel | 105 tes otomatis; 19 halaman pada 390 px | Paginasi; gladi rilis dan rilis prod |
 
 Daftar sisa pekerjaan lengkap ada di [execution-status.md](execution-status.md).

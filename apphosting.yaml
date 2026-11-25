@@ -1,0 +1,30 @@
+# Firebase App Hosting, khusus PROD (ecommerce-banjarsari).
+# Nonprod tetap di laptop: .env.nonprod + .env.local.
+# JANGAN tulis nilai rahasia di file ini. File ini ikut ke Git.
+
+env:
+  # Ditanam saat build. Deploy ulang setiap kali nilainya diganti.
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: ecommerce-banjarsari
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://palugada.banjarsarigarut.id
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Harus sama dengan alamat yang dibuka pengguna, kalau tidak login ditolak (403).
+  # Sebelum domain dipindah, timpa nilai ini dengan alamat *.hosted.app di
+  # Firebase Console (App Hosting > Settings > Environment).
+  - variable: APP_ORIGIN
+    value: https://palugada.banjarsarigarut.id
+    availability:
+      - RUNTIME
+
+  # Nama rahasia di Secret Manager, bukan nilainya. Rahasia lain dibaca dari Doppler.
+  - variable: DOPPLER_TOKEN
+    secret: doppler-token
+    availability:
+      - RUNTIME

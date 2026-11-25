@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Icons } from './Icons';
+import { MapPin } from 'lucide-react';
+import styles from '@/components/marketplace/storefront.module.css';
 
 interface BusinessLocationMapProps {
   latitude: number | null;
@@ -79,59 +80,18 @@ export default function BusinessLocationMap({
   }, [loaded, lat, lng, businessName, address]);
 
   return (
-    <div style={{
-      marginTop: 0,
-      background: 'var(--surface-2)',
-      borderRadius: 'var(--radius-lg)',
-      padding: 20,
-      border: '1px solid var(--line)',
-      width: '100%',
-    }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 12,
-        gap: 8,
-        flexWrap: 'wrap',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: 'var(--primary)' }}>
-          <Icons.MapPin style={{ width: 20, height: 20, color: 'var(--primary)' }} />
-          <span>Lokasi UMKM</span>
-        </div>
-        <a
-          href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            fontSize: 13,
-            fontFamily: 'var(--font-mono)',
-            fontWeight: 600,
-            color: 'var(--primary)',
-            textDecoration: 'underline',
-          }}
-        >
-          Buka Peta Penuh ↗
-        </a>
-      </div>
-
-      {address && (
-        <p style={{ fontSize: 14, color: 'var(--text-secondary)', margin: '0 0 14px', lineHeight: 1.4 }}>
-          📍 {address}
-        </p>
-      )}
-
-      <div
-        ref={containerRef}
-        style={{
-          width: '100%',
-          height: 320,
-          borderRadius: 'var(--radius-md)',
-          overflow: 'hidden',
-          border: '1px solid var(--line)',
-          zIndex: 1,
-        }}
-      />
-    </div>
+    <section className={styles.block}>
+      <h2>Lokasi toko</h2>
+      {address && <p className={styles.mapAddress}><MapPin size={18} aria-hidden />{address}</p>}
+      <div ref={containerRef} className={styles.map} />
+      <a
+        className={styles.mapLink}
+        href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Buka peta penuh
+      </a>
+    </section>
   );
 }

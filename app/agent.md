@@ -100,7 +100,7 @@ body, p, span, input, button {
 │   │   └── toko/               # Toko Saya (seller)
 │   └── api/                    # account, catalog, marketplace, seller, admin, maintenance
 ├── components/
-│   ├── marketplace/            # Komponen storefront dan pesanan
+│   ├── marketplace/            # Storefront pembeli (storefront.module.css, checkout.module.css) dan OrderWorkspace seller
 │   └── shared/                 # Komponen yang dipakai di banyak halaman
 ├── context/                    # AuthContext, FavoritesContext
 ├── lib/
@@ -112,6 +112,8 @@ body, p, span, input, button {
 ├── tests/                      # rules, server, unit
 └── public/                     # Asset statis
 ```
+
+> **Batas perubahan (25 November 2026):** hanya sisi pembeli yang boleh diubah tampilannya. Tampilan dan fungsi `/toko` dan `/admin` dibekukan atas permintaan stakeholder. `OrderWorkspace.tsx` dipakai seller; pembeli memakai `BuyerOrders.tsx`.
 
 ---
 
@@ -365,3 +367,10 @@ Struktur dan cara kerja tiap fitur ada di `RINGKASAN_PROJECT.md`.
 - Perubahan dilakukan dalam transaksi bersama `audit_logs` (before/after, changed_fields, actor_uid, business_id, target, waktu). Produk dengan saldo dinonaktifkan, bukan dihapus dari browser.
 - UI Toko Saya menambahkan panel produk/jasa/settings dan reset password melalui Firebase Auth. Tidak ada library aplikasi baru.
 - Rules dan indeks aktif di nonprod sejak 25 November 2026. Prod belum disentuh.
+
+## Fase 6–7 — Kontrak disetujui 25 November 2026
+
+- `purchases`: tambah `purchasedAt` (number, awal hari WIB, wajib, 2020 sampai hari ini) dan `reference` (string maks 200 atau null). Kas keluar dicatat saat penerimaan.
+- `ledger_entries/{id}_reversal`: jurnal balik pengeluaran manual. `direction: 'keluar'`, `amount` negatif, `reversal_of`, `reason`, `createdAt` saat pembatalan. Entri asal tidak diubah; satu entri hanya dibatalkan sekali; audit `expense.reverse`.
+- Dashboard toko adalah tab Ringkasan di `/toko` dan membaca `GET seller-summary`, yang memakai perhitungan yang sama dengan `seller-finances`. `GET seller-orders?status=` untuk status terbuka atau `aktif` mengembalikan semua pesanan terbuka.
+- `lib/marketplace/dates.ts` adalah tempat konversi tanggal WIB untuk modul baru.

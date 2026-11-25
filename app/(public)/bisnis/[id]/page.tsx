@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getBisnisById } from '@/lib/firestore/bisnis';
-import { getProducts, getServices, getCategories } from '@/lib/firestore/data-loader';
-import type { ProdukItem, ServiceItem } from '@/lib/firestore/types';
+import { loadBuyerCatalog } from '@/lib/marketplace/buyer-catalog';
 import BusinessDetailClient from './BusinessDetailClient';
 
 export const dynamic = 'force-dynamic';
@@ -58,26 +57,11 @@ export async function generateMetadata({ params }: BusinessPageProps): Promise<M
 
 export default async function BusinessDetailPage({ params }: BusinessPageProps) {
   const { id } = await params;
-  const [business, allProducts, allServices, categories] = await Promise.all([
-    getBisnisById(id),
-    getProducts(),
-    getServices(),
-    getCategories(),
-  ]);
+  const [business, { items }] = await Promise.all([getBisnisById(id),loadBuyerCatalog()]);
 
   if (!business) {
     notFound();
   }
 
-  const businessProducts = allProducts.filter((p: ProdukItem) => p.business_id === id);
-  const businessServices = allServices.filter((s: ServiceItem) => s.business_id === id);
-
-  return (
-    <BusinessDetailClient
-      business={business}
-      products={businessProducts}
-      services={businessServices}
-      categories={categories}
-    />
-  );
+  return <BusinessDetailClient business={business} items={items.filter(item => item.businessId === id)} />;
 }

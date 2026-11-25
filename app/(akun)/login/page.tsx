@@ -27,13 +27,13 @@ export default function LoginPage() {
     const timer = setTimeout(() => {
       const hr = new Date().getHours();
       if (hr < 11) {
-        setGreeting('Selamat Pagi 🌅');
+        setGreeting('Selamat Pagi');
       } else if (hr < 15) {
-        setGreeting('Selamat Siang ☀️');
+        setGreeting('Selamat Siang');
       } else if (hr < 18) {
-        setGreeting('Selamat Sore 🌤️');
+        setGreeting('Selamat Sore');
       } else {
-        setGreeting('Selamat Malam 🌙');
+        setGreeting('Selamat Malam');
       }
     }, 0);
     return () => clearTimeout(timer);
@@ -121,21 +121,13 @@ export default function LoginPage() {
       <div className={styles.visualCol}>
         <div className={styles.visualOverlay} />
         
-        {/* Glow orbs dekoratif */}
-        <div className={styles.visualGlow1} />
-        <div className={styles.visualGlow2} />
         
         <div className={styles.visualContent}>
-          {/* Badge Portal */}
-          <div className={styles.badge}>
-            <span className={styles.badgeDot} />
-            <span>PORTAL PALUGADA</span>
-          </div>
           
           {/* Judul Utama */}
           <h2 className={styles.visualTitle}>
             Jelajahi UMKM <br />
-            <span className={styles.gradientText}>Banjarsari</span> Lebih Praktis
+            Banjarsari Lebih Praktis
           </h2>
           <p className={styles.visualDescription}>
             Temukan produk unggulan desa, akses layanan jasa terbaik warga, atau masuk ke dashboard untuk mengelola usaha Anda sendiri secara digital.
@@ -166,7 +158,6 @@ export default function LoginPage() {
 
       {/* Kolom Kanan: Form Login */}
       <div className={styles.formCol}>
-        <div className={styles.formGlow} />
         
         <div className={styles.formContentWrapper}>
           {/* Header Brand untuk Mobile */}

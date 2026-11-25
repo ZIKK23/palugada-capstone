@@ -73,9 +73,9 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Fase 0–3 | Di `main`. Rules dan 9 indeks aktif di nonprod. |
 | Tampilan buyer | Beranda, katalog, navigasi responsif, dan detail mengikuti Capstone-Banjarsari `59ae9f3`. Firebase PALUGADA tetap menjadi sumber data. |
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
-| Fase 6–7 | Di `main`. Alur utama lulus UAT; bagian yang belum ada ditulis di tiap fase. |
+| Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
 | Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
-| Fase 9 | Build, 98 tes emulator, UAT nonprod, dan uji ponsel 390 px selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka. |
+| Fase 9 | Build, 105 tes otomatis, UAT nonprod, dan uji ponsel 390 px selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka. |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
 
@@ -146,8 +146,8 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** promo toko A tidak bisa dipakai untuk produk toko B; checkout membuat tepat satu kontak per pembeli per toko.
 
-### Fase 6 — Inventaris dan Purchasing  🟡 alur utama lulus UAT 2026-11-25
-*Belum ada:* periode dan dasar perhitungan estimasi di layar; tanggal dan referensi pembelian.
+### Fase 6 — Inventaris dan Purchasing  ✅ kode lengkap 2026-11-25 (alur utama lulus UAT)
+*UAT nonprod:* tanggal dan referensi pembelian lulus. Estimasi dengan penjualan baru lulus di emulator.
 
 **Tujuan:** PRD 8.4.
 - Buku mutasi stok (masuk/keluar, pelaku, waktu, referensi); penyesuaian dengan alasan wajib.
@@ -156,8 +156,8 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** setiap angka stok bisa ditelusuri ke pesanan, pembelian, atau penyesuaian asalnya.
 
-### Fase 7 — Keuangan  🟡 alur utama lulus UAT 2026-11-25
-*Belum ada:* dashboard ringkasan di `/toko`; koreksi pengeluaran manual.
+### Fase 7 — Keuangan  ✅ kode lengkap 2026-11-25 (alur utama lulus UAT)
+*UAT nonprod:* dashboard `/toko` dan koreksi pengeluaran lewat jurnal balik lulus.
 
 **Tujuan:** PRD 8.5.
 - Jurnal otomatis dari pembayaran pesanan, pembelian, pembatalan/pengembalian; pengeluaran manual.

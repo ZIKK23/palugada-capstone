@@ -5,9 +5,11 @@ import Image from 'next/image';
 import { accountFetch, passwordReset } from '@/lib/account/client';
 import { compressToWebPBase64 } from '@/lib/imageUtils';
 import { AREAS } from '@/lib/marketplace/areas';
+import ShopSummary from './ShopSummary';
 import styles from './toko.module.css';
 
 type Kind='produk'|'jasa'|'settings';
+type Tab='ringkasan'|Kind;
 type Value=string|number|boolean;
 type Form=Record<string,Value>;
 interface Item {id:string; [key:string]:unknown}
@@ -19,22 +21,24 @@ const defaults:Record<Kind,Form>={
 };
 const labels:Record<string,string>={product_name:'Nama produk',product_description:'Deskripsi produk',product_price:'Harga jual (Rp)',category_id:'Kategori',thumbnail_url:'Foto',is_active:'Tampilkan di katalog',stock_available:'Stok awal',min_stock:'Batas stok minimum',cost_price:'Harga modal (Rp)',service_name:'Nama jasa',service_description:'Deskripsi jasa',minimum_price:'Harga / minimum (Rp)',maximum_price:'Harga maksimum (Rp)',price_type:'Tipe harga',availability_type:'Ketersediaan',is_negotiable:'Dapat dinegosiasikan',business_name:'Nama usaha',business_phone:'WhatsApp usaha',business_address:'Alamat usaha',area_name:'Area usaha',email:'Email usaha',business_logo_url:'Logo usaha',payment_cash:'Pembayaran tunai',payment_qris:'Pembayaran QRIS',qris_image_url:'Gambar QRIS',fulfillment_pickup:'Ambil di toko',fulfillment_delivery:'Diantar',delivery_fee:'Ongkir tetap (Rp)'};
 const choices:Record<string,Record<string,string>>={price_type:{CONTACT_PROVIDER:'Hubungi penyedia',FIXED:'Tetap',STARTING_FROM:'Mulai dari',RANGE:'Rentang'},availability_type:{ALWAYS_AVAILABLE:'Selalu tersedia',BY_SCHEDULE:'Sesuai jadwal',BY_REQUEST:'Sesuai permintaan',TEMPORARILY_UNAVAILABLE:'Sementara tidak tersedia'}};
+const tabs:Record<Tab,string>={ringkasan:'Ringkasan',produk:'Produk',jasa:'Jasa',settings:'Setting Toko'};
 async function api(kind:Kind,method='GET',body?:Record<string,unknown>){
   const response=await accountFetch(`/api/seller/${kind}`,{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   const result=await response.json();if(!response.ok) throw new Error(result.error||'Permintaan gagal.');return result;
 }
 export default function TokoSayaPage(){
-  const [kind,setKind]=useState<Kind>('produk');const [form,setForm]=useState<Form>({...defaults.produk});
+  const [tab,setTab]=useState<Tab>('ringkasan');const kind:Kind=tab==='ringkasan'?'produk':tab;const [form,setForm]=useState<Form>({...defaults.produk});
   const [items,setItems]=useState<Item[]>([]);const [categories,setCategories]=useState<Category[]>([]);
   const [editing,setEditing]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');const [message,setMessage]=useState('');const [reload,setReload]=useState(0);
   const resetForm=(next:Kind=kind)=>{setLoading(true);setError('');setEditing(null);setForm({...defaults[next]});};
-  useEffect(()=>{let active=true;
+  const openTab=(next:Tab)=>{if(next===tab)return;resetForm(next==='ringkasan'?'produk':next);setTab(next);setMessage('');};
+  useEffect(()=>{if(tab==='ringkasan')return;let active=true;
     api(kind).then(data=>{if(!active)return;if(kind==='settings'){
       const next={...defaults.settings};for(const key of Object.keys(next))if(data.business[key]!=null)next[key]=data.business[key];if(!AREAS.includes(String(next.area_name)))next.area_name='';setForm(next);
     }else{setItems(data.items);setCategories(data.categories);}}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
-  },[kind,reload]);
+  },[tab,kind,reload]);
   const change=(key:string,value:Value)=>setForm(current=>({...current,[key]:value}));
   function edit(item:Item){const next={...defaults[kind]};for(const key of Object.keys(next))if(item[key]!=null)next[key]=item[key] as Value;setForm(next);setEditing(item.id);setMessage('');}
   async function upload(key:string,file?:File){if(!file)return;setBusy(true);setError('');try{
@@ -53,9 +57,9 @@ export default function TokoSayaPage(){
   async function resetPassword(){setError('');try{await passwordReset();setMessage('Tautan reset password dikirim ke email akun Anda.');}catch(e){setError(e instanceof Error?e.message:'Gagal mengirim tautan.');}}
   return <main className={styles.workspace}>
     <header className={styles.workspaceHead}><h1 className={styles.title}>Toko Saya</h1><div className={styles.actions}><Link href="/toko/penjualan" className={styles.ghostBtn}>Penjualan</Link><Link href="/toko/promo" className={styles.ghostBtn}>Promo</Link><Link href="/toko/kontak" className={styles.ghostBtn}>Kontak</Link><Link href="/toko/inventaris" className={styles.ghostBtn}>Inventaris</Link><Link href="/toko/keuangan" className={styles.ghostBtn}>Keuangan</Link><Link href="/" className={styles.ghostBtn}>Beranda</Link></div></header>
-    <nav className={styles.tabs} aria-label="Navigasi toko">{(['produk','jasa','settings'] as Kind[]).map(tab=><button type="button" aria-pressed={kind===tab} disabled={busy} key={tab} onClick={()=>{if(tab!==kind){resetForm(tab);setKind(tab);setMessage('');}}}>{tab==='settings'?'Setting Toko':tab==='produk'?'Produk':'Jasa'}</button>)}</nav>
+    <nav className={styles.tabs} aria-label="Navigasi toko">{(Object.keys(tabs) as Tab[]).map(item=><button type="button" aria-pressed={tab===item} disabled={busy} key={item} onClick={()=>openTab(item)}>{tabs[item]}</button>)}</nav>
     {error&&<p role="alert" className={styles.notice}>{error} <button onClick={()=>{resetForm();setReload(n=>n+1);}}>Muat ulang</button></p>}{message&&<p role="status" className={styles.notice}>{message}</p>}
-    {loading?<p role="status">Memuat toko…</p>:<div className={styles.columns}>
+    {tab==='ringkasan'?<ShopSummary onOpenProducts={()=>openTab('produk')}/>:loading?<p role="status">Memuat toko…</p>:<div className={styles.columns}>
       {kind!=='settings'&&<section className={styles.panel} aria-label="Daftar data"><button className={styles.primaryBtn} disabled={busy} onClick={()=>{setEditing(null);setForm({...defaults[kind]});}}>Tambah {kind}</button>{!items.length&&<p>Belum ada {kind}.</p>}{items.map(item=><article className={styles.listItem} key={item.id}><div><strong>{String(item[kind==='produk'?'product_name':'service_name'])}</strong><p>{item.is_active?'Aktif':'Nonaktif'}{kind==='produk'?` · Stok: ${Number(item.stock_available??0)}`:''}</p></div><button className={styles.ghostBtn} disabled={busy} onClick={()=>edit(item)}>Edit</button></article>)}</section>}
       <form className={styles.panel} onSubmit={save}><h2>{kind==='settings'?'Setting Toko':`${editing?'Edit':'Tambah'} ${kind}`}</h2><fieldset className={styles.fields} disabled={busy}>
         {Object.entries(form).map(([key,value])=>{

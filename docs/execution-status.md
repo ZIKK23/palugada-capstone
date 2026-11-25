@@ -2,11 +2,11 @@
 
 ## 25 November 2026
 
-Fase 0–8 ada di `main` (`87ed71a`). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.
+Fase 0–8 ada di `main` (`87ed71a`); tambahan Fase 6–7 dikerjakan setelahnya, lihat [CHANGELOG](../CHANGELOG.md). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.
 
 - UAT nonprod bagian A dikerjakan pemilik, bagian B–G dijalankan di browser. Tiga belas temuan diperbaiki dan diuji ulang, lihat [hasil UAT](uat-nonprod.md).
 - Pengajuan dan Setting Toko memakai pilihan Area dari `lib/marketplace/areas.ts`. Daftarnya harus sama dengan `firestore.rules`.
-- 98 tes lulus (49 rules, 43 server, 6 unit). TypeScript dan build lulus. Lint `app components lib tests context` masih 30 error dan 14 warning.
+- 105 tes lulus (49 rules, 50 server, 6 unit). TypeScript dan build lulus. Lint `app components lib tests context` masih 30 error dan 14 warning.
 
 ### Yang masih terbuka
 
@@ -15,8 +15,7 @@ Fase 0–8 ada di `main` (`87ed71a`). Rules dan 9 indeks aktif di `palugada-nonp
 | Data lama | UMKM lama belum ditautkan ke pemilik; penautan baru lulus di emulator. Menu UMKM, Produk, dan Jasa superadmin menunggu ini. |
 | Pesanan | Scheduler untuk `GET /api/maintenance/expire-orders` (`Authorization: Bearer` berisi `CRON_SECRET`, maksimal 50 pesanan per panggilan). Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
 | Buyer | Metode ambil/antar belum tampil di detail produk. Alamat hanya dikelola di keranjang. |
-| Inventaris | Periode dan dasar perhitungan estimasi belum tampil. Pembelian belum punya tanggal dan referensi. |
-| Keuangan | Dashboard ringkasan `/toko` dan koreksi pengeluaran manual. |
+| Inventaris dan keuangan | Estimasi dengan penjualan belum UAT; bisa dicek mulai 26 November (H6). |
 | Katalog | Query memuat seluruh katalog aktif; kartu hanya ditampilkan bertahap di browser. |
 | Belum diuji di nonprod | Login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
 | Rilis prod | Penegasan hosting, backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. |

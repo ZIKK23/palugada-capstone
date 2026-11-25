@@ -3,10 +3,13 @@ import { createHash } from 'node:crypto';
 import { adminDb } from './admin';
 import { docId, MarketplaceError } from './marketplace';
 import { sellerBusiness } from './orders';
+import { jakartaStart } from '@/lib/marketplace/dates';
 import type { Session } from './session';
 
 const DAY = 86_400_000;
 const OFFSET = 7 * 3_600_000;
+// Penahan salah ketik tahun; catatan pembelian tidak bisa diedit.
+const FIRST_PURCHASE = Date.parse('2020-01-01T00:00:00+07:00');
 const JAKARTA_DAY = (time: number) => Math.floor((time + OFFSET) / DAY) * DAY - OFFSET;
 
 function text(value: unknown, label: string, min: number, max: number) {
@@ -40,9 +43,11 @@ export async function inventoryOverview(session: Session, requestedDays: string 
     db.collection('contacts').where('business_id','==',businessId).where('kind','==','vendor').get(),
   ]);
   const sold = new Map<string,number>();
+  const firstSale = new Map<string,number>();
   for (const movement of sales.docs) {
     const id = movement.get('productId');
     sold.set(id,(sold.get(id) ?? 0) + Number(movement.get('quantity') ?? 0));
+    firstSale.set(id,Math.min(firstSale.get(id) ?? end,movement.get('createdAt')));
   }
   const names = new Map([
     ...products.docs.map(doc => [doc.ref.path,doc.get('product_name')] as const),
@@ -54,12 +59,16 @@ export async function inventoryOverview(session: Session, requestedDays: string 
       const available = Number(doc.get('stock_available') ?? 0);
       const minimum = Number(doc.get('min_stock') ?? 0);
       const since = doc.get('inventoryStartedAt');
-      const coveredDays = typeof since === 'number' ? Math.max(0,Math.min(14,Math.floor((end - since) / DAY))) : 0;
+      const historyKnown = typeof since === 'number';
+      // Hari kalender WIB sejak stok dicatat. Produk lama bisa punya penjualan sebelum tanggal itu.
+      const from = historyKnown ? JAKARTA_DAY(Math.min(since,firstSale.get(doc.id) ?? end)) : end;
+      const coveredDays = Math.max(0,Math.min(14,(end - from) / DAY));
+      const averageDays = historyKnown ? coveredDays : 14;
       const recorded = sold.get(doc.id) ?? 0;
-      const average = recorded / (coveredDays || 14);
+      const average = recorded / (averageDays || 1);
       return {
-        id:doc.id,name:doc.get('product_name'),available,reserved:Number(doc.get('stock_reserved') ?? 0),
-        low:available <= minimum, minimum, coveredDays, sold:recorded,
+        id:doc.id,name:doc.get('product_name'),active:doc.get('is_active') === true,average,available,reserved:Number(doc.get('stock_reserved') ?? 0),
+        low:available <= minimum, minimum, coveredDays, historyKnown, averageDays, sold:recorded,
         target: Math.ceil(average * targetDays), recommendation: Math.max(0, Math.ceil(average * targetDays) - available),
       };
     }),
@@ -118,6 +127,9 @@ export async function mutateInventory(session: Session, input: Record<string, un
     } else if (input.action === 'purchase') {
       const materialId = docId(input.materialId);
       const vendorId = docId(input.vendorId);
+      const purchasedAt = jakartaStart(input.purchasedAt);
+      if (purchasedAt === null || purchasedAt > now || purchasedAt < FIRST_PURCHASE) throw new MarketplaceError('Tanggal pembelian tidak valid, terlalu lama, atau di masa depan.');
+      const reference = text(input.reference ?? '','Referensi',0,200) || null;
       const amount = positive(input.quantity,'Kuantitas');
       if (Math.round(amount * 1000) / 1000 !== amount) throw new MarketplaceError('Jumlah bahan maksimal tiga angka desimal.');
       const unitCost = positive(input.unitCost,'Harga satuan',true);
@@ -129,7 +141,7 @@ export async function mutateInventory(session: Session, input: Record<string, un
       }
       const purchase = db.doc(`purchases/${key}`);
       tx.create(purchase,{...owner,materialId,materialName:material.get('name'),vendorId,vendorName:vendor.get('name'),
-        quantity:amount,unit:material.get('unit'),unitCost,total,status:'menunggu'});
+        quantity:amount,unit:material.get('unit'),unitCost,total,purchasedAt,reference,status:'menunggu'});
       targetId = purchase.id;
     } else if (input.action === 'receive') {
       const purchase = db.doc(`purchases/${docId(input.id)}`);
@@ -147,7 +159,8 @@ export async function mutateInventory(session: Session, input: Record<string, un
       tx.update(purchase,{status:'diterima',receivedAt:now,receivedBy:session.uid});
       tx.create(db.doc(`stock_movements/purchase_${purchase.id}`),{...owner,target:material.path,action:'purchase_received',delta,before,after,source_id:purchase.id});
       tx.create(db.doc(`ledger_entries/purchase_${purchase.id}`),{...owner,direction:'keluar',account:'persediaan',
-        amount:snapshot.get('total'),source_type:'purchase',source_id:purchase.id,description:`Pembelian ${snapshot.get('materialName')}`});
+        amount:snapshot.get('total'),source_type:'purchase',source_id:purchase.id,
+        description:[`Pembelian ${snapshot.get('materialName')}`,snapshot.get('reference')].filter(Boolean).join(' · ')});
       targetId = purchase.id;
     } else throw new MarketplaceError('Tindakan inventaris tidak valid.');
     tx.create(operation,{...owner,fingerprint,targetId});

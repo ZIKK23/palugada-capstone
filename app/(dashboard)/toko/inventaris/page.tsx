@@ -1,23 +1,29 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { money } from '@/lib/marketplace/contracts';
+import { jakartaDate } from '@/lib/marketplace/dates';
 import styles from '../toko.module.css';
 
-interface Product { id:string; name:string; available:number;reserved:number;low:boolean;minimum:number;coveredDays:number;target:number;recommendation:number }
+interface Product { id:string; name:string; available:number;reserved:number;low:boolean;minimum:number;coveredDays:number;historyKnown:boolean;averageDays:number;sold:number;average:number;active:boolean;target:number;recommendation:number }
 interface Material { id:string; name:string; stock:number;unit:string }
 interface Vendor { id:string; name:string }
-interface Purchase { id:string; materialName:string; vendorName:string; quantity:number;unit:string;total:number;status:string }
+interface Purchase { id:string; materialName:string; vendorName:string; quantity:number;unit:string;total:number;status:string;purchasedAt?:number;reference?:string|null;receivedAt?:number }
 interface Movement { id:string; name:string;action:string;delta:number;reservedDelta?:number;createdAt:number;reason?:string;source_id?:string }
-interface Status {products:Product[];materials:Material[];vendors:Vendor[];purchases:Purchase[];movements:Movement[]}
+interface Status {targetDays:number;salesWindow:{start:number;end:number};products:Product[];materials:Material[];vendors:Vendor[];purchases:Purchase[];movements:Movement[]}
 
 const movementLabels: Record<string,string> = {
   initial:'Stok awal',adjusted:'Penyesuaian',order_reserved:'Dicadangkan untuk pesanan',
   order_completed:'Pesanan selesai',order_released:'Cadangan dilepas',purchase_received:'Pembelian diterima',
 };
 
-export default function InventoryPage() {
+const day = (time: number) => new Date(time).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric'});
+const decimal = (value: number) => value.toLocaleString('id-ID',{maximumFractionDigits:2});
+
+function Inventory() {
+  const [lowOnly,setLowOnly] = useState(useSearchParams().get('stok') === 'menipis');
   const [days,setDays] = useState(7);
   const [data,setData] = useState<Status | null>(null);
   const [error,setError] = useState('');
@@ -54,10 +60,12 @@ export default function InventoryPage() {
     } else if (kind === 'material') {
       void submit({action:'material',name:fields.get('name'),unit:fields.get('unit')},()=>form.reset());
     } else {
-      void submit({action:'purchase',materialId:fields.get('material'),vendorId:fields.get('vendor'),quantity:Number(fields.get('quantity')),unitCost:Number(fields.get('unitCost'))},()=>form.reset());
+      void submit({action:'purchase',materialId:fields.get('material'),vendorId:fields.get('vendor'),quantity:Number(fields.get('quantity')),unitCost:Number(fields.get('unitCost')),
+        purchasedAt:fields.get('purchasedAt'),reference:fields.get('reference')},()=>form.reset());
     }
   }
 
+  const products = data?.products.filter(product=>!lowOnly || (product.active && product.low)) ?? [];
   return <main className={styles.workspace}>
     <header className={styles.workspaceHead}><h1 className={styles.title}>Inventaris</h1><Link href="/toko" className={styles.ghostBtn}>Toko Saya</Link></header>
     {error && <p role="alert" className={styles.notice}>{error}</p>}
@@ -68,11 +76,16 @@ export default function InventoryPage() {
         <label>Target hari stok <select value={days} onChange={event=>setDays(Number(event.target.value))}>
           {[3,7,14,21,30].map(value=><option key={value}>{value}</option>)}
         </select></label>
-        {data.products.length ? data.products.map(product=><div className={styles.listItem} key={product.id}>
+        <p>Dasar estimasi: penjualan selesai {day(data.salesWindow.start)} – {day(data.salesWindow.end - 1)} (14 hari kalender terakhir, WIB, tanpa hari ini).
+          Rata-rata = terjual ÷ hari histori. Target = rata-rata × {data.targetDays} hari. Tambah = target − stok tersedia. Angka ini perkiraan, bukan kepastian penjualan.</p>
+        <label className={styles.check}><input type="checkbox" checked={lowOnly} onChange={event=>setLowOnly(event.target.checked)}/>Hanya produk aktif yang stoknya menipis</label>
+        {products.length ? products.map(product=><div className={styles.listItem} key={product.id}>
           <div><strong>{product.name}</strong><p>Tersedia {product.available} · Dicadangkan {product.reserved} · Minimum {product.minimum}</p>
-            {product.low && <p>Stok menipis</p>}</div>
-          <p>{product.coveredDays < 14 && 'Estimasi awal · '}Target {product.target} unit · Tambah {product.recommendation} unit</p>
-        </div>) : <p>Belum ada produk.</p>}
+            {product.low && <p>Stok menipis</p>}
+            <p>Terjual {product.sold} unit · rata-rata {decimal(product.average)} unit/hari{product.averageDays > 0 && ` (dibagi ${product.averageDays} hari)`}</p>
+            {product.coveredDays < 14 && <p>Estimasi awal: {!product.historyKnown ? 'awal pencatatan stok tidak diketahui' : product.coveredDays ? `histori baru ${product.coveredDays} dari 14 hari` : 'stok baru mulai dicatat hari ini'}.</p>}</div>
+          <p>Target {product.target} unit · Tambah {product.recommendation} unit</p>
+        </div>) : <p>{lowOnly ? 'Tidak ada produk aktif yang stoknya menipis.' : 'Belum ada produk.'}</p>}
       </section>
       <div className={styles.columns}>
         <form className={styles.panel} onSubmit={event=>submitForm(event,'adjust')}><h2>Penyesuaian stok</h2>
@@ -98,11 +111,15 @@ export default function InventoryPage() {
           <label>Vendor<select name="vendor" defaultValue="" required><option value="">Pilih vendor</option>{data.vendors.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
           <label>Jumlah<input name="quantity" required type="number" min=".001" step=".001"/></label>
           <label>Harga satuan (Rp)<input name="unitCost" required type="number" min={1} step={1}/></label>
+          <label>Tanggal pembelian (WIB)<input name="purchasedAt" required type="date" min="2020-01-01" max={jakartaDate(data.salesWindow.end)} defaultValue={jakartaDate(data.salesWindow.end)}/></label>
+          <label>Nomor nota atau keterangan (opsional)<input name="reference" maxLength={200}/></label>
         </div>
         <button className={styles.primaryBtn} disabled={busy || !data.materials.length || !data.vendors.length}>Catat pembelian</button>
       </form>
       <section className={styles.panel}><h2>Riwayat pembelian</h2>
-        {data.purchases.map(item=><div key={item.id} className={styles.listItem}><div><strong>{item.materialName} · #{item.id.slice(0,8)}</strong><p>{item.vendorName} · {item.quantity} {item.unit} · {money(item.total)} · {item.status}</p></div>
+        {data.purchases.map(item=><div key={item.id} className={styles.listItem}><div><strong>{item.materialName} · #{item.id.slice(0,8)}</strong><p>{item.vendorName} · {item.quantity} {item.unit} · {money(item.total)} · {item.status}</p>
+          {item.purchasedAt !== undefined && <p>Dibeli {day(item.purchasedAt)}{item.receivedAt ? ` · Diterima ${day(item.receivedAt)}` : ''}</p>}
+          {item.reference && <p>Ref. {item.reference}</p>}</div>
           {item.status==='menunggu' && <button disabled={busy} onClick={()=>void submit({action:'receive',id:item.id})}>Terima bahan</button>}
         </div>)}
         {!data.purchases.length && <p>Belum ada pembelian.</p>}
@@ -120,4 +137,8 @@ export default function InventoryPage() {
       </section>
     </div>}
   </main>;
+}
+
+export default function InventoryPage() {
+  return <Suspense fallback={<p>Memuat inventaris…</p>}><Inventory/></Suspense>;
 }

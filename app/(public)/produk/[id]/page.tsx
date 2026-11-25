@@ -1,6 +1,7 @@
 import { getProduct, getBusiness } from "@/lib/firestore/data-loader";
 import ProductDetailClient from "./ProductDetailClient";
 import { notFound } from "next/navigation";
+import { loadBuyerCatalog } from "@/lib/marketplace/buyer-catalog";
 import type { Metadata } from "next";
 import { getSeoMeta } from "@/lib/firestore/seo";
 import { autoGenerateSeo } from "@/lib/firestore/seo";
@@ -86,7 +87,9 @@ export default async function ProductDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const business = await getBusiness(product.business_id);
+  const [business,{ items }] = await Promise.all([getBusiness(product.business_id),loadBuyerCatalog()]);
+  const others = items.filter(item => item.kind === 'product' && item.id !== product.product_id);
+  const related = [...others.filter(item => item.businessId === product.business_id),...others.filter(item => item.businessId !== product.business_id && item.categoryId === product.category_id)].slice(0,6);
 
-  return <ProductDetailClient product={product} business={business} />;
+  return <ProductDetailClient product={product} business={business} related={related} />;
 }

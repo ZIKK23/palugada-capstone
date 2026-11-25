@@ -21,18 +21,22 @@ Disusun 25 November 2026 untuk `palugada-nonprod`. Dijalankan manual di browser.
 
 ## Pelaksanaan, 25 November 2026
 
+- H dijalankan setelah tambahan Fase 6–7, dengan kode yang belum di-commit dan sesi seller yang dimasuki pemilik. Pengujian penolakan lewat API; pembelian dan jurnal balik lewat formulir.
 - A dikerjakan pemilik. B sampai G dijalankan Claude lewat antarmuka di browser, sebagian dengan skrip pengisi form.
 - Toko yang dipakai adalah toko baru **Bengkel Afung**, bukan Kameumeut. UAT Kopi menggantikan Dawegan dan UAT Kue menggantikan Es kelapa. UAT Nonaktif dipakai untuk B8.
 - D8 memakai akun seller sebagai pembeli kedua.
-- Pencocokan akhir: setelah uji ulang, UAT Kopi 6 dan UAT Kue 1, semua cadangan 0, kas masuk 51.900, kas keluar 61.000. Semuanya cocok dengan pesanan dan jurnal.
+- Pencocokan akhir A–G: setelah uji ulang, UAT Kopi 6 dan UAT Kue 1, semua cadangan 0, kas masuk 51.900, kas keluar 61.000. Semuanya cocok dengan pesanan dan jurnal.
+
+- Pencocokan akhir H: UAT Gula 3,5 kg, UAT Kopi 6 tanpa cadangan, kas masuk 51.900, kas keluar 62.000. Cocok dengan 17 baris jurnal (langkah H13 dijalankan saat 15 baris).
 
 **Belum teruji di nonprod**
+- Estimasi dengan penjualan (H6): penjualan uji terjadi 25 November, jadi baru terhitung mulai 26 November.
 - Menautkan UMKM lama (A6).
 - Penutupan otomatis pesanan QRIS dan login Google.
 - CRUD jasa seller, reset password, kategori, dan SEO (tidak ada langkahnya di panduan ini).
 - Menyetujui pengajuan yang berisi area (lulus di emulator).
 
-**Data uji yang tertinggal:** toko dan tiga produk UAT (dua masih tampil di katalog), promo, vendor, bahan, satu pembelian, satu pengeluaran, tujuh pesanan, satu pengajuan buyer yang ditolak, dan kontak Ojek nonaktif.
+**Data uji yang tertinggal:** toko dan tiga produk UAT (dua masih tampil di katalog), promo, vendor, bahan, dua pembelian, tiga pengeluaran (dua dibatalkan lewat jurnal balik), delapan pesanan, satu pengajuan buyer yang ditolak, dan kontak Ojek nonaktif.
 
 ## A. Pengajuan seller
 
@@ -119,12 +123,30 @@ Ulangi C3–C6, B3, dan C8 pada lebar 390 px. Yang benar: tidak ada geser horizo
 
 Hasil: **OK** setelah perbaikan. Tidak ada geser horizontal di 19 halaman pada 390 px. C3–C6 dan C8–C9 diulang penuh pada lebar itu. Untuk B3, hanya penyimpanan Setting Toko yang diulang, di lebar desktop.
 
+## H. Tambahan Fase 6–7
+
+Toko uji: Bengkel Afung. Pembelian, jurnal, dan audit yang dibuat tidak bisa dihapus dari UI; pakai nilai kecil dan keterangan berawalan UAT.
+
+| # | Akun | Langkah | Hasil yang benar | Hasil |
+|---|---|---|---|---|
+| H1 | Tanpa login | Panggil endpoint ringkasan, keuangan, pesanan, inventaris, dan pembatalan | Ditolak | OK (401 semua) |
+| H2 | Seller | `/toko` | Tab Ringkasan terbuka pertama; angka sama dengan Keuangan untuk periode yang sama | OK |
+| H3 | Seller | Ganti periode 7, 30, dan 90 hari | Angka, tren, dan rincian harian mengikuti periode | OK |
+| H4 | Seller | Klik tiap kotak angka | Membuka daftar yang sesuai; jumlah barisnya sama | OK dengan catatan: Produk aktif 2 membuka 3 baris karena produk nonaktif ikut tampil (berlabel) |
+| H5 | Seller | Penjualan: Semua yang aktif, tiap status, Semua status | Daftar benar, tanpa galat indeks | OK; satu pesanan uji berpindah Menunggu → Diproses → Siap sesuai jumlah di Ringkasan. Dalam pengantaran hanya teruji kosong |
+| H6 | Seller | Inventaris: baca dasar estimasi, ganti target hari | Periode, pembagi, dan label estimasi awal benar; hitungan cocok | Sebagian: periode, label, dan ganti target OK; penjualan di jendela 14 hari masih 0, hitungan positif hanya lulus di emulator |
+| H7 | Seller | Filter stok menipis | Hanya produk aktif yang menipis | OK; UAT Kopi 3 dari minimum 3 tampil, produk nonaktif tidak |
+| H8 | Seller | Pembelian: tanggal kosong, masa depan, dan sebelum 2020 | Ditolak | OK (formulir dan server) |
+| H9 | Seller | Pembelian dengan tanggal kemarin dan referensi, lalu Terima | Tanggal dan referensi tampil; jurnal hari ini memuat referensi | OK; Terima ulang tidak mencatat dua kali |
+| H10 | Seller | Pembelian lama | Tetap tampil tanpa tanggal | OK |
+| H11 | Seller | Catat pengeluaran UAT, lalu batalkan dengan alasan | Jurnal balik; total kembali seperti semula; entri asal tetap ada | OK; 62.000 → 63.000 → 62.000 |
+| H12 | Seller | Batalkan lagi entri yang sama, jurnal balik, dan jurnal pembelian | Ditolak | OK (409); alasan sama diulang tidak mencatat dua kali |
+| H13 | Seller | Cocokkan jumlah baris buku besar dengan ringkasan | Sama | OK; 15 baris, masuk 51.900, keluar 62.000 |
+| H14 | Buyer | Panggil endpoint seller | Ditolak | OK; 403 di enam endpoint baca dan tiga aksi tulis, `/toko` dialihkan |
+| H15 | Seller | Ulangi H2, H4, H6, dan H11 pada 390 px | Tidak ada geser horizontal | OK |
+
 ## Sudah diketahui, jangan dicatat sebagai temuan baru
 
-- Inventaris belum menampilkan periode 14 hari dan dasar perhitungan estimasi.
-- Pembelian belum punya tanggal dan referensi.
-- Pengeluaran manual belum bisa dikoreksi.
-- `/toko` belum punya dashboard ringkasan; ringkasan ada di Keuangan.
 - Pesanan tunai tidak kedaluwarsa otomatis.
 - Metode ambil/antar belum tampil di detail produk.
 - Alamat hanya dikelola di keranjang.

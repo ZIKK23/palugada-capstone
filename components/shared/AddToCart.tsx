@@ -1,32 +1,36 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { ShoppingCart } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import Toast, { type ToastState } from '@/components/marketplace/Toast';
 import { useAuth } from '@/context/AuthContext';
 import type { ProdukItem } from '@/lib/firestore/types';
 import { marketplaceRequest } from '@/lib/marketplace/client';
+import { notifyCart } from '@/lib/marketplace/storefront';
 
-export default function AddToCart({ product, quantity = 1 }: { product: ProdukItem; quantity?: number }) {
+interface AddToCartProps { product: ProdukItem; quantity?: number; className?: string }
+
+export default function AddToCart({ product, quantity = 1, className }: AddToCartProps) {
   const { user, role, loading } = useAuth();
-  const [state, setState] = useState<'idle' | 'adding' | 'added'>('idle');
-  const [error, setError] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const closeToast = useCallback(() => setToast(null),[]);
   if (!product.stock_available || loading || role === 'superadmin') return null;
-  if (!user) return <Link href="/login" className="btn btn-outline">Masuk untuk belanja</Link>;
+  if (!user) return <Link href="/login" className={className}>Masuk untuk belanja</Link>;
   async function add() {
-    setState('adding');
-    setError('');
+    setAdding(true);
     try {
       await marketplaceRequest('cart','POST',{ productId: product.product_id, quantity });
-      setState('added');
+      notifyCart();
+      setToast({message:'Ditambahkan ke keranjang.',tone:'ok'});
     } catch (error) {
-      setState('idle');
-      setError(error instanceof Error ? error.message : 'Produk gagal ditambahkan.');
-    }
+      setToast({message:error instanceof Error ? error.message : 'Produk gagal ditambahkan.',tone:'error'});
+    } finally { setAdding(false); }
   }
-  return <div>
-    <button type="button" className="btn btn-primary" disabled={state === 'adding' || !Number.isInteger(quantity) || quantity < 1 || quantity > (product.stock_available ?? 0)} onClick={() => void add()}>
-      {state === 'adding' ? 'Menambahkan…' : 'Tambah ke keranjang'}
+  return <>
+    <button type="button" className={className} disabled={adding || !Number.isInteger(quantity) || quantity < 1 || quantity > product.stock_available} onClick={() => void add()}>
+      <ShoppingCart size={20} aria-hidden/>{adding ? 'Menambahkan…' : 'Tambah ke keranjang'}
     </button>
-    {state === 'added' && <p role="status">Ditambahkan. <Link href="/keranjang">Lihat keranjang</Link></p>}
-    {error && <p role="alert">{error}</p>}
-  </div>;
+    {toast && <Toast {...toast} onClose={closeToast} action={toast.tone === 'ok' ? {href:'/keranjang',label:'Lihat keranjang'} : undefined}/>}
+  </>;
 }

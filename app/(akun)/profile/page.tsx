@@ -3,6 +3,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { ChevronRight, ClipboardList, LayoutDashboard, LogOut, ShoppingCart, Store } from 'lucide-react';
+import BuyerNav from '@/components/marketplace/BuyerNav';
+import store from '@/components/marketplace/storefront.module.css';
+import Footer from '@/components/shared/Footer';
 import { notifyAccount } from '@/lib/account/client';
 import { useAuth } from '@/context/AuthContext';
 import { getUserDocument, updateUserDocument } from '@/lib/auth';
@@ -12,7 +16,7 @@ import SellerApplicationCard from './SellerApplicationCard';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, loading, logout } = useAuth();
+  const { user, role, loading, logout } = useAuth();
   
   const [displayName, setDisplayName] = useState('');
   const [alamat, setAlamat] = useState('');
@@ -164,77 +168,68 @@ export default function ProfilePage() {
     return 'U';
   };
 
+  const links = [
+    ...(role === 'superadmin' ? [{ href: '/admin', label: 'Panel admin', Icon: LayoutDashboard }] : [
+      { href: '/pesanan', label: 'Pesanan Saya', Icon: ClipboardList },
+      { href: '/keranjang', label: 'Keranjang', Icon: ShoppingCart },
+    ]),
+    ...(role === 'seller' ? [{ href: '/toko', label: 'Toko Saya', Icon: Store }] : []),
+  ];
+
   return (
-    <div className={styles.container}>
-      <div className={styles.glow1} />
-      <div className={styles.glow2} />
-
-      <div className={styles.card}>
-        <form onSubmit={handleSubmit} className={styles.form}>
-          {/* Kolom Kiri: Avatar + Deskripsi */}
-          <div className={styles.leftCol}>
-            <div className={styles.header}>
-              <h1 className={styles.title}>Profil</h1>
-              <p className={styles.subtitle}>Kelola informasi akun & data diri Anda</p>
-            </div>
-
-             <div className={styles.avatarSection}>
-              <div 
-                className={styles.avatarWrapper} 
-                onClick={handleAvatarClick}
-                role="button"
-                tabIndex={0}
-                aria-label="Ubah foto profil"
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleAvatarClick(); }}
-              >
+    <>
+      <BuyerNav />
+      <main className={store.page}>
+        <h1 className={store.catalogTitle}>Akun Saya</h1>
+        <div className={styles.layout}>
+          <aside className={styles.side}>
+            <div className={styles.identity}>
+              <button type="button" className={styles.avatarWrapper} onClick={handleAvatarClick} aria-label="Ubah foto profil">
                 {photoURL && !imageError ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img 
-                    src={photoURL} 
-                    alt="Foto Profil" 
-                    className={styles.avatar} 
-                    onError={() => setImageError(true)}
-                  />
+                  <img src={photoURL} alt="" className={styles.avatar} onError={() => setImageError(true)} />
                 ) : (
-                  <div className={styles.avatarFallback}>{getInitials()}</div>
+                  <span className={styles.avatarFallback}>{getInitials()}</span>
                 )}
-                <div className={styles.avatarOverlay}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                </div>
-              </div>
-              <input 
-                type="file" 
+                <span className={styles.avatarOverlay}>Ubah</span>
+              </button>
+              <input
+                type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
                 accept="image/*"
                 className={styles.fileInput}
                 aria-hidden="true"
+                tabIndex={-1}
               />
-              <span className={styles.avatarTip}>
-                {compressing ? 'Memproses WebP...' : 'Ukuran gambar otomatis dioptimalkan'}
-              </span>
+              <div>
+                <strong>{displayName || 'Pengguna'}</strong>
+                <span>{user?.email}</span>
+              </div>
             </div>
+            {compressing && <p role="status" className={styles.tip}>Memproses foto…</p>}
+            <nav className={styles.menu} aria-label="Menu akun">
+              {links.map(({ href, label, Icon }) => <Link key={href} href={href}><Icon size={20} aria-hidden />{label}<ChevronRight size={18} aria-hidden /></Link>)}
+              <button type="button" onClick={handleLogout}><LogOut size={20} aria-hidden />Keluar</button>
+            </nav>
+          </aside>
 
-            <button 
-              type="button" 
-              onClick={handleLogout}
-              className={styles.logoutBtn}
-            >
-              Keluar Akun
-            </button>
-          </div>
-
-          {/* Kolom Kanan: Input Form Fields */}
-          <div className={styles.rightCol}>
+          <div className={styles.content}>
+            <form onSubmit={handleSubmit} className={styles.card}>
+              <header>
+                <h2>Data diri</h2>
+                <p>Foto baru ikut tersimpan setelah Anda menekan Simpan perubahan.</p>
+              </header>
             <div className={styles.grid}>
               {/* Email (Read Only) */}
               <div className={styles.field}>
-                <label className={styles.label}>Alamat Email</label>
+                <label htmlFor="profile-email" className={styles.label}>Email</label>
                 <div className={styles.inputWrapper}>
                   <span className={styles.inputIcon}>
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
                   </span>
                   <input 
+                    id="profile-email"
                     type="email" 
                     value={user?.email ?? ''} 
                     className={styles.disabledInput} 
@@ -245,7 +240,7 @@ export default function ProfilePage() {
 
               {/* Nama Lengkap */}
               <div className={styles.field}>
-                <label htmlFor="profile-name" className={styles.label}>Nama Lengkap</label>
+                <label htmlFor="profile-name" className={styles.label}>Nama lengkap</label>
                 <div className={styles.inputWrapper}>
                   <span className={styles.inputIcon}>
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
@@ -264,7 +259,7 @@ export default function ProfilePage() {
 
               {/* Nomor Telepon */}
               <div className={styles.field}>
-                <label htmlFor="profile-phone" className={styles.label}>Nomor Telepon</label>
+                <label htmlFor="profile-phone" className={styles.label}>Nomor telepon</label>
                 <div className={styles.inputWrapper}>
                   <span className={styles.inputIcon}>
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
@@ -300,7 +295,7 @@ export default function ProfilePage() {
 
               {/* Alamat */}
               <div className={`${styles.field} ${styles.fullWidth}`}>
-                <label htmlFor="profile-address" className={styles.label}>Alamat Lengkap</label>
+                <label htmlFor="profile-address" className={styles.label}>Alamat lengkap</label>
                 <div className={styles.textareaWrapper}>
                   <textarea 
                     id="profile-address"
@@ -331,31 +326,27 @@ export default function ProfilePage() {
 
             {/* Action Buttons */}
             <div className={styles.actions}>
-              <Link href="/" className={styles.cancelBtn}>
-                Kembali ke Beranda
-              </Link>
-              
               <button 
                 id="profile-submit"
                 type="submit" 
-                className={styles.saveBtn}
+                className={store.primary}
                 disabled={pending}
               >
                 {pending ? (
                   <div className={styles.buttonSpinner}>
-                    <div className={styles.spinnerArc} />
-                    <span>Menyimpan...</span>
+                    <span>Menyimpan…</span>
                   </div>
                 ) : (
-                  <span>Simpan Perubahan</span>
+                  <span>Simpan perubahan</span>
                 )}
               </button>
             </div>
+            </form>
+            <SellerApplicationCard />
           </div>
-        </form>
-      </div>
-
-      <SellerApplicationCard />
-    </div>
+        </div>
+      </main>
+      <Footer />
+    </>
   );
 }

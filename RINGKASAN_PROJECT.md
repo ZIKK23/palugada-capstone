@@ -52,7 +52,7 @@ app/
 │   └── toko/               Seller: produk/jasa/setting, penjualan, promo, kontak, inventaris, keuangan
 └── api/                    account, catalog, marketplace, seller, admin, maintenance
 
-components/marketplace/     BuyerNav, BuyerCatalog, BuyerDetail, OrderWorkspace
+components/marketplace/     BuyerNav, BuyerCatalog, BuyerDetail, BuyerOrders, OrderWorkspace (seller)
 components/shared/          Footer, AddToCart, ReviewSection, peta, kartu di profil UMKM
 context/                    AuthContext, FavoritesContext
 lib/
@@ -128,7 +128,7 @@ Harga, stok, dan promo diperiksa ulang dalam transaksi, lalu stok dicadangkan. S
 Seller tidak bisa membeli produk tokonya sendiri.
 
 **Inventaris dan keuangan** — [lib/server/inventory.ts](lib/server/inventory.ts), [lib/server/finances.ts](lib/server/finances.ts)
-Perubahan stok dan jurnal memakai ID tetap agar tindakan berulang tidak tercatat dua kali. Harga modal disimpan privat di `produk/{id}/internal/finance`.
+Perubahan stok dan jurnal memakai ID tetap agar tindakan berulang tidak tercatat dua kali. Pengeluaran manual yang salah dibatalkan dengan jurnal balik. Tab Ringkasan `/toko` memakai perhitungan keuangan yang sama. Harga modal disimpan privat di `produk/{id}/internal/finance`.
 
 **Favorit** — [context/FavoritesContext.tsx](context/FavoritesContext.tsx)
 Wajib login. Daftarnya disimpan di **localStorage browser**; yang masuk Firestore hanya `like_count`. Favorit tidak ikut pindah perangkat.

@@ -6,8 +6,10 @@ import OrderWorkspace from '@/components/marketplace/OrderWorkspace';
 import styles from '../toko.module.css';
 
 function Sales() {
-  const selected = useSearchParams().get('id') ?? undefined;
-  return <OrderWorkspace key={selected} seller selectedId={selected} panel={styles.panel} row={styles.listItem} actions={styles.actions}/>;
+  const params = useSearchParams();
+  const selected = params.get('id') ?? undefined;
+  const status = params.get('status') ?? undefined;
+  return <OrderWorkspace key={selected} seller selectedId={selected} initialStatus={status} panel={styles.panel} row={styles.listItem} actions={styles.actions}/>;
 }
 
 export default function SalesPage() {

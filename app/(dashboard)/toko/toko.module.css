@@ -1,6 +1,6 @@
 .workspace { max-width: 1200px; margin: auto; padding: 32px 16px; color: var(--color-primary, #05472B); }
 .sales { display: grid; gap: 16px; margin-top: 24px; }
-.sales label { display: grid; gap: 8px; }
+.sales label { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .sales :is(button, select, textarea, input) { min-height: 44px; padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; }
 .workspaceHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .tabs { display: flex; gap: 8px; margin: 24px 0; flex-wrap: wrap; }
@@ -12,7 +12,18 @@
 .field { display: grid; gap: 8px; font-size: 14px; }
 .field input, .field textarea, .field select { width: 100%; max-width: 100%; padding: 12px; border: 1px solid var(--color-primary, #05472B); border-radius: 8px; background: var(--color-white, #FFFFFF); color: inherit; box-sizing: border-box; }
 .field textarea { min-height: 112px; resize: vertical; }
-.check { display: flex; align-items: center; gap: 8px; }
+.check, .sales .check { display: flex; align-items: center; gap: 8px; }
+.summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; }
+.tilesCompact { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.workspace .tile { display: grid; gap: 8px; align-content: start; line-height: 1.5; text-align: left; min-height: 88px; padding: 16px; border: 1px solid var(--color-secondary, #AADCAB); border-radius: 8px; background: var(--color-white, #FFFFFF); color: var(--color-primary, #05472B); font-size: 14px; text-decoration: none; overflow-wrap: anywhere; }
+.workspace .tile:hover { border-color: var(--color-primary, #05472B); }
+.tile strong { font-size: 24px; }
+.trend { display: flex; align-items: stretch; gap: 2px; height: 160px; border-bottom: 1px solid var(--color-secondary, #AADCAB); touch-action: pan-y; }
+.trendDay { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
+.trendBar, .trendBarActive { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--color-primary, #05472B); }
+.trendBarActive { background: var(--color-aqua, #00C0A3); }
+.trendAxis { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; }
 .preview { max-width: 100%; width: 160px; height: 160px; object-fit: contain; }
 .listItem { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--color-secondary, #AADCAB); padding: 16px 0; overflow-wrap: break-word; }
 .listItem > :first-child { min-width: 0; }

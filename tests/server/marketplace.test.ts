@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import type { Session } from '@/lib/server/session';
 import type { CheckoutSelection } from '@/lib/marketplace/contracts';
 import { exchangeFirestore, type FirestoreRequest } from '@/lib/firestore/wire';
+import { jakartaDate } from '@/lib/marketplace/dates';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 if (!host || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Gunakan emulator Firestore lokal.');
@@ -16,7 +17,7 @@ const { updateOrder, orderDetail, listOrders, expireOverdueOrders } = await impo
 const { savePromotion } = await import('@/lib/server/seller-promotions');
 const { listContacts, saveContact } = await import('@/lib/server/seller-contacts');
 const { inventoryOverview, mutateInventory } = await import('@/lib/server/inventory');
-const { addExpense, sellerFinances } = await import('@/lib/server/finances');
+const { addExpense, reverseExpense, sellerFinances, sellerSummary } = await import('@/lib/server/finances');
 const { moderateReview, platformMetrics, saveDriverListing, removeDriverListing } = await import('@/lib/server/platform-marketplace');
 const image = 'data:image/png;base64,YQ==';
 const session = (uid: string, role: Session['role'] = 'pelanggan'): Session => ({uid,role,email:null});
@@ -239,7 +240,7 @@ describe('marketplace order transactions', () => {
     const seller = session('seller-a','seller');
     const vendor = await saveContact(seller,{kind:'vendor',name:'Vendor lokal',phone:'081234567890',archived:false});
     const material = await mutateInventory(seller,{key:'inventory-material',action:'material',name:'Bahan baku',unit:'kg'});
-    const purchase = await mutateInventory(seller,{key:'inventory-purchase',action:'purchase',materialId:material.id,vendorId:vendor.id,quantity:1.5,unitCost:10000});
+    const purchase = await mutateInventory(seller,{key:'inventory-purchase',action:'purchase',materialId:material.id,vendorId:vendor.id,quantity:1.5,unitCost:10000,purchasedAt:jakartaDate(Date.now()),reference:'Nota 12'});
     await mutateInventory(seller,{key:'inventory-receive-one',action:'receive',id:purchase.id});
     await mutateInventory(seller,{key:'inventory-receive-two',action:'receive',id:purchase.id});
     expect((await db.doc('materials/'+material.id).get()).get('stock')).toBe(1.5);
@@ -248,6 +249,126 @@ describe('marketplace order transactions', () => {
     const ledger = await sellerFinances(seller,new URLSearchParams());
     expect(ledger.totals.purchases).toBe(15000);
     expect(ledger.cashFlow).toBe(-15000);
+    expect(ledger.entries[0].description).toBe('Pembelian Bahan baku · Nota 12');
+    expect((await inventoryOverview(seller,'7')).purchases).toMatchObject([{reference:'Nota 12',purchasedAt:expect.any(Number),status:'diterima'}]);
+  });
+
+  it('requires a valid purchase date that is not in the future and keeps the reference optional',async () => {
+    const seller = session('seller-a','seller');
+    const vendor = await saveContact(seller,{kind:'vendor',name:'Vendor lokal',phone:'081234567890',archived:false});
+    const material = await mutateInventory(seller,{key:'inventory-material',action:'material',name:'Bahan baku',unit:'kg'});
+    const buy = (key: string, extra: object) => mutateInventory(seller,{key:`purchase-date-${key}`,action:'purchase',materialId:material.id,vendorId:vendor.id,quantity:1,unitCost:1000,...extra});
+    for (const [index,purchasedAt] of [undefined,'','2026-02-30','25-11-2026','0202-11-25',jakartaDate(Date.now() + 86_400_000)].entries()) {
+      await expect(buy(`bad-${index}`,{purchasedAt})).rejects.toMatchObject({status:400});
+    }
+    await expect(buy('long-reference',{purchasedAt:'2026-01-05',reference:'x'.repeat(201)})).rejects.toMatchObject({status:400});
+    const {id} = await buy('valid',{purchasedAt:'2026-01-05'});
+    expect((await db.doc('purchases/'+id).get()).data()).toMatchObject({purchasedAt:Date.parse('2026-01-05T00:00:00+07:00'),reference:null});
+    expect((await db.collection('purchases').get()).size).toBe(1);
+  });
+
+  it('bases the estimate on recorded sales inside the 14 day window',async () => {
+    const seller = session('seller-a','seller');
+    const day = 86_400_000;
+    const {salesWindow} = await inventoryOverview(seller,'7');
+    expect(salesWindow.end - salesWindow.start).toBe(14 * day);
+    await db.doc('produk/p-a').update({inventoryStartedAt:salesWindow.start - day});
+    const sale = {business_id:'shop-a',productId:'p-a',action:'order_completed',quantity:7};
+    await db.collection('stock_movements').add({...sale,createdAt:salesWindow.start});
+    await db.collection('stock_movements').add({...sale,createdAt:salesWindow.start - 1});
+    await db.collection('stock_movements').add({...sale,createdAt:salesWindow.end});
+    const [product] = (await inventoryOverview(seller,'14')).products;
+    expect(product).toMatchObject({sold:7,average:.5,coveredDays:14,target:7,recommendation:6,active:true});
+  });
+
+  it('divides by the calendar days actually covered and labels unknown history',async () => {
+    const seller = session('seller-a','seller');
+    const day = 86_400_000;
+    const {salesWindow:{end}} = await inventoryOverview(seller,'7');
+    const product = async () => (await inventoryOverview(seller,'7')).products.find(item=>item.id==='p-a');
+    const sale = {business_id:'shop-a',productId:'p-a',action:'order_completed'};
+    await db.doc('produk/p-a').update({inventoryStartedAt:end - 2 * day + 1_800_000});
+    await db.collection('stock_movements').add({...sale,quantity:28,createdAt:end - day});
+    expect(await product()).toMatchObject({coveredDays:2,averageDays:2,average:14,target:98,historyKnown:true});
+    // Produk lama yang baru disesuaikan hari ini: penjualan terlama menjadi awal histori.
+    await db.doc('produk/p-a').update({inventoryStartedAt:end + 1});
+    await db.collection('stock_movements').add({...sale,quantity:112,createdAt:end - 14 * day});
+    expect(await product()).toMatchObject({coveredDays:14,average:10,target:70});
+    await db.doc('produk/p-a').update({inventoryStartedAt:FieldValue.delete()});
+    expect(await product()).toMatchObject({coveredDays:0,averageDays:14,average:10,historyKnown:false});
+  });
+
+  it('keeps shop counts when the ledger is too long and matches finances otherwise',async () => {
+    const seller = session('seller-a','seller');
+    await addExpense(seller,{key:'expense-request-123456',amount:500,account:'operasional',description:'Biaya kemasan'});
+    const finances = await sellerFinances(seller,new URLSearchParams());
+    const summary = await sellerSummary(seller,new URLSearchParams());
+    expect(summary).toMatchObject({start:finances.start,end:finances.end,newOrders:finances.newOrders,activeProducts:finances.activeProducts,
+      ledger:{totals:finances.totals,trend:finances.trend}});
+    expect(summary).not.toHaveProperty('entries');
+    const row = {business_id:'shop-a',direction:'masuk',amount:1,source_type:'order',createdAt:Date.now()};
+    for (let start = 0; start < 1000; start += 500) {
+      const batch = db.batch();
+      for (let index = start; index < start + 500; index++) batch.set(db.doc(`ledger_entries/row_${index}`),row);
+      await batch.commit();
+    }
+    await expect(sellerFinances(seller,new URLSearchParams())).rejects.toMatchObject({status:400});
+    expect(await sellerSummary(seller,new URLSearchParams())).toMatchObject({ledger:null,activeProducts:finances.activeProducts});
+  });
+
+  it('lists every open order of the shop beyond the newest 50 and nothing from other shops',async () => {
+    const seller = session('seller-a','seller');
+    const batch = db.batch();
+    const order = (id: string, extra: object) => batch.set(db.doc('orders/'+id),{id,businessId:'shop-a',buyerId:'buyer',fulfillmentStatus:'selesai',items:[],...extra});
+    order('old-open',{fulfillmentStatus:'menunggu',createdAt:1});
+    order('old-ready',{fulfillmentStatus:'siap',createdAt:2});
+    order('foreign',{businessId:'shop-b',fulfillmentStatus:'menunggu',createdAt:3});
+    for (let index = 0; index < 51; index++) order(`done-${index}`,{createdAt:100 + index});
+    await batch.commit();
+    const ids = async (status: string | null) => (await listOrders(seller,true,status)).map(item=>item.id);
+    expect(await ids('menunggu')).toEqual(['old-open']);
+    expect(await ids('aktif')).toEqual(['old-ready','old-open']);
+    expect(await ids(null)).toHaveLength(50);
+    expect(await ids('selesai')).toHaveLength(50);
+    expect(await sellerSummary(seller,new URLSearchParams())).toMatchObject({newOrders:1,activeOrders:2});
+  });
+
+  it('reverses a manual expense once, keeps the original, and rejects other sources and shops',async () => {
+    const seller = session('seller-a','seller');
+    const {id} = await addExpense(seller,{key:'expense-request-123456',amount:500,account:'operasional',description:'Biaya kemasan'});
+    const before = (await db.doc('ledger_entries/'+id).get()).data();
+    await expect(reverseExpense(seller,{id,reason:'x'})).rejects.toMatchObject({status:400});
+    await expect(reverseExpense(session('seller-b','seller'),{id,reason:'Salah jumlah'})).rejects.toMatchObject({status:404});
+    const results = await Promise.allSettled([reverseExpense(seller,{id,reason:'Salah jumlah'}),reverseExpense(seller,{id,reason:'Salah jumlah'})]);
+    expect(results.every(result=>result.status === 'fulfilled')).toBe(true);
+    await expect(reverseExpense(seller,{id,reason:'Alasan berbeda'})).rejects.toMatchObject({status:409});
+    await expect(reverseExpense(seller,{id:`${id}_reversal`,reason:'Balik lagi'})).rejects.toMatchObject({status:409});
+    expect((await db.doc('ledger_entries/'+id).get()).data()).toEqual(before);
+    expect((await db.collection('ledger_entries').get()).size).toBe(2);
+    expect((await db.collection('audit_logs').where('action','==','expense.reverse').get()).size).toBe(1);
+
+    await db.doc('ledger_entries/order_x_payment').set({business_id:'shop-a',source_type:'order',direction:'masuk',amount:1,createdAt:Date.now()});
+    await expect(reverseExpense(seller,{id:'order_x_payment',reason:'Bukan manual'})).rejects.toMatchObject({status:409});
+    await expect(reverseExpense(seller,{id:'../x',reason:'ID rusak'})).rejects.toMatchObject({status:400});
+
+    const ledger = await sellerFinances(seller,new URLSearchParams({source:'manual'}));
+    expect(ledger.totals).toMatchObject({expenses:0,operating:0});
+    expect(ledger.entries.reduce((sum,entry)=>sum+entry.amount,0)).toBe(0);
+    expect(ledger.entries.find(entry=>entry.id===id)).toMatchObject({reversed:true,reversalOf:null});
+    expect(ledger.entries.find(entry=>entry.id!==id)).toMatchObject({reversed:false,reversalOf:id,amount:-500});
+  });
+
+  it('marks an expense as reversed even when its reversal is outside the period',async () => {
+    const seller = session('seller-a','seller');
+    const {id} = await addExpense(seller,{key:'expense-request-123456',amount:500,account:'operasional',description:'Biaya kemasan'});
+    await reverseExpense(seller,{id,reason:'Salah jumlah'});
+    const old = Date.now() - 60 * 86_400_000;
+    await db.doc('ledger_entries/'+id).update({createdAt:old});
+    const date = jakartaDate(old);
+    const past = await sellerFinances(seller,new URLSearchParams({start:date,end:date}));
+    expect(past.entries).toMatchObject([{id,reversed:true}]);
+    expect(past.totals.expenses).toBe(500);
+    expect((await sellerFinances(seller,new URLSearchParams())).totals.expenses).toBe(-500);
   });
 
   it('initializes legacy stock through a reasoned stock adjustment and prevents negative balances',async () => {
@@ -267,7 +388,7 @@ describe('marketplace order transactions', () => {
     await updateOrder(seller,id,{action:'proses'},true);
     await updateOrder(seller,id,{action:'siap'},true);
     await updateOrder(seller,id,{action:'catat_tunai'},true);
-    expect((await sellerFinances(seller,new URLSearchParams())).totals.revenue).toBe(0);
+    expect(await sellerFinances(seller,new URLSearchParams())).toMatchObject({newOrders:0,activeOrders:1,totals:{revenue:0}});
     await updateOrder(seller,id,{action:'selesai'},true);
     const expense = {key:'expense-request-123456',amount:500,account:'operasional',description:'Biaya kemasan'};
     await addExpense(seller,expense);
@@ -276,6 +397,8 @@ describe('marketplace order transactions', () => {
     expect(ledger.totals).toMatchObject({income:5000,revenue:5000,cogs:2200,operating:500});
     expect(ledger.estimate).toBe(2300);
     expect(ledger.cashFlow).toBe(4500);
+    expect(ledger.trend.reduce((sum,day)=>sum+day.revenue,0)).toBe(ledger.totals.revenue);
+    expect(ledger).toMatchObject({newOrders:0,activeOrders:0});
     const manual = await sellerFinances(seller,new URLSearchParams({source:'manual'}));
     expect(manual.entries).toHaveLength(1);
     expect(manual.cashFlow).toBe(-500);

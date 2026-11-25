@@ -1,59 +1,83 @@
 'use client';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef } from 'react';
-import { Bike, ClipboardList, Home, Leaf, MapPin, Search, ShoppingCart, Store, UserRound } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ClipboardList, Home, MapPin, Search, ShoppingCart, Store, UserRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { trackClickEvent } from '@/lib/firestore/analytics';
+import { marketplaceRequest } from '@/lib/marketplace/client';
+import { onCartChange } from '@/lib/marketplace/storefront';
 import styles from './storefront.module.css';
+
+const primaryLinks = [
+  { href:'/', label:'Beranda' }, { href:'/katalog?type=product', label:'Belanja' },
+  { href:'/katalog?type=product&food=1', label:'Makanan' }, { href:'/katalog?type=service', label:'Jasa' },
+  { href:'/ojek', label:'Ojek' }, { href:'/bisnis', label:'Toko warga' }, { href:'/#tentang', label:'Tentang' },
+];
 
 export default function BuyerNav() {
   const pathname = usePathname();
   const { user, role } = useAuth();
   const lastViewed = useRef('');
+  const [cartCount,setCartCount] = useState(0);
   useEffect(() => {
     const location = pathname + window.location.search;
     if (location === lastViewed.current) return;
     lastViewed.current = location;
     void trackClickEvent('page_view',{ itemName:`Halaman: ${pathname}`, marketplaceUrl:location });
   },[pathname]);
+  const uid = user?.uid;
+  const shopper = Boolean(uid) && role !== 'superadmin';
+  useEffect(() => {
+    if (!shopper) return;
+    let active = true;
+    const load = () => void marketplaceRequest<{ groups: { items: unknown[] }[] }>('cart')
+      .then(cart => { if (active) setCartCount(cart.groups.reduce((sum,group) => sum + group.items.length,0)); })
+      .catch(() => { /* Angka keranjang hanya pelengkap navigasi. */ });
+    load();
+    const stop = onCartChange(load);
+    return () => { active = false; stop(); };
+  },[uid,shopper]);
   const account = user ? '/profile' : '/login';
-  const primaryLinks = [
-    { href:'/', label:'Beranda' }, { href:'/katalog?type=product', label:'Belanja' },
-    { href:'/katalog?type=product&food=1', label:'Makanan' }, { href:'/katalog?type=service', label:'Jasa' },
-    { href:'/ojek', label:'Ojek' }, { href:'/bisnis', label:'Toko warga' }, { href:'/#tentang', label:'Tentang' },
-  ];
+  const count = shopper ? cartCount : 0;
+  const cartLabel = count ? `Keranjang, ${count} produk` : 'Keranjang';
+  const badge = count > 0 && <b className={styles.badge} aria-hidden>{count > 99 ? '99+' : count}</b>;
   const mobile = [
-    { href:'/', label:'Beranda', Icon:Home }, { href:'/katalog', label:'Katalog', Icon:Store },
-    { href:'/keranjang', label:'Keranjang', Icon:ShoppingCart }, { href:'/pesanan', label:'Pesanan', Icon:ClipboardList },
-    { href:account, label:'Akun', Icon:UserRound },
+    { href:'/', label:'Beranda', Icon:Home, current:pathname === '/' },
+    { href:'/katalog', label:'Katalog', Icon:Store, current:/^\/(katalog|produk|layanan)/.test(pathname) },
+    { href:'/keranjang', label:'Keranjang', Icon:ShoppingCart, current:pathname === '/keranjang' },
+    { href:'/pesanan', label:'Pesanan', Icon:ClipboardList, current:pathname === '/pesanan' },
+    { href:account, label:'Akun', Icon:UserRound, current:pathname === account },
   ];
   return <>
     <header className={styles.header}>
-      <div className={styles.topBar}><span>Dari Banjarsari untuk semua kebutuhanmu</span><Link href="/bisnis">Dukung usaha lokal</Link></div>
       <div className={styles.navMain}>
-        <Link href="/" className={styles.brand}><Leaf aria-hidden size={32}/><span>Palugada<small>Belanja lokal</small></span></Link>
-        <div className={styles.location}><MapPin aria-hidden size={21}/><span>Banjarsari, Garut</span></div>
+        <Link href="/" className={styles.brand} aria-label="PALUGADA, ke beranda"><i><Image src="/logo-palugada.webp" alt="" width={48} height={48} unoptimized priority/></i><span>Palugada</span></Link>
+        <form action="/katalog" className={styles.search} role="search">
+          <input name="q" aria-label="Cari produk, makanan, atau jasa" placeholder="Cari produk, makanan, atau jasa"/>
+          <button type="submit" aria-label="Cari"><Search size={20} aria-hidden/></button>
+        </form>
         <div className={styles.navTools}>
           {role === 'superadmin' && <Link href="/admin">Panel admin</Link>}
-          {role === 'seller' && <Link href="/toko">Toko Saya</Link>}
-          <Link href="/pesanan" aria-label="Pesanan Saya"><ClipboardList size={22}/></Link>
-          <Link href="/keranjang" aria-label="Keranjang"><ShoppingCart size={22}/></Link>
-          <Link href={account} aria-label={user ? 'Profil Saya' : 'Masuk'}><UserRound size={22}/></Link>
+          {role === 'seller' && <Link href="/toko"><Store size={22} aria-hidden/><span>Toko Saya</span></Link>}
+          <Link href="/pesanan"><ClipboardList size={22} aria-hidden/><span>Pesanan</span></Link>
+          <Link href="/keranjang" aria-label={cartLabel}><i><ShoppingCart size={22} aria-hidden/>{badge}</i><span>Keranjang</span></Link>
+          <Link href={account}><UserRound size={22} aria-hidden/><span>{user ? 'Akun' : 'Masuk'}</span></Link>
         </div>
-        <form action="/katalog" className={styles.search} role="search">
-          <Search size={20} aria-hidden/><input name="q" aria-label="Cari produk, makanan, atau jasa" placeholder="Cari produk, makanan, atau jasa"/>
-          <button type="submit">Cari</button>
-        </form>
       </div>
-      <nav className={styles.navLinks} aria-label="Navigasi utama">
-        {primaryLinks.map(({href,label}) => <Link href={href} key={href} aria-current={pathname === href ? 'page' : undefined}>
-          {label === 'Ojek' && <Bike size={16} aria-hidden/>}{label}
-        </Link>)}
-      </nav>
+      <div className={styles.navLinks}>
+        <nav aria-label="Navigasi utama">
+          {primaryLinks.map(({href,label}) => <Link href={href} key={href} aria-current={pathname === href ? 'page' : undefined}>{label}</Link>)}
+        </nav>
+        <span><MapPin aria-hidden size={16}/>Banjarsari, Garut</span>
+      </div>
     </header>
     <nav className={styles.mobileBottom} aria-label="Navigasi ponsel">
-      {mobile.map(({href,label,Icon}) => <Link href={href} key={label} aria-current={pathname === href ? 'page' : undefined}><Icon size={21} aria-hidden/>{label}</Link>)}
+      {mobile.map(({href,label,Icon,current}) => <Link href={href} key={label} aria-current={current ? 'page' : undefined}
+        aria-label={label === 'Keranjang' ? cartLabel : undefined}>
+        <i><Icon size={22} aria-hidden/>{label === 'Keranjang' && badge}</i>{label}
+      </Link>)}
     </nav>
   </>;
 }

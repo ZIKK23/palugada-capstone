@@ -4,7 +4,7 @@ import { listOrders, orderDetail, updateOrder } from '@/lib/server/orders';
 import { listPromotions, savePromotion } from '@/lib/server/seller-promotions';
 import { listContacts, saveContact } from '@/lib/server/seller-contacts';
 import { inventoryOverview, mutateInventory } from '@/lib/server/inventory';
-import { addExpense, sellerFinances } from '@/lib/server/finances';
+import { addExpense, reverseExpense, sellerFinances, sellerSummary } from '@/lib/server/finances';
 
 async function handle(request: Request, {params}: {params: Promise<{resource: string}>}) {
   try {
@@ -19,8 +19,9 @@ async function handle(request: Request, {params}: {params: Promise<{resource: st
       if (resource === 'seller-contacts') return Response.json(await listContacts(session,id));
       if (resource === 'seller-inventory') return Response.json(await inventoryOverview(session,new URL(request.url).searchParams.get('days')));
       if (resource === 'seller-finances') return Response.json(await sellerFinances(session,new URL(request.url).searchParams));
+      if (resource === 'seller-summary') return Response.json(await sellerSummary(session,new URL(request.url).searchParams));
       if (resource === 'orders' || resource === 'seller-orders') {
-        return Response.json(id ? await orderDetail(session,id,seller) : { orders: await listOrders(session,seller) });
+        return Response.json(id ? await orderDetail(session,id,seller) : { orders: await listOrders(session,seller,new URL(request.url).searchParams.get('status')) });
       }
     }
     if (request.method === 'DELETE' && resource === 'addresses') {
@@ -37,7 +38,7 @@ async function handle(request: Request, {params}: {params: Promise<{resource: st
       if (resource === 'seller-promos') return Response.json(await savePromotion(session,body));
       if (resource === 'seller-contacts') return Response.json(await saveContact(session,body));
       if (resource === 'seller-inventory') return Response.json(await mutateInventory(session,body));
-      if (resource === 'seller-finances') return Response.json(await addExpense(session,body));
+      if (resource === 'seller-finances') return Response.json(await (body.action === 'reverse' ? reverseExpense : addExpense)(session,body));
       if (resource === 'cart') {
         await setCartItem(session.uid,body.productId,body.quantity,request.method === 'POST');
         return Response.json({ ok: true });

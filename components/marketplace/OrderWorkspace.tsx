@@ -5,19 +5,20 @@ import { useAuth } from '@/context/AuthContext';
 import { compressToWebPBase64 } from '@/lib/imageUtils';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { money, type Order } from '@/lib/marketplace/contracts';
+import { jakartaDate } from '@/lib/marketplace/dates';
 
-interface Detail {
+export interface OrderDetail {
   order: Order;
   qrisImage: string | null;
   proof: string | null;
   history: { id: string; action: string; reason: string | null; createdAt: number }[];
 }
 
-const paymentLabels = {
+export const paymentLabels = {
   menunggu: 'Belum lunas', bukti_dikirim: 'Bukti dikirim', ditolak: 'Bukti ditolak', lunas: 'Lunas',
   refund_pending: 'Menunggu pengembalian dana', dikembalikan: 'Dana dikembalikan',
 };
-const fulfillmentLabels = {
+export const fulfillmentLabels = {
   menunggu: 'Menunggu seller', diproses: 'Diproses', siap: 'Siap', dalam_pengantaran: 'Dalam pengantaran',
   selesai: 'Selesai', dibatalkan: 'Dibatalkan', kedaluwarsa: 'Kedaluwarsa',
 };
@@ -26,7 +27,7 @@ const actionLabels: Record<string,string> = {
   tolak_qris:'Tolak bukti', catat_tunai:'Catat pembayaran tunai', proses:'Mulai proses', siap:'Tandai siap',
   antar:'Mulai antar', selesai:'Selesaikan', batal:'Batalkan', refund:'Catat pengembalian dana', kedaluwarsa:'Tutup pesanan kedaluwarsa',
 };
-const historyLabels: Record<string,string> = {
+export const historyLabels: Record<string,string> = {
   dibuat:'Pesanan dibuat', bukti:'Bukti pembayaran dikirim', terima_qris:'Pembayaran QRIS divalidasi',
   tolak_qris:'Bukti ditolak', catat_tunai:'Pembayaran tunai dicatat', proses:'Mulai diproses', siap:'Pesanan siap',
   antar:'Mulai diantar', selesai:'Pesanan selesai', batal:'Pesanan dibatalkan', refund:'Dana dikembalikan', kedaluwarsa:'Pesanan kedaluwarsa',
@@ -38,8 +39,8 @@ const confirmations: Record<string,string> = {
   batal:'Batalkan pesanan ini? Pembatalan tidak bisa diurungkan.',
   refund:'Catat bahwa dana sudah dikembalikan ke pembeli?',
 };
-const date = (value: number) => new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(value);
-const day = (value: number) => new Date(value + 7 * 3_600_000).toISOString().slice(0,10);
+export const date = (value: number) => new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(value);
+export const closedStatuses = ['selesai','dibatalkan','kedaluwarsa'];
 
 function actionsFor(order: Order, seller: boolean) {
   const actions: string[] = [];
@@ -50,7 +51,7 @@ function actionsFor(order: Order, seller: boolean) {
   if (expired) actions.push('kedaluwarsa');
   if (!seller) return actions;
   if (fulfillment === 'dibatalkan' && payment === 'refund_pending') return ['refund'];
-  if (['selesai','dibatalkan','kedaluwarsa'].includes(fulfillment)) return actions;
+  if (closedStatuses.includes(fulfillment)) return actions;
   if (payment === 'bukti_dikirim') actions.push('terima_qris','tolak_qris');
   if (fulfillment === 'menunggu' && (order.paymentMethod === 'tunai' || payment === 'lunas')) actions.push('proses');
   if (fulfillment === 'diproses') actions.push('siap');
@@ -61,17 +62,17 @@ function actionsFor(order: Order, seller: boolean) {
   return actions;
 }
 
-export default function OrderWorkspace({ seller, selectedId, panel, row, actions }: {
-  seller?: boolean; selectedId?: string; panel: string; row: string; actions: string;
+export default function OrderWorkspace({ seller, selectedId, initialStatus, panel, row, actions }: {
+  seller?: boolean; selectedId?: string; initialStatus?: string; panel: string; row: string; actions: string;
 }) {
   const { user } = useAuth();
   const [orders,setOrders] = useState<Order[]>([]);
   const [selected,setSelected] = useState(selectedId ?? '');
-  const [detail,setDetail] = useState<Detail | null>(null);
+  const [detail,setDetail] = useState<OrderDetail | null>(null);
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
-  const [loaded,setLoaded] = useState(false);
-  const [filter,setFilter] = useState('');
+  const [loadedUrl,setLoadedUrl] = useState('');
+  const [filter,setFilter] = useState(initialStatus && (initialStatus === 'aktif' || initialStatus in fulfillmentLabels) ? initialStatus : '');
   const [search,setSearch] = useState('');
   const [start,setStart] = useState('');
   const [end,setEnd] = useState('');
@@ -79,23 +80,27 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
   const [revision,setRevision] = useState(0);
   const resource = seller ? 'seller-orders' : 'orders';
   const detailUrl = `${resource}?id=${encodeURIComponent(selected)}`;
+  // Status terbuka diambil lengkap dari server; selain itu 50 pesanan terbaru.
+  const complete = Boolean(filter) && !closedStatuses.includes(filter);
+  const listUrl = complete ? `${resource}?status=${filter}` : resource;
+  const loaded = Boolean(loadedUrl);
 
   useEffect(() => {
     if (!user) return;
     let active = true;
     const fail = (error: Error) => { if (active) setError(error.message); };
-    marketplaceRequest<{orders: Order[]}>(resource)
-      .then(list => { if (active) { setOrders(list.orders); setLoaded(true); } }).catch(fail);
-    if (selected) marketplaceRequest<Detail>(detailUrl)
+    marketplaceRequest<{orders: Order[]}>(listUrl)
+      .then(list => { if (active) { setOrders(list.orders); setLoadedUrl(listUrl); } }).catch(fail);
+    if (selected) marketplaceRequest<OrderDetail>(detailUrl)
       .then(order => { if (active) setDetail(order); }).catch(fail);
     return () => { active = false; };
-  },[user,resource,selected,detailUrl,revision]);
+  },[user,listUrl,selected,detailUrl,revision]);
 
   const shown = detail?.order.id === selected ? detail : null;
   const filtered = orders.filter(order => {
-    const date = day(order.createdAt);
+    const date = jakartaDate(order.createdAt);
     const term = search.trim().toLowerCase();
-    return (!filter || order.fulfillmentStatus===filter) && (!start || date>=start) && (!end || date<=end)
+    return (!filter || (filter==='aktif' ? !closedStatuses.includes(order.fulfillmentStatus) : order.fulfillmentStatus===filter)) && (!start || date>=start) && (!end || date<=end)
       && (!term || [order.id,order.buyerName,order.address?.recipient,...order.items.map(item=>item.name)].some(text=>text?.toLowerCase().includes(term)));
   });
   async function perform(action: string, file?: File) {
@@ -122,10 +127,10 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
     {!loaded && !error && <p role="status">Memuat pesanan…</p>}
     {loaded && <section className={panel}>
       {seller && <>
-        <label>Status pemenuhan<select value={filter} onChange={event => setFilter(event.target.value)}>
-          <option value="">Semua status</option>{Object.entries(fulfillmentLabels).map(([value,label]) => <option value={value} key={value}>{label}</option>)}
+        <label>Status pemenuhan<select value={filter} onChange={event => { setError(''); setFilter(event.target.value); }}>
+          <option value="">Semua status</option><option value="aktif">Semua yang aktif</option>{Object.entries(fulfillmentLabels).map(([value,label]) => <option value={value} key={value}>{label}</option>)}
         </select></label>
-        <label>Cari di 50 pesanan terbaru<input value={search} placeholder="Nomor, pembeli, atau produk" onChange={event=>setSearch(event.target.value)}/></label>
+        <label>{complete ? 'Cari di semua pesanan dengan status ini' : 'Cari di 50 pesanan terbaru'}<input value={search} placeholder="Nomor, pembeli, atau produk" onChange={event=>setSearch(event.target.value)}/></label>
         <div className={actions}>
           <label>Mulai (WIB)<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label>
           <label>Sampai (WIB)<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label>
@@ -135,7 +140,7 @@ export default function OrderWorkspace({ seller, selectedId, panel, row, actions
         <div><strong>{seller ? order.buyerName : order.businessName} · #{order.id.slice(0,8)}</strong><p>{date(order.createdAt)}</p><p>{fulfillmentLabels[order.fulfillmentStatus]} · {paymentLabels[order.paymentStatus]}</p></div>
         <strong>{money(order.total)}</strong><button type="button" onClick={() => { setError(''); setSelected(order.id); setReason(''); }}>Detail</button>
       </div>)}
-      {!filtered.length && <p>Tidak ada pesanan.</p>}
+      {!filtered.length && (loadedUrl === listUrl ? <p>Tidak ada pesanan.</p> : !error && <p role="status">Memuat pesanan…</p>)}
     </section>}
     {shown && <section className={panel}>
       <h2>Pesanan #{shown.order.id.slice(0,8)}</h2>

@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { money } from '@/lib/marketplace/contracts';
 import styles from '../toko.module.css';
@@ -9,14 +10,15 @@ interface FinanceData {
   start:string;end:string;cashFlow:number;estimate:number|null;
   totals:{income:number;expenses:number;gross:number;discount:number;cogs:number;revenue:number;purchases:number;refunds:number;operating:number};
   trend:{date:string;income:number;expenses:number}[];
-  entries:{id:string;date:number;account:string;direction:string;source:string;sourceId:string;description:string;amount:number;costKnown:boolean}[];
+  entries:{id:string;date:number;account:string;direction:string;source:string;sourceId:string;description:string;amount:number;costKnown:boolean;reversalOf:string|null;reversed:boolean}[];
   activeOrders:number;activeProducts:number;lowStock:number;
 }
 const sourceName: Record<string,string> = {order:'Pesanan',purchase:'Pembelian',manual:'Manual'};
 
-export default function FinancePage() {
+function Finance() {
+  const params = useSearchParams();
   const [data,setData] = useState<FinanceData | null>(null);
-  const [filters,setFilters] = useState('');
+  const [filters,setFilters] = useState(()=>new URLSearchParams({start:params.get('start')??'',end:params.get('end')??''}).toString());
   const [account,setAccount] = useState('');
   const [error,setError] = useState('');
   const [note,setNote] = useState('');
@@ -43,6 +45,20 @@ export default function FinancePage() {
       pending.current = null;
       form.reset();setRevision(value=>value+1);setNote('Pengeluaran dicatat.');
     } catch (error) { setError(error instanceof Error ? error.message : 'Pengeluaran gagal dicatat.'); }
+    finally { setBusy(false); }
+  }
+  async function reverse(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault();
+    const reason = new FormData(event.currentTarget).get('reason');
+    if (!window.confirm('Batalkan pengeluaran ini? Jurnal balik bertanggal hari ini akan dicatat dan tidak bisa dihapus.')) return;
+    setBusy(true);setError('');setNote('');
+    try {
+      await marketplaceRequest('seller-finances','POST',{action:'reverse',id,reason});
+      setRevision(value=>value+1);setNote('Pengeluaran dibatalkan lewat jurnal balik. Catat pengeluaran baru bila nilainya perlu diganti.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Pengeluaran gagal dibatalkan.');
+      setRevision(value=>value+1); // Jurnal balik bisa sudah tercatat walau jawabannya hilang.
+    }
     finally { setBusy(false); }
   }
   function apply(event: FormEvent<HTMLFormElement>) {
@@ -85,7 +101,14 @@ export default function FinancePage() {
           {data.entries.filter(item=>!account||item.account===account).map(item=><div className={styles.listItem} key={item.id}>
             <div><strong>{item.description}</strong><p>{new Date(item.date).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'})} · {sourceName[item.source] ?? item.source} · {item.account.replaceAll('_',' ')}</p>
               {item.source==='order' && <Link href={`/toko/penjualan?id=${encodeURIComponent(item.sourceId)}`}>Pesanan #{item.sourceId.slice(0,8)}</Link>}
-              {item.source==='purchase' && <Link href="/toko/inventaris">Pembelian #{item.sourceId.slice(0,8)}</Link>}</div>
+              {item.source==='purchase' && <Link href="/toko/inventaris">Pembelian #{item.sourceId.slice(0,8)}</Link>}
+              {item.reversalOf && <p>Jurnal balik</p>}
+              {item.reversed && <p>Dibatalkan</p>}
+              {item.source==='manual' && !item.reversalOf && !item.reversed && <details><summary className={styles.summary}>Batalkan pengeluaran</summary>
+                <form className={styles.fields} onSubmit={event=>void reverse(event,item.id)}>
+                  <label>Alasan<textarea name="reason" required minLength={5} maxLength={300}/></label>
+                  <button className={styles.ghostBtn} disabled={busy}>Catat jurnal balik</button>
+                </form></details>}</div>
             <span>{item.costKnown ? money(item.amount) : 'Modal belum tercatat'} · {item.direction}</span>
           </div>)}
           {!data.entries.length && <p>Belum ada jurnal dalam periode ini.</p>}
@@ -99,4 +122,8 @@ export default function FinancePage() {
       </form>
     </div>
   </main>;
+}
+
+export default function FinancePage() {
+  return <Suspense fallback={<p>Memuat keuangan…</p>}><Finance/></Suspense>;
 }
