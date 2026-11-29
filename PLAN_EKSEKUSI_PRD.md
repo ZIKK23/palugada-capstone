@@ -181,7 +181,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 - Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi); aksesibilitas dasar.
 - Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko.
 - Gladi rilis di nonprod dengan salinan data prod terbaru.
-- Rilis: backup prod → deploy Rules dan indeks → jalankan skrip migrasi → deploy aplikasi → verifikasi.
+- Rilis: backup prod → deploy Rules dan indeks → jalankan skrip migrasi → deploy aplikasi → pasang scheduler tiap jam (`scripts/setup-expire-scheduler.ps1 -Apply`) → verifikasi.
 
 ## 6. Keputusan produk
 
@@ -190,7 +190,7 @@ Semua sudah dijawab.
 | # | Keputusan | Keterangan | Menahan |
 |---|---|---|---|
 | K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | Fase 4: keduanya juga Base64 di dokumen Firestore. | - |
-| K2 | ✅ **Dijawab: Vercel.** Kunci server di Vercel diisi lewat env `FIREBASE_SERVICE_ACCOUNT_JSON`. | Sejak 20 November rahasia hosting dibaca dari Doppler (lihat README). Host prod perlu ditegaskan ulang sebelum rilis: repo kini memuat `apphosting.yaml` (Firebase App Hosting). | Rilis prod |
+| K2 | ✅ **Dijawab ulang 2026-11-29: Firebase App Hosting** (`apphosting.yaml`), menggantikan Vercel. | Rahasia server dibaca dari Doppler (lihat README). Scheduler pesanan kedaluwarsa memakai Cloud Scheduler dan dipasang paling akhir saat rilis. | - |
 | K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
 | K4 | ✅ **Dijawab 2026-11-12:** seller mengelola produk dan jasa milik tokonya, tanpa checkout jasa. | Disetujui user. | - |
 | K5 | ✅ **Dijawab 2026-11-12:** WhatsApp/marketplace tetap berdampingan dengan keranjang. | Disetujui user. | - |

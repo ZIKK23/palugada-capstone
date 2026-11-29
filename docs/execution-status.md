@@ -15,12 +15,12 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik ada 
 | Bagian | Yang belum |
 |---|---|
 | Data lama | UMKM lama belum ditautkan ke pemilik; penautan baru lulus di emulator. Menu UMKM, Produk, dan Jasa superadmin menunggu ini. |
-| Pesanan | Scheduler untuk `GET /api/maintenance/expire-orders` (`Authorization: Bearer` berisi `CRON_SECRET`, maksimal 50 pesanan per panggilan). Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
+| Pesanan | Job Cloud Scheduler tiap jam belum dipasang; skripnya `scripts/setup-expire-scheduler.ps1`, dijalankan setelah rilis prod. Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
 | Buyer | Metode ambil/antar belum tampil di detail produk. Alamat hanya dikelola di keranjang. |
 | Inventaris dan keuangan | Estimasi dengan penjualan belum UAT; bisa dicek mulai 26 November (H6). |
 | Katalog | Satu muat ulang cache masih membaca seluruh katalog aktif dan kartu hanya ditampilkan bertahap di browser. Paginasi query perlu ada sebelum data aktif mendekati 170 dokumen. |
 | Belum diuji di nonprod | Tampilan baru `/toko`, pembacaan analitik admin, dan cache katalog (dicoba di emulator; kuota pulih 26 November 15.00 WIB), login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
-| Rilis prod | Penegasan hosting, backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik dan katalog harus ikut rilis, karena prod juga memakai paket gratis. Setelah rilis, pantau grafik baca prod. |
+| Rilis prod | Hosting: Firebase App Hosting. Backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik dan katalog harus ikut rilis, karena prod juga memakai paket gratis. Setelah rilis, pantau grafik baca prod. |
 
 Data uji UAT masih ada di nonprod; daftarnya di [hasil UAT](uat-nonprod.md).
 

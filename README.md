@@ -52,7 +52,12 @@ rahasia runtime server di hosting. Simpan `FIREBASE_API_KEY`,
 dengan ID proyek Firebase.
 
 [apphosting.yaml](apphosting.yaml) menyiapkan Firebase App Hosting untuk prod dan tidak
-berisi nilai rahasia. Hosting prod belum ditegaskan (K2) dan belum dirilis.
+berisi nilai rahasia. Prod akan di-hosting di Firebase App Hosting (K2) dan belum dirilis.
+
+Pesanan QRIS yang lewat tenggat dibatalkan oleh job Cloud Scheduler tiap jam yang
+memanggil `/api/maintenance/expire-orders`. Job hanya ada di prod. Sebagai langkah terakhir rilis, pasang
+dengan `.\scripts\setup-expire-scheduler.ps1` (rencana) lalu tambahkan `-Apply`.
+Skrip butuh `gcloud` yang sudah login dan `CRON_SECRET` yang sama dengan Doppler prod.
 
 Untuk masuk lewat Google, simpan `FIREBASE_GOOGLE_CLIENT_ID` dan
 `FIREBASE_GOOGLE_CLIENT_SECRET` di Doppler. Daftarkan URL

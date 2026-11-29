@@ -151,7 +151,7 @@ Toko uji: Bengkel Afung. Pembelian, jurnal, dan audit yang dibuat tidak bisa dih
 - Metode ambil/antar belum tampil di detail produk.
 - Alamat hanya dikelola di keranjang.
 - Menu UMKM, Produk, dan Jasa masih ada di superadmin.
-- Gambar QRIS dari seller tidak kedaluwarsa. Yang punya tenggat 24 jam adalah pesanan QRIS yang belum dibayar. Penutupan otomatisnya belum bisa diuji karena scheduler belum ada; logikanya lulus di tes emulator.
+- Gambar QRIS dari seller tidak kedaluwarsa. Yang punya tenggat 24 jam adalah pesanan QRIS yang belum dibayar. Logika penutupannya lulus di tes emulator. Pada 29 November endpoint `expire-orders` dipanggil sekali ke nonprod dengan `CRON_SECRET` sementara: 200, `{"expired":0,"skipped":0}` (tidak ada pesanan lewat tenggat saat itu), dan 401 tanpa token. Scheduler tidak dipasang di nonprod; job tiap jam dipasang langsung di prod sebagai langkah terakhir rilis.
 
 ## Temuan
 

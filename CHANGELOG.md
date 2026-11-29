@@ -19,15 +19,23 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik (`28
 **Yang masih perlu dilakukan**
 
 1. Ganti password akun admin lama di prod, karena pernah terkirim ke browser. Belum ada catatan bahwa ini sudah dilakukan.
-2. Pasang scheduler untuk `GET /api/maintenance/expire-orders`. Pesanan tunai belum punya tenggat otomatis.
+2. Setelah rilis prod, pasang job scheduler dengan `scripts/setup-expire-scheduler.ps1 -Apply`. Pesanan tunai belum punya tenggat otomatis.
 3. Tautkan UMKM lama ke pemiliknya, lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
 4. Tambahkan paginasi query katalog. Daftar pesanan masih dibatasi 50 terbaru.
 5. Cek estimasi dengan penjualan di nonprod mulai 26 November (H6).
-6. Tegaskan hosting (K2), lalu rilis prod: backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis. Aplikasi yang dirilis harus memuat penghematan baca analitik **dan** katalog, karena prod juga memakai paket gratis.
+6. Rilis prod ke Firebase App Hosting (K2): backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis. Aplikasi yang dirilis harus memuat penghematan baca analitik **dan** katalog, karena prod juga memakai paket gratis.
 7. Uji login Google, persetujuan pengajuan ber-area, jasa seller, reset password, kategori, dan SEO di nonprod.
 8. Coba tampilan baru toko, dashboard admin, dan cache katalog di nonprod setelah kuota baca pulih (26 November pukul 15.00 WIB). Ketiganya baru dicoba di emulator.
 
 ---
+
+## 2026-11-29 — Skrip scheduler pesanan kedaluwarsa
+
+**Keputusan pemilik:** scheduler jalan tiap jam. Sekali sehari hanya menghemat sekitar 95 baca per hari, tetapi stok pesanan yang lewat tenggat bisa tertahan hampir sehari.
+
+- `scripts/setup-expire-scheduler.ps1` membuat atau memperbarui job Cloud Scheduler `expire-orders` di `ecommerce-banjarsari` (`asia-southeast2`, `0 * * * *` WIB) yang memanggil `GET /api/maintenance/expire-orders` dengan `CRON_SECRET`. Tanpa `-Apply` hanya menampilkan rencana. Skrip menolak jalan bila endpoint belum menjawab 401, jadi baru bisa dipakai setelah rilis prod.
+- **Keputusan pemilik:** prod di-hosting di Firebase App Hosting (K2), dan scheduler hanya dipasang di prod sebagai langkah terakhir rilis, tidak di nonprod.
+- Endpoint dicoba sekali ke nonprod dengan `CRON_SECRET` sementara, yang langsung dihapus dari `.env.local`: 200 `{"expired":0,"skipped":0}`, dan 401 tanpa token. Kode aplikasi tidak berubah.
 
 ## 2026-11-25 — Pembacaan katalog dihemat
 
