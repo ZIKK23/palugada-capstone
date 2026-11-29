@@ -117,6 +117,17 @@ describe('data marketplace', () => {
       for (const db of [as.guest(), as.buyer(), as.sellerA(), as.superadmin()]) await assertFails(getDoc(doc(db, collection, ...segments)));
     }
   });
+  it('undangan pemilik toko (owner_invites) tertutup untuk browser, termasuk penerima dan superadmin', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'owner_invites', 'toko-lama'), { uid: BUYER, status: 'menunggu' });
+    });
+    for (const db of [as.guest(), as.buyer(), as.sellerA(), as.superadmin()]) {
+      await assertFails(getDoc(doc(db, 'owner_invites', 'toko-lama')));
+      await assertFails(getDocs(query(collection(db, 'owner_invites'), where('uid', '==', BUYER))));
+      await assertFails(updateDoc(doc(db, 'owner_invites', 'toko-lama'), { status: 'diterima' }));
+      await assertFails(setDoc(doc(db, 'owner_invites', 'toko-baru'), { uid: BUYER, status: 'menunggu' }));
+    }
+  });
   it('publik hanya dapat melihat kontak Ojek aktif', async () => {
     await env.withSecurityRulesDisabled(async ctx => {
       await setDoc(doc(ctx.firestore(), 'ojek', 'visible'), { active: true });

@@ -4,7 +4,12 @@ import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAllBisnis, deleteBisnis, updateBisnis } from '@/lib/firestore/bisnis';
 import type { Business } from '@/lib/firestore/types';
+import { cancelOwnerInvite, getOwnerOverview, type OwnerInvite } from '@/lib/account/owner-invites';
+import AssignOwnerModal from './AssignOwnerModal';
 import styles from './umkm.module.css';
+
+const formatDay = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(iso)) : '-';
 
 export default function AdminUmkmPage() {
   const router = useRouter();
@@ -20,6 +25,23 @@ export default function AdminUmkmPage() {
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [owners, setOwners] = useState<Record<string, string | null>>({});
+  const [invites, setInvites] = useState<Record<string, OwnerInvite>>({});
+  const [ownerError, setOwnerError] = useState(false);
+  const [assignTarget, setAssignTarget] = useState<Business | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+
+  const loadOwners = useCallback(async () => {
+    try {
+      const data = await getOwnerOverview();
+      setOwners(data.owners);
+      setInvites(Object.fromEntries(data.invites.map((i) => [i.business_id, i])));
+      setOwnerError(false);
+    } catch (err) {
+      console.error('[umkm] owners', err);
+      setOwnerError(true);
+    }
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -32,7 +54,8 @@ export default function AdminUmkmPage() {
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+    loadOwners();
+  }, [loadData, loadOwners]);
 
   // Filter logic
   useEffect(() => {
@@ -90,6 +113,57 @@ export default function AdminUmkmPage() {
     } finally {
       setRestoring(null);
     }
+  };
+
+  const handleCancelInvite = async (b: Business) => {
+    setCancelling(b.business_id);
+    try {
+      await cancelOwnerInvite(b.business_id);
+      showToast(`Undangan untuk "${b.business_name}" dibatalkan.`, true);
+      await loadOwners();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal membatalkan undangan.', false);
+    } finally {
+      setCancelling(null);
+    }
+  };
+
+  const ownerCell = (b: Business) => {
+    if (b.owner_uid) {
+      return <span className={styles.ownerEmail}>{owners[b.business_id] ?? (ownerError ? 'Sudah ada pemilik' : 'Memuat…')}</span>;
+    }
+    const invite = invites[b.business_id];
+    if (invite && invite.status === 'menunggu') {
+      return (
+        <>
+          <span className={styles.ownerNone}>Diundang: {invite.email}</span>
+          <span className={styles.hintText}>Berlaku sampai {formatDay(invite.expires_at)}</span>
+          <button
+            id={`btn-batal-undangan-${b.business_id}`}
+            className={styles.ownerBtn}
+            onClick={() => handleCancelInvite(b)}
+            disabled={cancelling === b.business_id}
+          >
+            {cancelling === b.business_id ? 'Membatalkan…' : 'Batalkan undangan'}
+          </button>
+        </>
+      );
+    }
+    return (
+      <>
+        <span className={styles.ownerNone}>
+          Belum ada pemilik{invite?.status === 'kedaluwarsa' ? ' (undangan kedaluwarsa)' : ''}
+        </span>
+        <button
+          id={`btn-tetapkan-penjual-${b.business_id}`}
+          className={styles.ownerBtn}
+          onClick={() => setAssignTarget(b)}
+          disabled={ownerError}
+        >
+          Tetapkan penjual
+        </button>
+      </>
+    );
   };
 
   const toggleSelect = (id: string, checked: boolean) =>
@@ -207,6 +281,7 @@ export default function AdminUmkmPage() {
                     />
                   </th>
                   <th>Nama Usaha</th>
+                  <th>Pemilik</th>
                   <th>Dusun / Area</th>
                   <th>No. Telepon</th>
                   <th>Status</th>
@@ -244,6 +319,7 @@ export default function AdminUmkmPage() {
                         </div>
                       </div>
                     </td>
+                    <td><div className={styles.ownerCell}>{ownerCell(b)}</div></td>
                     <td>{b.area_name ?? '—'}</td>
                     <td className={styles.mono}>{b.business_phone ?? '—'}</td>
                     <td>
@@ -330,6 +406,18 @@ export default function AdminUmkmPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {assignTarget && (
+        <AssignOwnerModal
+          business={assignTarget}
+          onClose={() => setAssignTarget(null)}
+          onDone={async (message) => {
+            setAssignTarget(null);
+            showToast(message, true);
+            await loadOwners();
+          }}
+        />
       )}
 
       {/* ===== Toast ===== */}

@@ -51,6 +51,12 @@ export async function POST(request: NextRequest) {
       const { renewed } = await accessToken(request,true);
       return renewed ? setSession(json({ok:true}),renewed) : clearSession(json({code:'auth/user-token-expired'},401));
     }
+    if (action==='verify') {
+      const { token,renewed } = await accessToken(request);
+      if (!token) return json({code:'auth/user-token-expired'},401);
+      await identity('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:token});
+      return renewed ? setSession(json({ok:true}),renewed) : json({ok:true});
+    }
     if (action==='reset') {
       const { token,renewed } = await accessToken(request);
       if (!token) return json({code:'auth/user-token-expired'},401);

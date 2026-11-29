@@ -552,3 +552,40 @@
     padding: 48px 0;
   }
 }
+
+/* ===== Tetapkan penjual (Fase 8a) ===== */
+.ownerCell { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; font-size: 13px; }
+.ownerEmail { color: var(--text-primary); word-break: break-all; }
+.ownerNone { color: var(--text-secondary); }
+.ownerBtn {
+  padding: 4px 10px; border-radius: var(--radius); border: 1.5px solid var(--color-primary);
+  background: transparent; color: var(--color-primary); font-size: 12px; font-weight: 600;
+  font-family: var(--font-body); cursor: pointer;
+}
+.ownerBtn:hover { background: rgba(5,71,43,0.06); }
+.ownerBtn:disabled { opacity: 0.6; cursor: default; }
+.ownerModal { max-width: 520px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.fieldLabel { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.fieldRow { display: flex; gap: 8px; }
+.fieldInput {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: var(--radius);
+  border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-primary);
+  font-size: 14px; font-family: var(--font-body); outline: none;
+}
+.fieldInput:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(5,71,43,0.1); }
+.accountBox {
+  display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 16px;
+  padding: 14px; border-radius: var(--radius); background: rgba(5,71,43,0.05); font-size: 13px;
+}
+.accountBox dt { color: var(--text-secondary); }
+.accountBox dd { margin: 0; color: var(--text-primary); word-break: break-all; }
+.problemBox, .errorText {
+  margin: 0 0 16px; padding: 10px 12px; border-radius: var(--radius);
+  background: rgba(220,38,38,0.08); color: #b91c1c; font-size: 13px; line-height: 1.5;
+}
+.hintText { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+@media (max-width: 480px) {
+  .fieldRow { flex-direction: column; }
+  .accountBox { grid-template-columns: 1fr; }
+}

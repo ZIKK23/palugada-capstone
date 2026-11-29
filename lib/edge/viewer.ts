@@ -6,6 +6,7 @@ import { AccountError, identity, tokenClaims, type FirebaseSession } from './ses
 interface FirebaseUser {
   localId: string;
   email?: string;
+  emailVerified?: boolean;
   displayName?: string;
   photoUrl?: string;
 }
@@ -30,6 +31,7 @@ export async function viewer(user: FirebaseUser, token: string) {
   const userView = {
     uid:user.localId,
     email:user.email ?? null,
+    emailVerified:user.emailVerified === true,
     role,
     displayName:asString(fields?.displayName) ?? user.displayName ?? null,
     photoURL:asString(fields?.photoURL) ?? user.photoUrl ?? null,

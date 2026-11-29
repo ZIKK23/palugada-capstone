@@ -26,6 +26,9 @@
     { "collectionGroup": "ledger_entries", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "business_id", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
     ]},
+    { "collectionGroup": "owner_invites", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "uid", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }
+    ]},
     { "collectionGroup": "bisnis", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "is_active", "order": "ASCENDING" }, { "fieldPath": "owner_uid", "order": "ASCENDING" }
     ]}

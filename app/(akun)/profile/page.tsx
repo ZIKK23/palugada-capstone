@@ -13,6 +13,8 @@ import { getUserDocument, updateUserDocument } from '@/lib/auth';
 import { compressToWebPBase64, estimateBase64SizeKB } from '@/lib/imageUtils';
 import styles from './profile.module.css';
 import SellerApplicationCard from './SellerApplicationCard';
+import OwnerInviteCard from './OwnerInviteCard';
+import AddressCard from './AddressCard';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -342,6 +344,8 @@ export default function ProfilePage() {
               </button>
             </div>
             </form>
+            <OwnerInviteCard />
+            <AddressCard />
             <SellerApplicationCard />
           </div>
         </div>

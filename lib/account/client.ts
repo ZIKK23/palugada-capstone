@@ -5,6 +5,7 @@ import type { UserRole } from '@/lib/firestore/types';
 export interface AccountUser {
   uid: string;
   email: string | null;
+  emailVerified?: boolean;
   role: UserRole;
   displayName: string | null;
   photoURL: string | null;
@@ -28,6 +29,7 @@ async function session(body?: object) {
 
 export const accountSession = () => session();
 export const passwordReset = () => session({action:'reset'});
+export const sendEmailVerification = () => session({action:'verify'});
 
 export async function emailAccount(action: 'login'|'register',email: string,password: string) {
   const user = await session({action,email,password});

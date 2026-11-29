@@ -165,7 +165,8 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // audit_logs: tidak disebut = ditolak untuk browser; hanya server (admin SDK) yang menulis.
+    // audit_logs, owner_invites (Fase 8a): tidak disebut = ditolak untuk browser;
+    // hanya server (admin SDK) yang membaca dan menulis.
 
     // ---------- analytics_events ----------
     match /analytics_events/{id} {
