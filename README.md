@@ -46,8 +46,11 @@ Simpan file JSON service account lokal di luar repository dan atur
 
 Untuk hosting, pilih konfigurasi Doppler terpisah per lingkungan dan buat
 service token baca-saja untuk konfigurasi tersebut. Atur `DOPPLER_TOKEN` sebagai
-rahasia runtime server di hosting. Simpan `FIREBASE_API_KEY`,
-`FIREBASE_SERVICE_ACCOUNT_JSON`, dan `CRON_SECRET` di Doppler. Isi
+rahasia runtime server di hosting. Simpan `FIREBASE_API_KEY` dan `CRON_SECRET`
+di Doppler. Di App Hosting, Firebase Admin memakai identitas server (tanpa kunci
+service account); akun layanan App Hosting butuh role Cloud Datastore User dan
+Firebase Authentication Admin. Langkah rilis ada di
+[docs/release-checklist.md](docs/release-checklist.md). Isi
 `APP_ORIGIN` dengan origin HTTPS situs dan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
 dengan ID proyek Firebase.
 

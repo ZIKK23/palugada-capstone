@@ -4,6 +4,17 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-11-29 — Fase 8a, Admin SDK tanpa kunci, siap rilis
+
+- Fase 8a: [lib/server/owner-invites.ts](lib/server/owner-invites.ts) dengan endpoint [admin](app/api/admin/owner-invites/route.ts) dan [akun](app/api/account/owner-invites/route.ts). Superadmin memeriksa akun lewat email, mengonfirmasi dengan mengetik ulang nama toko, dan bisa membatalkan; pemilik akun menerima dalam 7 hari. Terima berjalan dalam satu transaksi dan mencatat `business.assign_owner`; buat, batal, tolak, dan kedaluwarsa juga diaudit. 29 tes server baru dan 1 tes rules.
+- Aturan satu seller satu toko dipisah menjadi `assertSellerCandidate`, `assertUnownedBusiness`, dan `writeOwnership`, dipakai approve dan undangan.
+- [lib/server/admin.ts](lib/server/admin.ts): produksi tanpa kunci memakai identitas server (ADC) dengan pengaman project.
+- Detail produk menampilkan pengiriman dan pembayaran toko; kartu Alamat pengantaran di Profil.
+- Cache daftar katalog 15 menit (sebelumnya 5).
+- [docs/release-checklist.md](docs/release-checklist.md): langkah rilis prod, verifikasi, dan rollback.
+
+---
+
 ## Status saat ini (2026-11-25)
 
 | Fase | Status |

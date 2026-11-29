@@ -1,5 +1,15 @@
 # Status eksekusi plan
 
+## 29 November 2026
+
+Kode siap rilis prod. Yang tersisa adalah langkah di luar kode (IAM, Doppler, gladi, rilis) di [checklist rilis](release-checklist.md).
+
+- **Fase 8a** selesai di kode: superadmin menetapkan penjual untuk UMKM lama dari `/admin/umkm` (kolom Pemilik, tombol Tetapkan penjual, batalkan undangan), pemilik akun menerima atau menolak di Profil. Aturan satu seller satu toko dipakai bersama dengan approve (`lib/server/seller-applications.ts`). Akun tujuan harus berstatus email terverifikasi (dicek saat pratinjau, buat, dan terima), dan Profil punya tombol kirim email verifikasi. Claims seller yang tertinggal dipulihkan saat Profil dibuka. `owner_invites` hanya lewat server; indeks `uid` + `status` ditambahkan. Belum dicoba di nonprod.
+- **Admin SDK tanpa kunci:** di produksi tanpa `FIREBASE_SERVICE_ACCOUNT_JSON`, `lib/server/admin.ts` memakai identitas server dan menolak jalan bila project server berbeda dari `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Role IAM belum diberikan.
+- **Pembeli:** detail produk menampilkan opsi pengiriman (ambil/antar + ongkir) dan pembayaran toko; Profil punya kartu Alamat pengantaran (`GET /api/marketplace/addresses`).
+- **Katalog:** batas waktu cache daftar dinaikkan dari 5 ke 15 menit (perubahan tetap langsung membuang cache). Paginasi query asli belum dikerjakan; lihat batasan di checklist rilis.
+- 149 tes lulus (50 rules, 80 server, 19 unit). TypeScript dan build lulus. Lint tetap 30 error dan 13 warning, semuanya di berkas lama.
+
 ## 25 November 2026
 
 Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik ada di `main` (`28e84e1`). Penghematan baca katalog selesai di kode; lihat [CHANGELOG](../CHANGELOG.md). Rules dan 9 indeks aktif di `palugada-nonprod`, dan service account nonprod tersedia untuk backend lokal. Prod (`ecommerce-banjarsari`) tidak disentuh.

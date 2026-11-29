@@ -1,0 +1,51 @@
+# Checklist rilis prod (`ecommerce-banjarsari`)
+
+Disusun 29 November 2026. Kode siap rilis ada di `main`. Langkah di bawah dijalankan pemilik project, berurutan. Jangan lanjut ke langkah berikutnya kalau verifikasi langkah sebelumnya gagal.
+
+## 1. Sebelum rilis (nonprod)
+
+- [ ] Deploy Rules dan indeks terbaru ke nonprod (ada indeks baru `owner_invites` uid + status):
+  `firebase deploy --only firestore:rules,firestore:indexes --project palugada-nonprod`
+- [ ] Gladi Fase 8a di nonprod: superadmin buka `/admin/umkm` → **Tetapkan penjual** pada UMKM tanpa pemilik → periksa email → ketik ulang nama toko → kirim. Akun email/password harus memverifikasi email dulu (Profil → Kirim email verifikasi); akun Google sudah terverifikasi. Login sebagai akun tujuan → Profil → **Terima** → menu Toko Saya muncul. Coba juga Batalkan undangan dan Tolak.
+- [ ] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran.
+- [ ] Sisa UAT: login Google, CRUD jasa seller, reset password, kategori, SEO, tampilan `/toko`, estimasi inventaris dengan penjualan.
+- [ ] Gladi rilis dengan salinan data prod terbaru, termasuk `scripts/migrate-fase1.mjs`.
+
+## 2. Admin SDK tanpa kunci (sekali, sebelum deploy aplikasi)
+
+- [ ] Beri role ke akun layanan App Hosting:
+  ```
+  gcloud projects add-iam-policy-binding ecommerce-banjarsari --member="serviceAccount:firebase-app-hosting-compute@ecommerce-banjarsari.iam.gserviceaccount.com" --role="roles/datastore.user"
+  gcloud projects add-iam-policy-binding ecommerce-banjarsari --member="serviceAccount:firebase-app-hosting-compute@ecommerce-banjarsari.iam.gserviceaccount.com" --role="roles/firebaseauth.admin"
+  ```
+- [ ] Doppler prod **tidak** berisi `FIREBASE_SERVICE_ACCOUNT_JSON`. Yang wajib ada: `FIREBASE_API_KEY`, `FIREBASE_GOOGLE_CLIENT_ID`, `FIREBASE_GOOGLE_CLIENT_SECRET`, `CRON_SECRET`.
+- [ ] Secret Manager `doppler-token` berisi service token Doppler prod (baca saja).
+
+## 3. Rilis
+
+1. [ ] Backup Firestore prod: `gcloud firestore export gs://<bucket-backup>/$(date +%Y%m%d) --project ecommerce-banjarsari`. Catat lokasinya untuk rollback.
+2. [ ] Deploy Rules dan indeks: `firebase deploy --only firestore:rules,firestore:indexes --project ecommerce-banjarsari`. Tunggu semua indeks selesai dibangun (Console → Firestore → Indexes).
+3. [ ] Migrasi role: `node scripts/migrate-fase1.mjs` dengan `FIREBASE_ENV=prod` (lihat komentar di skrip).
+4. [ ] Deploy aplikasi ke App Hosting dari `main`.
+5. [ ] Ganti password akun admin lama di prod.
+6. [ ] Pasang scheduler: `.\scripts\setup-expire-scheduler.ps1` (rencana), lalu `-Apply`.
+
+## 4. Verifikasi di prod
+
+- [ ] Login email dan Google, Pesanan Saya, checkout, approve pengajuan (custom claims), dan `expire-orders` jalan tanpa kunci. Log App Hosting tidak berisi `[firebase-admin] Project server ... tidak sama`.
+- [ ] Tetapkan penjual untuk UMKM lama (Fase 8a), lalu pemilik menerima.
+- [ ] Pantau grafik baca Firestore prod 1–2 hari pertama.
+- [ ] Setelah semua lulus: cabut kunci service account prod lama (IAM → Service Accounts → Keys).
+
+## Rollback
+
+- Aplikasi: App Hosting → Rollouts → pilih rollout sebelumnya.
+- Data: `gcloud firestore import gs://<bucket-backup>/<tanggal> --project ecommerce-banjarsari`.
+- Rules: deploy ulang dari commit sebelumnya.
+
+## Batasan yang diketahui
+
+- Katalog publik masih membaca seluruh katalog aktif setiap kali cache dimuat ulang (paling lama 15 menit sekali per instance, atau setelah data katalog berubah). Di paket gratis, batasnya sekitar ±500 dokumen aktif. Pemilik siap membayar baca tambahan (Blaze), jadi ini bukan penghalang rilis: pasang budget alert di Billing, dan paginasi query (butuh rombak pencarian dan filter di halaman pembeli) dikerjakan bila biaya baca mulai terasa.
+- Daftar pesanan dibatasi 50 terbaru; pesanan tunai tidak kedaluwarsa otomatis.
+- Lint masih 30 error dan 13 warning di berkas lama (admin dan komponen peta); tidak memengaruhi build.
+- Menu UMKM, Produk, dan Jasa superadmin baru dipangkas setelah UMKM lama punya pemilik.

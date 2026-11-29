@@ -1,7 +1,7 @@
 # Plan Eksekusi PRD — PALUGADA Marketplace
 
 > Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat itu.
-> Status 25 November 2026: K1–K12 sudah dijawab, Fase 0–8 ada di `main`, Fase 9 sebagian. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
+> Status 29 November 2026: K1–K12 sudah dijawab, Fase 0–8a selesai di kode, Fase 9 tinggal langkah rilis. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
 
 ## 1. Keputusan yang sudah diambil
 
@@ -76,8 +76,8 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
 | Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
-| Fase 8a | Direncanakan 29 November: superadmin menetapkan penjual untuk UMKM lama dengan verifikasi dua langkah. |
-| Fase 9 | Build, 119 tes otomatis, UAT nonprod, uji ponsel 390 px, serta penghematan baca analitik dan katalog selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka; rilis prod harus memuat kedua penghematan baca. |
+| Fase 8a | Kode dan tes selesai 29 November; belum dicoba di nonprod. |
+| Fase 9 | Build, 149 tes otomatis, UAT nonprod, uji ponsel 390 px, penghematan baca, dan Admin SDK tanpa kunci (kode) selesai. IAM, gladi rilis, rilis prod, scheduler, dan paginasi query katalog masih terbuka; lihat [checklist rilis](docs/release-checklist.md). |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
 
@@ -179,7 +179,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** superadmin bisa mengelola pengajuan, ulasan, kategori, SEO, Ojek, dan grafik, tanpa akses ke operasi harian seller.
 
-### Fase 8a — Tetapkan penjual untuk UMKM lama  ⬜ direncanakan 2026-11-29
+### Fase 8a — Tetapkan penjual untuk UMKM lama  ✅ kode & tes 2026-11-29 (belum dicoba di nonprod)
 **Tujuan:** toko lama (`owner_uid == null`) punya pemilik tanpa penjual mengisi ulang form pengajuan. Syarat sebelum menu UMKM, Produk, dan Jasa superadmin dipangkas.
 
 **Keputusan pemilik:** pembekuan `/admin` dicabut khusus untuk fitur ini. Penetapan memakai verifikasi dua langkah: superadmin memeriksa dan mengonfirmasi, lalu pemilik akun menerima.
@@ -204,7 +204,7 @@ Tes server: pratinjau tanpa perubahan data, email tidak ditemukan, akun sudah se
 - Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi); aksesibilitas dasar.
 - Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko.
 - Admin SDK di App Hosting tanpa kunci service account (keputusan 2026-11-29):
-  - Kode: di produksi tanpa kunci, `lib/server/admin.ts` memakai identitas server (Application Default Credentials) dengan `initializeApp({ projectId })`, bukan error. Pengaman project tetap: project yang dilaporkan server harus sama dengan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Di laptop tetap memakai file kunci. Diff di-review khusus auth.
+  - ✅ (kode 2026-11-29) Kode: di produksi tanpa kunci, `lib/server/admin.ts` memakai identitas server (Application Default Credentials) dengan `initializeApp({ projectId })`, bukan error. Pengaman project tetap: project yang dilaporkan server harus sama dengan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Di laptop tetap memakai file kunci. Diff di-review khusus auth.
   - IAM: akun layanan App Hosting (`firebase-app-hosting-compute@ecommerce-banjarsari.iam.gserviceaccount.com`) diberi role Cloud Datastore User dan Firebase Authentication Admin.
   - Doppler prod tidak berisi `FIREBASE_SERVICE_ACCOUNT_JSON`; kunci prod lama dicabut setelah rilis terverifikasi.
   - Uji saat gladi rilis di App Hosting: login, Pesanan Saya, approve pengajuan (custom claims), checkout, dan `expire-orders` jalan tanpa kunci.
