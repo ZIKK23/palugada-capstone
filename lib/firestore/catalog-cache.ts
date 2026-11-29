@@ -14,7 +14,9 @@ type Result = Awaited<ReturnType<typeof exchangeFirestore>>;
 interface Entry { stamp: string; until: number; value: Promise<Result>; last?: { data: Result; at: number } }
 interface CatalogState { entries: Map<string, Entry>; version?: () => Promise<string> }
 
-const LIST_MS = 5 * 60_000;
+// Perubahan lewat endpoint sudah membuang cache (catalog-version.ts), jadi batas waktu ini
+// hanya jaring pengaman. 15 menit: satu instance membaca katalog paling banyak 96x sehari.
+export const LIST_MS = 15 * 60_000;
 // Satu dokumen dibaca beberapa kali dalam satu render (metadata, SEO, isi); cukup digabung sebentar
 // supaya harga dan stok di halaman detail tetap baru.
 const DOCUMENT_MS = 5_000;

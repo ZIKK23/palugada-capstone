@@ -34,7 +34,7 @@ describe('cache katalog di server', () => {
 
   it('membaca Firestore sekali untuk banyak kunjungan, juga yang bersamaan', async () => {
     await Promise.all([read(), read(), read()]);
-    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    await vi.advanceTimersByTimeAsync(14 * MINUTE);
     await read();
     expect(load).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(2 * MINUTE);
