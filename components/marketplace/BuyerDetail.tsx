@@ -49,6 +49,13 @@ export default function BuyerDetail({ product,service,business,related }: Detail
   const increment = product ? incrementProductClicks : incrementServiceClicks;
   const analytics = {itemName:name,businessName,businessId:item.business_id,...(product ? {productId:id} : {serviceId:id})};
   const address = business?.business_address || business?.area_name;
+  // Sama dengan aturan checkout di lib/server/marketplace.ts.
+  const delivery = business?.fulfillment_delivery && typeof business.delivery_fee === 'number' && business.delivery_fee >= 0;
+  const fulfillment = [
+    business?.fulfillment_pickup && 'Ambil di toko',
+    delivery && `Diantar (ongkir ${business!.delivery_fee ? money(business!.delivery_fee) : 'gratis'})`,
+  ].filter(Boolean).join(' · ');
+  const payment = [business?.payment_cash && 'Tunai', business?.payment_qris && 'QRIS'].filter(Boolean).join(' · ');
   useEffect(()=>{
     if (tracked.current===id) return;
     tracked.current=id;
@@ -75,6 +82,9 @@ export default function BuyerDetail({ product,service,business,related }: Detail
           <Stepper value={quantity} max={stock} label={name} onChange={setQuantity}/></div>}
         {product && product.stock_available === undefined && <p className={styles.notice}>Ketersediaan belum tercatat. Hubungi penjual untuk mengecek stok.</p>}
         {product && product.stock_available === 0 && <p className={styles.notice}>Stok untuk checkout habis.</p>}
+        {canOrder && (fulfillment || payment) && <p className={styles.notice}>
+          {fulfillment && <>Pengiriman: {fulfillment}</>}{fulfillment && payment && <br/>}{payment && <>Pembayaran: {payment}</>}
+        </p>}
         <div className={`${styles.detailActions} ${styles.buyBar}`}>
           {whatsapp && <a href={whatsapp} className={canOrder ? styles.outline : `${styles.primary} ${styles.grow}`} target="_blank" rel="noopener noreferrer" onClick={()=>{
             void trackClickEvent('click_wa',{...analytics,waNumber:new URL(whatsapp).pathname.slice(1)});

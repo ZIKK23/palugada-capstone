@@ -67,6 +67,11 @@ export async function saveAddress(uid: string, input: Record<string, unknown>) {
   return { id: ref.id, ...address };
 }
 
+export async function listAddresses(uid: string): Promise<DeliveryAddress[]> {
+  const snap = await adminDb().collection(`users/${uid}/addresses`).limit(10).get();
+  return snap.docs.map(address => ({ ...address.data(), id: address.id }) as DeliveryAddress);
+}
+
 export async function removeAddress(uid: string, id: unknown) {
   await adminDb().doc(`users/${uid}/addresses/${docId(id)}`).delete();
 }
