@@ -59,6 +59,7 @@ Koleksi yang sudah ada tetap dipakai; yang ditambah:
 | `promos/{id}` | promo per toko | seller pemilik, lewat server |
 | `ojek/{id}` | nama, deskripsi, jam operasional, WhatsApp, aktif | superadmin, lewat server |
 | `audit_logs/{id}` | tindakan sensitif (moderasi, persetujuan, perubahan setting) | server saja |
+| `owner_invites/{businessId}` | undangan pemilik toko lama (Fase 8a): akun tujuan, email, status `menunggu`/`diterima`/`ditolak`/`dibatalkan`, pengundang, `expiresAt` | server saja |
 | `review_archive/{id}` | salinan ulasan yang dimoderasi | server saja |
 | `checkout_requests`, `inventory_operations`, `buyer_contact_links`, `contact_phone_links` | kunci anti-ganda | server saja |
 
@@ -75,6 +76,7 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
 | Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
+| Fase 8a | Direncanakan 29 November: superadmin menetapkan penjual untuk UMKM lama dengan verifikasi dua langkah. |
 | Fase 9 | Build, 119 tes otomatis, UAT nonprod, uji ponsel 390 px, serta penghematan baca analitik dan katalog selesai. Scheduler, paginasi query katalog, gladi rilis, dan rilis prod masih terbuka; rilis prod harus memuat kedua penghematan baca. |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
@@ -177,9 +179,35 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** superadmin bisa mengelola pengajuan, ulasan, kategori, SEO, Ojek, dan grafik, tanpa akses ke operasi harian seller.
 
+### Fase 8a — Tetapkan penjual untuk UMKM lama  ⬜ direncanakan 2026-11-29
+**Tujuan:** toko lama (`owner_uid == null`) punya pemilik tanpa penjual mengisi ulang form pengajuan. Syarat sebelum menu UMKM, Produk, dan Jasa superadmin dipangkas.
+
+**Keputusan pemilik:** pembekuan `/admin` dicabut khusus untuk fitur ini. Penetapan memakai verifikasi dua langkah: superadmin memeriksa dan mengonfirmasi, lalu pemilik akun menerima.
+
+Alur:
+1. **Superadmin memeriksa.** Di `/admin/umkm` ada kolom Pemilik (email pemilik atau "Belum ada pemilik"). Toko tanpa pemilik punya tombol **Tetapkan penjual**. Superadmin mengetik email akun; server mencari akun lewat Auth (daftar akun tidak dikirim ke browser) dan menampilkan nama, email, tanggal daftar, dan role, tanpa mengubah data.
+2. **Superadmin mengonfirmasi.** Undangan baru dibuat setelah superadmin mengetik ulang nama toko. Toko tetap tanpa pemilik. Selama menunggu, superadmin bisa membatalkan undangan, jadi salah email bisa diperbaiki sebelum berlaku.
+3. **Pemilik akun menerima.** Profil penerima menampilkan kartu "Undangan mengelola toko X" dengan tombol Terima dan Tolak. Undangan berlaku 7 hari.
+4. **Terima** dijalankan dalam satu transaksi: undangan masih menunggu dan belum kedaluwarsa, akun masih `pelanggan` tanpa toko dan tanpa pengajuan menunggu, toko masih tanpa pemilik. Lalu `bisnis.owner_uid`, `users.role = seller`, `users.business_id`, dan audit `business.assign_owner` ditulis. Custom claims disamakan setelahnya seperti approve. Data toko lama tidak diubah.
+
+Aturan:
+- Satu undangan aktif per toko. Akun dengan pengajuan menunggu ditolak dan diarahkan ke menu Pengajuan.
+- Logika penautan dipisah dari `approveApplication` dan dipakai berdua, supaya aturan satu seller satu toko hanya ada di satu tempat.
+- Buat, batal, terima, tolak, dan kedaluwarsa dicatat di `audit_logs`. Melepas pemilik yang sudah menerima belum termasuk.
+- Undangan hanya dibaca dan ditulis lewat server; Rules menolak akses browser.
+
+Tes server: pratinjau tanpa perubahan data, email tidak ditemukan, akun sudah seller atau superadmin, toko sudah punya pemilik, undangan ganda untuk toko yang sama, batal lalu terima ditolak, kedaluwarsa ditolak, terima diulang tidak dobel, dua undangan untuk akun yang sama diterima bersamaan (hanya satu toko), dan akun lain tidak bisa menerima undangan orang lain. Diff di-review khusus auth sebelum push.
+
+**Selesai jika:** toko lama hanya berpindah ke pemilik setelah superadmin mengonfirmasi dan pemilik akun menerima; undangan yang salah bisa dibatalkan sebelum diterima; semua langkah tercatat di audit.
+
 ### Fase 9 — Penguatan dan rilis ke prod  🟡 uji ponsel dan UAT nonprod selesai
 - Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi); aksesibilitas dasar.
 - Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko.
+- Admin SDK di App Hosting tanpa kunci service account (keputusan 2026-11-29):
+  - Kode: di produksi tanpa kunci, `lib/server/admin.ts` memakai identitas server (Application Default Credentials) dengan `initializeApp({ projectId })`, bukan error. Pengaman project tetap: project yang dilaporkan server harus sama dengan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Di laptop tetap memakai file kunci. Diff di-review khusus auth.
+  - IAM: akun layanan App Hosting (`firebase-app-hosting-compute@ecommerce-banjarsari.iam.gserviceaccount.com`) diberi role Cloud Datastore User dan Firebase Authentication Admin.
+  - Doppler prod tidak berisi `FIREBASE_SERVICE_ACCOUNT_JSON`; kunci prod lama dicabut setelah rilis terverifikasi.
+  - Uji saat gladi rilis di App Hosting: login, Pesanan Saya, approve pengajuan (custom claims), checkout, dan `expire-orders` jalan tanpa kunci.
 - Gladi rilis di nonprod dengan salinan data prod terbaru.
 - Rilis: backup prod → deploy Rules dan indeks → jalankan skrip migrasi → deploy aplikasi → pasang scheduler tiap jam (`scripts/setup-expire-scheduler.ps1 -Apply`) → verifikasi.
 
@@ -190,7 +218,7 @@ Semua sudah dijawab.
 | # | Keputusan | Keterangan | Menahan |
 |---|---|---|---|
 | K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | Fase 4: keduanya juga Base64 di dokumen Firestore. | - |
-| K2 | ✅ **Dijawab ulang 2026-11-29: Firebase App Hosting** (`apphosting.yaml`), menggantikan Vercel. | Rahasia server dibaca dari Doppler (lihat README). Scheduler pesanan kedaluwarsa memakai Cloud Scheduler dan dipasang paling akhir saat rilis. | - |
+| K2 | ✅ **Dijawab ulang 2026-11-29: Firebase App Hosting** (`apphosting.yaml`), menggantikan Vercel. | Rahasia server dibaca dari Doppler (lihat README); Admin SDK memakai identitas server tanpa kunci (Fase 9). Scheduler pesanan kedaluwarsa memakai Cloud Scheduler dan dipasang paling akhir saat rilis. | - |
 | K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
 | K4 | ✅ **Dijawab 2026-11-12:** seller mengelola produk dan jasa milik tokonya, tanpa checkout jasa. | Disetujui user. | - |
 | K5 | ✅ **Dijawab 2026-11-12:** WhatsApp/marketplace tetap berdampingan dengan keranjang. | Disetujui user. | - |

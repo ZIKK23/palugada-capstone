@@ -20,7 +20,7 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik ada 
 | Inventaris dan keuangan | Estimasi dengan penjualan belum UAT; bisa dicek mulai 26 November (H6). |
 | Katalog | Satu muat ulang cache masih membaca seluruh katalog aktif dan kartu hanya ditampilkan bertahap di browser. Paginasi query perlu ada sebelum data aktif mendekati 170 dokumen. |
 | Belum diuji di nonprod | Tampilan baru `/toko`, pembacaan analitik admin, dan cache katalog (dicoba di emulator; kuota pulih 26 November 15.00 WIB), login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
-| Rilis prod | Hosting: Firebase App Hosting. Backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik dan katalog harus ikut rilis, karena prod juga memakai paket gratis. Setelah rilis, pantau grafik baca prod. |
+| Rilis prod | Hosting: Firebase App Hosting. Admin SDK memakai identitas server tanpa kunci (kode `admin.ts` dan role IAM belum dikerjakan). Backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik dan katalog harus ikut rilis, karena prod juga memakai paket gratis. Setelah rilis, pantau grafik baca prod. |
 
 Data uji UAT masih ada di nonprod; daftarnya di [hasil UAT](uat-nonprod.md).
 

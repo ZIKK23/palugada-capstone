@@ -23,7 +23,7 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik (`28
 3. Tautkan UMKM lama ke pemiliknya, lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
 4. Tambahkan paginasi query katalog. Daftar pesanan masih dibatasi 50 terbaru.
 5. Cek estimasi dengan penjualan di nonprod mulai 26 November (H6).
-6. Rilis prod ke Firebase App Hosting (K2): backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis. Aplikasi yang dirilis harus memuat penghematan baca analitik **dan** katalog, karena prod juga memakai paket gratis.
+6. Rilis prod ke Firebase App Hosting (K2), dengan Admin SDK memakai identitas server tanpa kunci service account (lihat Fase 9 di plan): backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis. Aplikasi yang dirilis harus memuat penghematan baca analitik **dan** katalog, karena prod juga memakai paket gratis.
 7. Uji login Google, persetujuan pengajuan ber-area, jasa seller, reset password, kategori, dan SEO di nonprod.
 8. Coba tampilan baru toko, dashboard admin, dan cache katalog di nonprod setelah kuota baca pulih (26 November pukul 15.00 WIB). Ketiganya baru dicoba di emulator.
 
