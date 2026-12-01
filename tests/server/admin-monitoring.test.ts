@@ -10,7 +10,10 @@ if (!authHost || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(authHost)) throw new E
 const app = initializeApp({ projectId: 'demo-palugada' }, 'admin-monitoring-test');
 const db = getFirestore(app);
 vi.mock('@/lib/server/admin', () => ({ adminDb: () => db, adminAuth: () => getAuth(app), prepareAdmin: async () => {} }));
-const { platformMetrics, shopAggregates } = await import('@/lib/server/admin-monitoring');
+const refreshCatalog = vi.fn();
+vi.mock('@/lib/firestore/catalog-version', () => ({ refreshCatalog }));
+const { platformMetrics, shopAggregates, deactivateCatalogItem, unlockCatalogItem } = await import('@/lib/server/admin-monitoring');
+const { POST: POST_ACTION } = await import('@/app/api/admin/umkm/[id]/[action]/route');
 const { GET } = await import('@/app/api/admin/monitoring/route');
 const { GET: GET_UMKM } = await import('@/app/api/admin/umkm/route');
 const { jakartaDayWindow } = await import('@/lib/marketplace/dates');
@@ -185,6 +188,121 @@ describe('shopAggregates', () => {
       const text = await ok.text();
       expect(JSON.parse(text).shops.a.activeProducts).toBe(1);
       for (const forbidden of ['stock_available', 'cost_price', 'qris_image_url', 'SECRET']) expect(text).not.toContain(forbidden);
+    });
+  });
+});
+
+describe('deactivate and unlock catalog items', () => {
+  const SUPER = { uid: 'sa', email: null, role: 'superadmin' as const };
+  beforeEach(async () => {
+    await db.doc('users/sa').set({ role: 'superadmin' });
+    await db.doc('users/cust').set({ role: 'pelanggan' });
+    await db.doc('bisnis/owned').set({ owner_uid: 'seller-x', is_active: true });
+    await db.doc('bisnis/old').set({ owner_uid: null, is_active: true });
+    await db.doc('produk/p1').set({ business_id: 'owned', is_active: true });
+    await db.doc('jasa/j1').set({ business_id: 'owned', is_active: true });
+    await db.doc('produk/p-old').set({ business_id: 'old', is_active: true });
+    await db.doc('produk/p-gone').set({ business_id: 'owned', is_active: true, deletedAt: 1 });
+  });
+  const audits = async () => (await db.collection('audit_logs').get()).docs.map(d => d.data());
+
+  it('locks an owned shop item with the reason and an audit entry', async () => {
+    await deactivateCatalogItem(SUPER, 'owned', { kind: 'produk', itemId: 'p1', reason: '  Foto tidak sesuai  ' });
+    const item = (await db.doc('produk/p1').get()).data()!;
+    expect(item.is_active).toBe(false);
+    expect(Object.keys(item.admin_lock).sort()).toEqual(['at', 'reason']);
+    expect(item.admin_lock.reason).toBe('Foto tidak sesuai');
+    expect(typeof item.admin_lock.at).toBe('number');
+    const [log] = await audits();
+    expect(log).toMatchObject({
+      action: 'admin.produk.deactivate', actor_uid: 'sa', business_id: 'owned', owner_uid: 'seller-x',
+      target: 'produk/p1', reason: 'Foto tidak sesuai', changed_fields: ['is_active', 'admin_lock'],
+      before: { is_active: true, admin_lock: null }, after: { is_active: false },
+    });
+  });
+
+  it('locks an owned shop item that the seller already switched off', async () => {
+    await db.doc('produk/p1').update({ is_active: false });
+    await deactivateCatalogItem(SUPER, 'owned', { kind: 'produk', itemId: 'p1', reason: 'Foto tidak sesuai' });
+    expect((await db.doc('produk/p1').get()).get('admin_lock.reason')).toBe('Foto tidak sesuai');
+    expect((await audits())[0]).toMatchObject({ before: { is_active: false, admin_lock: null } });
+  });
+
+  it('rejects an unowned shop item that is already inactive', async () => {
+    await db.doc('produk/p-old').update({ is_active: false });
+    await expect(deactivateCatalogItem(SUPER, 'old', { kind: 'produk', itemId: 'p-old', reason: 'Toko tutup' })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('deactivates an unowned shop item without a lock', async () => {
+    await deactivateCatalogItem(SUPER, 'old', { kind: 'produk', itemId: 'p-old', reason: 'Toko tutup' });
+    const item = (await db.doc('produk/p-old').get()).data()!;
+    expect(item.is_active).toBe(false);
+    expect(item.admin_lock).toBeUndefined();
+    expect((await audits())[0]).toMatchObject({ owner_uid: null, changed_fields: ['is_active'] });
+  });
+
+  it('rejects bad input, wrong shop, deleted items, repeats and non-superadmins', async () => {
+    const ok = 'Alasan cukup';
+    await expect(deactivateCatalogItem(SUPER, 'owned', { kind: 'produk', itemId: 'p1', reason: 'abc' })).rejects.toMatchObject({ status: 400 });
+    await expect(deactivateCatalogItem(SUPER, 'owned', { kind: 'produk', itemId: 'p1', reason: 'x'.repeat(501) })).rejects.toMatchObject({ status: 400 });
+    await expect(deactivateCatalogItem(SUPER, 'owned', { kind: 'bisnis', itemId: 'p1', reason: ok })).rejects.toMatchObject({ status: 400 });
+    await expect(deactivateCatalogItem(SUPER, 'old', { kind: 'produk', itemId: 'p1', reason: ok })).rejects.toMatchObject({ status: 404 });
+    await expect(deactivateCatalogItem(SUPER, 'owned', { kind: 'produk', itemId: 'p-gone', reason: ok })).rejects.toMatchObject({ status: 404 });
+    await expect(deactivateCatalogItem(SUPER, 'owned', { kind: 'produk', itemId: 'missing', reason: ok })).rejects.toMatchObject({ status: 404 });
+    await expect(deactivateCatalogItem({ uid: 'cust', email: null, role: 'superadmin' }, 'owned', { kind: 'produk', itemId: 'p1', reason: ok })).rejects.toMatchObject({ status: 403 });
+    await deactivateCatalogItem(SUPER, 'owned', { kind: 'jasa', itemId: 'j1', reason: ok });
+    await expect(deactivateCatalogItem(SUPER, 'owned', { kind: 'jasa', itemId: 'j1', reason: ok })).rejects.toMatchObject({ status: 409 });
+    expect(await audits()).toHaveLength(1);
+  });
+
+  it('unlock clears only the lock and keeps the item inactive', async () => {
+    await expect(unlockCatalogItem(SUPER, 'owned', { kind: 'jasa', itemId: 'j1' })).rejects.toMatchObject({ status: 409 });
+    await deactivateCatalogItem(SUPER, 'owned', { kind: 'jasa', itemId: 'j1', reason: 'Deskripsi menyesatkan' });
+    await unlockCatalogItem(SUPER, 'owned', { kind: 'jasa', itemId: 'j1' });
+    expect((await db.doc('jasa/j1').get()).data()).toMatchObject({ is_active: false, admin_lock: null });
+    const unlock = (await audits()).find(a => a.action === 'admin.jasa.unlock');
+    expect(unlock).toMatchObject({ reason: null, changed_fields: ['admin_lock'], after: { admin_lock: null } });
+    expect(unlock!.before.admin_lock.reason).toBe('Deskripsi menyesatkan');
+  });
+
+  describe('POST /api/admin/umkm/{id}/{action}', () => {
+    const signUp = async (email: string, role: string) => {
+      const result = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: 'Emulator-only-password', returnSecureToken: true }),
+      });
+      const { idToken, localId } = await result.json();
+      await db.doc('users/' + localId).set({ role });
+      return { Authorization: `Bearer ${idToken}` };
+    };
+    const call = (action: string, headers: Record<string, string>, body: unknown) =>
+      POST_ACTION(
+        new Request(`http://localhost/api/admin/umkm/owned/${action}`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) }),
+        { params: Promise.resolve({ id: 'owned', action }) },
+      );
+
+    it('guards the session, unknown actions and bad bodies', async () => {
+      expect((await call('deactivate', {}, {})).status).toBe(401);
+      const customer = await signUp('lock-customer@example.invalid', 'pelanggan');
+      expect((await call('deactivate', customer, { kind: 'produk', itemId: 'p1', reason: 'Alasan cukup' })).status).toBe(403);
+      const admin = await signUp('lock-admin@example.invalid', 'superadmin');
+      expect((await call('toString', admin, {})).status).toBe(404);
+      expect((await call('delete', admin, {})).status).toBe(404);
+      expect((await call('deactivate', admin, 'not json')).status).toBe(400);
+      expect((await call('deactivate', admin, { kind: 'produk', itemId: 'p1', reason: 'x'.repeat(9000) })).status).toBe(413);
+      expect((await db.doc('produk/p1').get()).get('is_active')).toBe(true);
+    });
+
+    it('deactivates then unlocks with no-store responses', async () => {
+      const admin = await signUp('lock-admin2@example.invalid', 'superadmin');
+      const off = await call('deactivate', admin, { kind: 'produk', itemId: 'p1', reason: 'Harga tidak wajar' });
+      expect(off.status).toBe(200);
+      expect(off.headers.get('Cache-Control')).toBe('no-store');
+      expect(refreshCatalog).toHaveBeenCalledTimes(1);
+      expect((await db.doc('produk/p1').get()).get('admin_lock.reason')).toBe('Harga tidak wajar');
+      expect((await call('deactivate', admin, { kind: 'produk', itemId: 'p1', reason: 'Harga tidak wajar' })).status).toBe(409);
+      expect((await call('unlock', admin, { kind: 'produk', itemId: 'p1' })).status).toBe(200);
+      expect((await db.doc('produk/p1').get()).get('admin_lock')).toBeNull();
     });
   });
 });

@@ -32,6 +32,12 @@ function phone(value: unknown) {
   return result;
 }
 
+function lockView(value: unknown): { reason: string; at: number | null } | null {
+  if (!value || typeof value !== 'object') return null;
+  const lock = value as Data;
+  return { reason: typeof lock.reason === 'string' ? lock.reason : '', at: typeof lock.at === 'number' ? lock.at : null };
+}
+
 export function validateWorkspaceData(kind: string, input: Data, creating: boolean): Data {
   const allowed = kind === 'settings'
     ? ['business_name','business_phone','business_address','area_name','email','business_logo_url','payment_cash','payment_qris','qris_image_url','fulfillment_pickup','fulfillment_delivery','delivery_fee']
@@ -91,6 +97,8 @@ export async function sellerWorkspace(request: Request, kind: string) {
         items: items.docs.map((item, index) => ({
           ...item.data(),
           ...(kind === 'produk' ? { cost_price: finance[index]?.get('cost_price') ?? item.get('cost_price') ?? 0 } : {}),
+          // Kunci superadmin: seller melihat alasan dan waktunya, tanpa uid superadmin.
+          admin_lock: lockView(item.get('admin_lock')),
           id: item.id,
         })),
         categories: categories.docs.filter(d=>d.get('category_type')===(kind==='produk'?'PRODUCT':'SERVICE')).map(d=>({id:d.id,name:d.get('category_name')})),
@@ -113,6 +121,8 @@ export async function sellerWorkspace(request: Request, kind: string) {
       if (currentUser.get('role')!=='seller' || currentUser.get('business_id')!==businessId || currentBusiness.get('owner_uid')!==session.uid) throw new WorkspaceError('Akses toko berubah. Muat ulang halaman.',403);
       if (!creating && !current.exists) throw new WorkspaceError('Data tidak ditemukan.',404);
       if (kind !== 'settings' && !creating && current.get('business_id')!==businessId) throw new WorkspaceError('Data bukan milik toko ini.',403);
+      const lock = kind !== 'settings' && !creating ? lockView(current.get('admin_lock')) : null;
+      if (lock && data.is_active === true) throw new WorkspaceError(`Dinonaktifkan superadmin: ${lock.reason}`,409);
       const finance = financeRef ? await tx.get(financeRef) : null;
       const merged = {...(current.data() ?? {}),...data};
       if (kind === 'settings') {

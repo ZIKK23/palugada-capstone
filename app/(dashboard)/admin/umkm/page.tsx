@@ -313,8 +313,10 @@ export default function AdminUmkmPage() {
             <button
               className={`${styles.btnGhost} ${styles.btnDanger}`}
               onClick={() => {
-                const target = filtered.find((b) => selected.includes(b.business_id));
+                // Toko berpemilik tidak bisa dihapus; lewati.
+                const target = filtered.find((b) => selected.includes(b.business_id) && !b.owner_uid);
                 if (target) setDeleteTarget(target);
+                else showToast('Toko yang sudah punya pemilik tidak bisa dihapus.', false);
               }}
             >
               🗑 Hapus
@@ -427,14 +429,17 @@ export default function AdminUmkmPage() {
                             >
                               ✏️
                             </button>
-                            <button
-                              id={`btn-hapus-${b.business_id}`}
-                              className={`${styles.kebab} ${styles.kebabDanger}`}
-                              onClick={() => setDeleteTarget(b)}
-                              title="Hapus"
-                            >
-                              🗑
-                            </button>
+                            {/* Toko berpemilik tidak bisa dihapus (Rules menolak); cukup dinonaktifkan. */}
+                            {!b.owner_uid && (
+                              <button
+                                id={`btn-hapus-${b.business_id}`}
+                                className={`${styles.kebab} ${styles.kebabDanger}`}
+                                onClick={() => setDeleteTarget(b)}
+                                title="Hapus"
+                              >
+                                🗑
+                              </button>
+                            )}
                           </>
                         )}
                       </div>

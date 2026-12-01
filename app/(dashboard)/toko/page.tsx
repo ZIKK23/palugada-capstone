@@ -57,6 +57,9 @@ function Workspace({kind}:{kind:Kind}){
   async function resetPassword(){setError('');try{await passwordReset();setMessage('Tautan reset password dikirim ke email akun Anda.');}catch(e){setError(e instanceof Error?e.message:'Gagal mengirim tautan.');}}
   function add(){setEditing(null);setForm({...defaults[kind]});formRef.current?.scrollIntoView({block:'nearest'});}
   const name=kind==='produk'?'product_name':'service_name';
+  // admin_lock: superadmin menonaktifkan item ini; seller tidak bisa mengaktifkannya lagi.
+  const lockOf=(item:Item)=>item.admin_lock as {reason:string;at:number}|null|undefined;
+  const editingLock=editing?lockOf(items.find(i=>i.id===editing)??{id:''}):null;
   return <>
     <header className={styles.workspaceHead}><h1 className={styles.title}>{titles[kind]}</h1>
       {kind!=='settings'&&!loading&&<button type="button" className={styles.primaryBtn} disabled={busy} onClick={add}><Plus size={16} aria-hidden/>Tambah {kind}</button>}</header>
@@ -69,7 +72,7 @@ function Workspace({kind}:{kind:Kind}){
             <td><div className={styles.cell}>{item.thumbnail_url?<Image className={styles.thumb} src={String(item.thumbnail_url)} width={40} height={40} unoptimized alt=""/>:<span className={styles.thumb}><ImageIcon size={18} aria-hidden/></span>}
               <div><strong>{String(item[name])}</strong><p>{kind==='produk'?money(Number(item.product_price??0)):choices.price_type[String(item.price_type)]??''}</p></div></div></td>
             {kind==='produk'&&<td data-label="Stok" className={styles.num}>{Number(item.stock_available??0)}</td>}
-            <td data-label="Status"><span className={styles.tag} data-tone={item.is_active?undefined:'off'}>{item.is_active?'Aktif':'Nonaktif'}</span></td>
+            <td data-label="Status">{lockOf(item)?<><span className={styles.tag} data-tone="off" title={lockOf(item)!.reason}>Dinonaktifkan superadmin</span><p>{lockOf(item)!.reason}</p></>:<span className={styles.tag} data-tone={item.is_active?undefined:'off'}>{item.is_active?'Aktif':'Nonaktif'}</span>}</td>
             <td><button type="button" className={styles.ghostBtn} disabled={busy} aria-label={`Edit ${String(item[name])}`} onClick={()=>edit(item)}>Edit</button></td>
           </tr>)}</tbody>
         </table></div>}
@@ -79,6 +82,7 @@ function Workspace({kind}:{kind:Kind}){
           if(key==='qris_image_url'&&!form.payment_qris)return null;
           if(key==='delivery_fee'&&!form.fulfillment_delivery)return null;
           if(key==='stock_available'&&editing)return <p key={key}>Stok tersedia: {Number(value)}. Penyesuaian melalui modul inventaris.</p>;
+          if(key==='is_active'&&editingLock)return <label key={key} className={styles.check}><input type="checkbox" checked={false} disabled/>{labels[key]} — dinonaktifkan superadmin: {editingLock.reason}</label>;
           if(typeof value==='boolean')return <label key={key} className={styles.check}><input type="checkbox" checked={value} onChange={e=>change(key,e.target.checked)}/>{labels[key]}</label>;
           if(['thumbnail_url','business_logo_url','qris_image_url'].includes(key))return <label key={key}>{labels[key]}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void upload(key,e.target.files?.[0])}/>{value&&<Image className={styles.preview} src={String(value)} width={160} height={160} unoptimized alt={labels[key]}/>}<button type="button" className={styles.ghostBtn} onClick={()=>change(key,'')}>Hapus gambar</button></label>;
           if(key==='area_name')return <label key={key}>{labels[key]}<select required value={String(value)} onChange={e=>change(key,e.target.value)}><option value="">Pilih area</option>{AREAS.map(area=><option key={area}>{area}</option>)}</select></label>;

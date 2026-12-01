@@ -233,6 +233,82 @@ describe('katalog: tulis hanya pemilik toko atau superadmin', () => {
   });
 });
 
+describe('katalog: toko berpemilik dikelola seller', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'produk', 'p-lama'), { product_name: 'Kerupuk', business_id: 'toko-lama', is_active: true });
+      await setDoc(doc(db, 'jasa', 'j-lama'), { service_name: 'Jahit', business_id: 'toko-lama', is_active: true });
+      await setDoc(doc(db, 'produk', 'p-lock'), {
+        product_name: 'Dikunci', business_id: 'toko-a', is_active: false,
+        admin_lock: { reason: 'Foto tidak sesuai', at: 1 },
+      });
+      await setDoc(doc(db, 'jasa', 'j-lock'), {
+        service_name: 'Dikunci', business_id: 'toko-a', is_active: false,
+        admin_lock: { reason: 'Foto tidak sesuai', at: 1 },
+      });
+    });
+  });
+  it('superadmin tidak bisa membuat, mengubah, atau menghapus katalog toko berpemilik', async () => {
+    const db = as.superadmin();
+    await assertFails(setDoc(doc(db, 'produk', 'p-sa'), { product_name: 'X', business_id: 'toko-a', is_active: true }));
+    await assertFails(setDoc(doc(db, 'jasa', 'j-sa'), { service_name: 'X', business_id: 'toko-a', is_active: true }));
+    await assertFails(updateDoc(doc(db, 'produk', 'p-a'), { product_price: 1 }));
+    await assertFails(updateDoc(doc(db, 'produk', 'p-a'), { is_active: false }));
+    await assertFails(updateDoc(doc(db, 'jasa', 'j-a'), { service_name: 'X' }));
+    await assertFails(deleteDoc(doc(db, 'produk', 'p-a-off')));
+    await assertFails(deleteDoc(doc(db, 'jasa', 'j-a')));
+  });
+  it('superadmin tidak bisa memindahkan katalog antara toko lama dan toko berpemilik', async () => {
+    await assertFails(updateDoc(doc(as.superadmin(), 'produk', 'p-lama'), { business_id: 'toko-a' }));
+    await assertFails(updateDoc(doc(as.superadmin(), 'produk', 'p-a'), { business_id: 'toko-lama' }));
+  });
+  it('superadmin tetap mengelola katalog toko lama tanpa pemilik', async () => {
+    const db = as.superadmin();
+    await assertSucceeds(setDoc(doc(db, 'produk', 'p-lama-2'), { product_name: 'X', business_id: 'toko-lama', is_active: true }));
+    await assertSucceeds(setDoc(doc(db, 'jasa', 'j-lama-2'), { service_name: 'X', business_id: 'toko-lama', is_active: true }));
+    await assertSucceeds(updateDoc(doc(db, 'produk', 'p-lama'), { product_price: 2000 }));
+    await assertSucceeds(updateDoc(doc(db, 'jasa', 'j-lama'), { service_name: 'Jahit+' }));
+    await assertSucceeds(deleteDoc(doc(db, 'produk', 'p-lama')));
+    await assertSucceeds(deleteDoc(doc(db, 'jasa', 'j-lama')));
+  });
+  it('superadmin boleh mengubah SEO saja di toko berpemilik', async () => {
+    await assertSucceeds(updateDoc(doc(as.superadmin(), 'produk', 'p-a'), { seo: { title: 'x' } }));
+    await assertSucceeds(updateDoc(doc(as.superadmin(), 'jasa', 'j-a'), { seo: { title: 'x' } }));
+    await assertFails(updateDoc(doc(as.superadmin(), 'produk', 'p-a'), { seo: { title: 'x' }, product_price: 1 }));
+  });
+  it('admin_lock tidak bisa ditulis dari browser oleh siapa pun', async () => {
+    const lock = { reason: 'xxxxx', at: 1 };
+    await assertFails(updateDoc(doc(as.superadmin(), 'produk', 'p-lama'), { admin_lock: lock }));
+    await assertFails(updateDoc(doc(as.superadmin(), 'jasa', 'j-lama'), { admin_lock: lock }));
+    await assertFails(setDoc(doc(as.superadmin(), 'produk', 'p-lama-3'), { product_name: 'X', business_id: 'toko-lama', admin_lock: lock }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-lock'), { admin_lock: null }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'jasa', 'j-lock'), { admin_lock: null }));
+    await assertFails(setDoc(doc(as.sellerA(), 'jasa', 'j-baru'), { service_name: 'X', business_id: 'toko-a', admin_lock: lock }));
+  });
+  it('seller tidak bisa mengaktifkan item yang dikunci, tapi bisa mengubah field lain', async () => {
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-lock'), { is_active: true }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'jasa', 'j-lock'), { is_active: true }));
+    await assertSucceeds(updateDoc(doc(as.sellerA(), 'produk', 'p-lock'), { product_name: 'Foto baru' }));
+    await assertSucceeds(updateDoc(doc(as.sellerA(), 'jasa', 'j-lock'), { service_name: 'Foto baru' }));
+  });
+  it('seller tidak bisa menghapus atau mengarsipkan item terkunci untuk melepas kunci', async () => {
+    await assertFails(deleteDoc(doc(as.sellerA(), 'produk', 'p-lock')));
+    await assertFails(deleteDoc(doc(as.sellerA(), 'jasa', 'j-lock')));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-lock'), { deletedAt: 1 }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'jasa', 'j-lock'), { deletedAt: 1 }));
+    // Dokumen tetap ada, jadi membuat ulang dengan ID yang sama ditolak sebagai create.
+    await assertFails(setDoc(doc(as.sellerA(), 'jasa', 'j-lock'), { service_name: 'Baru', business_id: 'toko-a', is_active: true }));
+    // Item tanpa kunci tetap bisa dihapus pemiliknya.
+    await assertSucceeds(deleteDoc(doc(as.sellerA(), 'jasa', 'j-a')));
+  });
+  it('toko berpemilik tidak bisa dihapus superadmin, tetapi tetap bisa diedit', async () => {
+    await assertFails(deleteDoc(doc(as.superadmin(), 'bisnis', 'toko-a')));
+    await assertSucceeds(updateDoc(doc(as.superadmin(), 'bisnis', 'toko-a'), { business_description: 'Diperbarui' }));
+    await assertSucceeds(deleteDoc(doc(as.superadmin(), 'bisnis', 'toko-lama')));
+  });
+});
+
 describe('satu seller satu toko', () => {
   it('seller tidak bisa mengelola toko kedua walau owner_uid-nya tertaut', async () => {
     await assertFails(updateDoc(doc(as.sellerA(), 'bisnis', 'toko-a2'), { business_phone: '0812' }));

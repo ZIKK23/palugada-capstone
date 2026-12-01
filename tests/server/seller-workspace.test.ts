@@ -68,3 +68,31 @@ describe('seller workspace isolation and validation',()=>{
   expect((await db.doc('bisnis/shop-a').get()).get('business_name')).toBe('Usaha Baru');expect((await db.collection('audit_logs').get()).size).toBe(1);
  });
 });
+describe('superadmin lock',()=>{
+ const lock={reason:'Foto tidak sesuai',at:1};
+ beforeEach(async()=>{
+  await db.doc('produk/locked').set({business_id:'shop-a',product_name:'Kopi',category_id:'cat-product',product_price:5000,is_active:false,admin_lock:lock});
+  await db.doc('jasa/locked').set({business_id:'shop-a',service_name:'Servis',category_id:'cat-service',is_active:false,admin_lock:lock});
+ });
+ it('shows the reason and time of the lock',async()=>{
+  const data=await (await request('produk')).json();
+  const item=data.items.find((d:{id:string})=>d.id==='locked');
+  expect(item.admin_lock).toEqual({reason:'Foto tidak sesuai',at:1});
+ });
+ it('blocks reactivation while locked but allows other edits',async()=>{
+  for(const kind of ['produk','jasa']){
+   const res=await request(kind,'PATCH',{id:'locked',is_active:true});
+   expect(res.status).toBe(409);
+   expect((await res.json()).error).toContain('Foto tidak sesuai');
+   expect((await db.doc(kind+'/locked').get()).get('is_active')).toBe(false);
+  }
+  expect((await request('produk','PATCH',{id:'locked',product_name:'Kopi Baru',is_active:false})).status).toBe(200);
+  expect((await request('produk','PATCH',{id:'locked',admin_lock:null})).status).toBe(400);
+  expect((await db.doc('produk/locked').get()).get('admin_lock')).toEqual(lock);
+ });
+ it('allows reactivation after unlock',async()=>{
+  await db.doc('produk/locked').update({admin_lock:null});
+  expect((await request('produk','PATCH',{id:'locked',is_active:true})).status).toBe(200);
+  expect((await db.doc('produk/locked').get()).get('is_active')).toBe(true);
+ });
+});

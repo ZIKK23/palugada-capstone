@@ -1,5 +1,5 @@
 // ============================================================
-// Firestore Security Rules — PALUGADA (Fase 1–2)
+// Firestore Security Rules — PALUGADA
 //
 // Role otoritatif ada di custom claims `role` (pelanggan | seller | superadmin),
 // diisi HANYA oleh server/skrip admin. Kepemilikan toko: bisnis/{id}.owner_uid.
@@ -30,6 +30,18 @@ service cloud.firestore {
         && request.auth.token.get('business_id', '') == businessId
         && exists(/databases/$(database)/documents/bisnis/$(businessId))
         && get(/databases/$(database)/documents/bisnis/$(businessId)).data.get('owner_uid', null) == request.auth.uid;
+    }
+    // Toko lama tanpa pemilik (atau business_id yang tidak menunjuk toko yang ada).
+    // Hanya katalog toko seperti ini yang boleh ditulis langsung oleh superadmin;
+    // katalog toko berpemilik dikelola seller, superadmin hanya menonaktifkan lewat server.
+    function unownedBusiness(businessId) {
+      return businessId is string && businessId != ''
+        && (!exists(/databases/$(database)/documents/bisnis/$(businessId))
+            || get(/databases/$(database)/documents/bisnis/$(businessId)).data.get('owner_uid', null) == null);
+    }
+    // admin_lock: penonaktifan oleh superadmin. Selama terisi, seller tidak bisa mengubah is_active.
+    function lockedBySuperadmin() {
+      return resource.data.get('admin_lock', null) != null;
     }
     function changed() {
       return request.resource.data.diff(resource.data).affectedKeys();
@@ -62,28 +74,42 @@ service cloud.firestore {
     }
 
     // ---------- produk & jasa ----------
+    // Superadmin menulis langsung hanya untuk toko tanpa pemilik (asal dan tujuan),
+    // ditambah pengecualian sempit: field seo di toko mana pun.
+    function superadminCatalogUpdate() {
+      return isSuperadmin()
+        && ((unownedBusiness(resource.data.get('business_id', null))
+             && unownedBusiness(request.resource.data.get('business_id', null)))
+            || changed().hasOnly(['seo']));
+    }
+    function sellerCatalogUpdate() {
+      return ownsBusiness(resource.data.get('business_id', null))
+        && request.resource.data.get('business_id', null) == resource.data.get('business_id', null)
+        && !(lockedBySuperadmin() && changed().hasAny(['is_active', 'deletedAt']));
+    }
     match /produk/{id} {
       allow read: if isActive() || isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
-      // Stok produk hanya boleh ditulis server, termasuk stok awal.
-      allow create: if (isSuperadmin() || ownsBusiness(request.resource.data.get('business_id', null)))
-        && !request.resource.data.keys().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price']);
-      allow update: if (isSuperadmin()
-        || (ownsBusiness(resource.data.get('business_id', null))
-            && request.resource.data.get('business_id', null) == resource.data.get('business_id', null))
-        || counterUpdate())
-        && !changed().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price']);
+      // Stok produk hanya boleh ditulis server, termasuk stok awal. admin_lock hanya server.
+      allow create: if ((isSuperadmin() && unownedBusiness(request.resource.data.get('business_id', null)))
+          || ownsBusiness(request.resource.data.get('business_id', null)))
+        && !request.resource.data.keys().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price', 'admin_lock']);
+      allow update: if (superadminCatalogUpdate() || sellerCatalogUpdate() || counterUpdate())
+        && !changed().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price', 'admin_lock']);
       // Produk dengan saldo stok diarsipkan/nonaktifkan, tidak dihapus dari browser.
-      allow delete: if (isSuperadmin() || ownsBusiness(resource.data.get('business_id', null)))
+      // Item terkunci tidak dihapus (hapus lalu buat ulang akan melepas kunci).
+      allow delete: if ((isSuperadmin() && unownedBusiness(resource.data.get('business_id', null)))
+          || (ownsBusiness(resource.data.get('business_id', null)) && !lockedBySuperadmin()))
         && !resource.data.keys().hasAny(['stock_available', 'stock_reserved']);
     }
     match /jasa/{id} {
       allow read: if isActive() || isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
-      allow create: if isSuperadmin() || ownsBusiness(request.resource.data.get('business_id', null));
-      allow update: if isSuperadmin()
-        || (ownsBusiness(resource.data.get('business_id', null))
-            && request.resource.data.get('business_id', null) == resource.data.get('business_id', null))
-        || counterUpdate();
-      allow delete: if isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
+      allow create: if ((isSuperadmin() && unownedBusiness(request.resource.data.get('business_id', null)))
+          || ownsBusiness(request.resource.data.get('business_id', null)))
+        && !request.resource.data.keys().hasAny(['admin_lock']);
+      allow update: if (superadminCatalogUpdate() || sellerCatalogUpdate() || counterUpdate())
+        && !changed().hasAny(['admin_lock']);
+      allow delete: if (isSuperadmin() && unownedBusiness(resource.data.get('business_id', null)))
+        || (ownsBusiness(resource.data.get('business_id', null)) && !lockedBySuperadmin());
     }
 
     // ---------- bisnis (toko) ----------
@@ -92,7 +118,8 @@ service cloud.firestore {
       // owner_uid TIDAK bisa diisi/diubah dari browser oleh siapa pun (termasuk superadmin).
       // Penautan pemilik hanya lewat server (Fase 2), yang memastikan satu akun = satu toko.
       allow create: if isSuperadmin() && request.resource.data.get('owner_uid', null) == null;
-      allow delete: if isSuperadmin();
+      // Toko berpemilik tidak dihapus (seller kehilangan tokonya); cukup dinonaktifkan.
+      allow delete: if isSuperadmin() && resource.data.get('owner_uid', null) == null;
       allow update: if (isSuperadmin() || (ownsBusiness(id)
           && !changed().hasAny(['business_name', 'business_phone', 'business_address', 'email', 'business_logo_url',
                'payment_cash', 'payment_qris', 'qris_image_url', 'fulfillment_pickup', 'fulfillment_delivery', 'delivery_fee'])))
