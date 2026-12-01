@@ -10,8 +10,9 @@ if (!authHost || !/^(?:127\.0\.0\.1|localhost):\d+$/.test(authHost)) throw new E
 const app = initializeApp({ projectId: 'demo-palugada' }, 'admin-monitoring-test');
 const db = getFirestore(app);
 vi.mock('@/lib/server/admin', () => ({ adminDb: () => db, adminAuth: () => getAuth(app), prepareAdmin: async () => {} }));
-const { platformMetrics } = await import('@/lib/server/admin-monitoring');
+const { platformMetrics, shopAggregates } = await import('@/lib/server/admin-monitoring');
 const { GET } = await import('@/app/api/admin/monitoring/route');
+const { GET: GET_UMKM } = await import('@/app/api/admin/umkm/route');
 const { jakartaDayWindow } = await import('@/lib/marketplace/dates');
 
 const DAY = 86_400_000;
@@ -89,6 +90,102 @@ describe('GET /api/admin/monitoring', () => {
     expect(await ok.json()).toMatchObject({ days: 7, orders: 1, gmv: 10000 });
     const bad = await GET(new Request(url + '?days=14', { headers: admin }));
     expect(bad.status).toBe(400);
+  });
+});
+
+describe('shopAggregates', () => {
+  const readyShop = { is_active: true, owner_uid: 'u', payment_cash: true, fulfillment_pickup: true };
+  const product = (business_id: string, extra: Record<string, unknown> = {}) =>
+    ({ business_id, is_active: true, stock_available: 3, cost_price: 500, ...extra });
+
+  it('aggregates per shop without leaking between shops', async () => {
+    const now = Date.now();
+    await db.doc('bisnis/a').set(readyShop);
+    await db.doc('bisnis/b').set(readyShop);
+    await db.doc('bisnis/off').set({ ...readyShop, is_active: false });
+    await db.collection('orders').add(order(now, { businessId: 'unknown-shop' }));
+    await db.collection('orders').add(order(now, { businessId: 'off' }));
+    await db.collection('orders').add(order(now, { businessId: 'b', subtotal: 7000 }));
+    await db.collection('orders').add(order(now, { businessId: 'a', subtotal: 10000 }));
+    await db.collection('orders').add(order(now, { businessId: 'a', subtotal: 20000, discount: 5000 }));
+    await db.collection('orders').add(order(now, { businessId: 'a', fulfillmentStatus: 'dibatalkan' }));
+    await db.collection('produk').add(product('a'));
+    await db.collection('produk').add(product('a', { stock_available: 0 }));
+    await db.collection('produk').add(product('b'));
+    await db.collection('produk').add(product('a', { is_active: false }));
+    await db.collection('jasa').add({ business_id: 'a', is_active: true });
+    await db.collection('jasa').add({ business_id: 'b', is_active: false });
+    const result = await shopAggregates();
+    expect(Object.keys(result.shops).sort()).toEqual(['a', 'b']);
+    expect(result.end - result.start).toBe(30 * DAY);
+    expect(result.shops.a).toEqual({ orders30: 3, gmv30: 25000, activeProducts: 2, activeServices: 1, readiness: { ready: true, missing: [] } });
+    expect(result.shops.b).toEqual({ orders30: 1, gmv30: 7000, activeProducts: 1, activeServices: 0, readiness: { ready: true, missing: [] } });
+  });
+
+  it('reports one readiness code per gap', async () => {
+    const shops: Record<string, Record<string, unknown>> = {
+      owner: { ...readyShop, owner_uid: '' },
+      pay: { ...readyShop, payment_cash: false },
+      qris: { ...readyShop, payment_qris: true },
+      ship: { ...readyShop, fulfillment_pickup: false, fulfillment_delivery: true, delivery_fee: -5 },
+      stock: { ...readyShop },
+      ok: { ...readyShop },
+    };
+    for (const [id, data] of Object.entries(shops)) {
+      await db.doc('bisnis/' + id).set(data);
+      if (id !== 'stock') await db.collection('produk').add(product(id));
+    }
+    await db.collection('produk').add(product('stock', { stock_available: 0 }));
+    const { shops: result } = await shopAggregates();
+    expect(result.owner.readiness.missing).toEqual(['pemilik']);
+    expect(result.pay.readiness.missing).toEqual(['pembayaran']);
+    expect(result.qris.readiness.missing).toEqual(['qris']);
+    expect(result.ship.readiness.missing).toEqual(['pemenuhan']);
+    expect(result.stock.readiness.missing).toEqual(['produk']);
+    expect(result.ok.readiness).toEqual({ ready: true, missing: [] });
+  });
+
+  it('ignores deleted products and orders outside 30 days', async () => {
+    const now = Date.now();
+    const { start } = jakartaDayWindow(30, now);
+    await db.doc('bisnis/a').set(readyShop);
+    await db.collection('produk').add(product('a', { deletedAt: now }));
+    await db.collection('jasa').add({ business_id: 'a', is_active: true, deletedAt: now });
+    await db.collection('orders').add(order(start - 1, { businessId: 'a' }));
+    await db.collection('orders').add(order(now, { businessId: 'a' }));
+    const { shops } = await shopAggregates();
+    expect(shops.a).toEqual({ orders30: 1, gmv30: 10000, activeProducts: 0, activeServices: 0, readiness: { ready: false, missing: ['produk'] } });
+  });
+
+  describe('GET /api/admin/umkm', () => {
+    const signUp = async (email: string, role: string) => {
+      const result = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: 'Emulator-only-password', returnSecureToken: true }),
+      });
+      const { idToken, localId } = await result.json();
+      await db.doc('users/' + localId).set({ role });
+      return { Authorization: `Bearer ${idToken}` };
+    };
+    const url = 'http://localhost/api/admin/umkm';
+
+    it('answers 401 without a session and 403 for a customer', async () => {
+      expect((await GET_UMKM(new Request(url))).status).toBe(401);
+      const customer = await signUp('umkm-customer@example.invalid', 'pelanggan');
+      expect((await GET_UMKM(new Request(url, { headers: customer }))).status).toBe(403);
+    });
+
+    it('serves no-store aggregates without stock, cost or image data', async () => {
+      const admin = await signUp('umkm-admin@example.invalid', 'superadmin');
+      await db.doc('bisnis/a').set({ ...readyShop, payment_qris: true, qris_image_url: 'data:image/png;base64,SECRET' });
+      await db.collection('produk').add(product('a'));
+      const ok = await GET_UMKM(new Request(url, { headers: admin }));
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get('Cache-Control')).toBe('no-store');
+      const text = await ok.text();
+      expect(JSON.parse(text).shops.a.activeProducts).toBe(1);
+      for (const forbidden of ['stock_available', 'cost_price', 'qris_image_url', 'SECRET']) expect(text).not.toContain(forbidden);
+    });
   });
 });
 

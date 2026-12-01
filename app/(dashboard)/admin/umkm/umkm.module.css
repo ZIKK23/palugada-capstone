@@ -589,3 +589,7 @@
   .fieldRow { flex-direction: column; }
   .accountBox { grid-template-columns: 1fr; }
 }
+
+/* ---- Kolom transaksi dan kesiapan checkout ---- */
+.metricValue { font-weight: 600; color: var(--text-primary); white-space: nowrap; }
+.readinessCell { min-width: 160px; max-width: 220px; }

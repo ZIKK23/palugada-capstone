@@ -1,7 +1,7 @@
 'use client';
 
 import { accountFetch } from '@/lib/account/client';
-import type { TrendDay } from '@/lib/marketplace/admin-metrics';
+import type { ReadinessGap, TrendDay } from '@/lib/marketplace/admin-metrics';
 
 // Klien superadmin untuk angka transaksi dan toko. Semua lewat server.
 
@@ -26,3 +26,19 @@ async function call<T>(url: string): Promise<T> {
 }
 
 export const getPlatformMetrics = (days: MetricRange) => call<PlatformMetrics>(`/api/admin/monitoring?days=${days}`);
+
+export interface ShopAggregate {
+  orders30: number;
+  gmv30: number;
+  activeProducts: number;
+  activeServices: number;
+  readiness: { ready: boolean; missing: ReadinessGap[] };
+}
+
+export interface ShopAggregates {
+  start: number;
+  end: number;
+  shops: Record<string, ShopAggregate>;
+}
+
+export const getAdminShops = () => call<ShopAggregates>('/api/admin/umkm');

@@ -5,6 +5,9 @@ import { useRouter } from 'next/navigation';
 import { getAllBisnis, deleteBisnis, updateBisnis } from '@/lib/firestore/bisnis';
 import type { Business } from '@/lib/firestore/types';
 import { cancelOwnerInvite, getOwnerOverview, type OwnerInvite } from '@/lib/account/owner-invites';
+import { getAdminShops, type ShopAggregate } from '@/lib/account/admin-shops';
+import { READINESS_LABELS } from '@/lib/marketplace/admin-metrics';
+import { money } from '@/lib/marketplace/contracts';
 import AssignOwnerModal from './AssignOwnerModal';
 import styles from './umkm.module.css';
 
@@ -30,6 +33,20 @@ export default function AdminUmkmPage() {
   const [ownerError, setOwnerError] = useState(false);
   const [assignTarget, setAssignTarget] = useState<Business | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  // Angka transaksi dan kesiapan checkout dari server. Gagal → kolom menampilkan "—", tabel tetap tampil.
+  const [aggregates, setAggregates] = useState<Record<string, ShopAggregate> | null>(null);
+  const [aggregateError, setAggregateError] = useState(false);
+
+  const loadAggregates = useCallback(async () => {
+    try {
+      const data = await getAdminShops();
+      setAggregates(data.shops);
+      setAggregateError(false);
+    } catch (err) {
+      console.error('[umkm] aggregates', err);
+      setAggregateError(true);
+    }
+  }, []);
 
   const loadOwners = useCallback(async () => {
     try {
@@ -55,7 +72,8 @@ export default function AdminUmkmPage() {
   useEffect(() => {
     loadData();
     loadOwners();
-  }, [loadData, loadOwners]);
+    loadAggregates();
+  }, [loadData, loadOwners, loadAggregates]);
 
   // Filter logic
   useEffect(() => {
@@ -166,6 +184,44 @@ export default function AdminUmkmPage() {
     );
   };
 
+  const aggregateOf = (b: Business) => (aggregates ? aggregates[b.business_id] : undefined);
+  const emptyMetric = (b: Business) => (
+    <span className={styles.ownerNone}>{aggregateError || aggregates || !b.is_active ? '—' : 'Memuat…'}</span>
+  );
+
+  const salesCell = (b: Business) => {
+    const agg = aggregateOf(b);
+    if (!agg) return emptyMetric(b);
+    return (
+      <>
+        <span className={styles.metricValue}>{agg.orders30.toLocaleString('id-ID')} pesanan</span>
+        <span className={styles.hintText}>{money(agg.gmv30)}</span>
+      </>
+    );
+  };
+
+  const readinessCell = (b: Business) => {
+    const agg = aggregateOf(b);
+    if (!agg) return emptyMetric(b);
+    if (agg.readiness.ready) return <span className={styles.tagKategori}>● Siap</span>;
+    return (
+      <>
+        <span className={styles.tagRange}>Belum siap</span>
+        <span className={styles.hintText}>{agg.readiness.missing.map((code) => READINESS_LABELS[code]).join(', ')}</span>
+      </>
+    );
+  };
+
+  const catalogCell = (b: Business) => {
+    const agg = aggregateOf(b);
+    if (!agg) return emptyMetric(b);
+    return (
+      <span className={styles.mono} title={`${agg.activeProducts} produk aktif, ${agg.activeServices} jasa aktif`}>
+        {agg.activeProducts} / {agg.activeServices}
+      </span>
+    );
+  };
+
   const toggleSelect = (id: string, checked: boolean) =>
     setSelected((s) => (checked ? [...s, id] : s.filter((x) => x !== id)));
 
@@ -196,7 +252,23 @@ export default function AdminUmkmPage() {
             onClick={() => router.push('/admin/umkm/import')}
             style={{ marginRight: '4px' }}
           >
-            📥 Import Excel/CSV
+            📥 Import UMKM
+          </button>
+          <button
+            id="btn-import-produk"
+            className={styles.btnSecondary}
+            onClick={() => router.push('/admin/produk/import')}
+            style={{ marginRight: '4px' }}
+          >
+            📥 Import Produk
+          </button>
+          <button
+            id="btn-import-jasa"
+            className={styles.btnSecondary}
+            onClick={() => router.push('/admin/jasa/import')}
+            style={{ marginRight: '4px' }}
+          >
+            📥 Import Jasa
           </button>
           <button
             id="btn-tambah-umkm"
@@ -282,6 +354,9 @@ export default function AdminUmkmPage() {
                   </th>
                   <th>Nama Usaha</th>
                   <th>Pemilik</th>
+                  <th>Pesanan &amp; GMV 30 hari</th>
+                  <th>Kesiapan checkout</th>
+                  <th title="Produk aktif / jasa aktif">Produk / Jasa aktif</th>
                   <th>Dusun / Area</th>
                   <th>No. Telepon</th>
                   <th>Status</th>
@@ -320,6 +395,9 @@ export default function AdminUmkmPage() {
                       </div>
                     </td>
                     <td><div className={styles.ownerCell}>{ownerCell(b)}</div></td>
+                    <td><div className={styles.ownerCell}>{salesCell(b)}</div></td>
+                    <td><div className={`${styles.ownerCell} ${styles.readinessCell}`}>{readinessCell(b)}</div></td>
+                    <td>{catalogCell(b)}</td>
                     <td>{b.area_name ?? '—'}</td>
                     <td className={styles.mono}>{b.business_phone ?? '—'}</td>
                     <td>
