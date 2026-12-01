@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ClipboardList, Home, MapPin, Search, ShoppingCart, Store, UserRound } from 'lucide-react';
+import { ClipboardList, Home, LayoutDashboard, MapPin, Search, ShoppingCart, Store, UserRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { trackClickEvent } from '@/lib/firestore/analytics';
 import { marketplaceRequest } from '@/lib/marketplace/client';
@@ -59,7 +59,7 @@ export default function BuyerNav() {
           <button type="submit" aria-label="Cari"><Search size={20} aria-hidden/></button>
         </form>
         <div className={styles.navTools}>
-          {role === 'superadmin' && <Link href="/admin">Panel admin</Link>}
+          {role === 'superadmin' && <Link href="/admin"><LayoutDashboard size={22} aria-hidden/><span>Panel admin</span></Link>}
           {role === 'seller' && <Link href="/toko"><Store size={22} aria-hidden/><span>Toko Saya</span></Link>}
           <Link href="/pesanan"><ClipboardList size={22} aria-hidden/><span>Pesanan</span></Link>
           <Link href="/keranjang" aria-label={cartLabel}><i><ShoppingCart size={22} aria-hidden/>{badge}</i><span>Keranjang</span></Link>
