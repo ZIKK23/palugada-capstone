@@ -564,12 +564,12 @@
 }
 .ownerBtn:hover { background: rgba(5,71,43,0.06); }
 .ownerBtn:disabled { opacity: 0.6; cursor: default; }
-.ownerModal { max-width: 520px; }
+.ownerModal { max-width: 520px; max-height: calc(100dvh - 48px); overflow-y: auto; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .fieldLabel { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .fieldRow { display: flex; gap: 8px; }
 .fieldInput {
-  flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: var(--radius);
+  flex: 1 1 auto; min-width: 0; height: 40px; min-height: 40px; padding: 0 12px; border-radius: var(--radius);
   border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-primary);
   font-size: 14px; font-family: var(--font-body); outline: none;
 }
