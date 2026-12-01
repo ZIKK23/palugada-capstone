@@ -420,6 +420,7 @@ export async function trackClickEvent(
     productId?: string;
     serviceId?: string;
     businessId?: string;
+    ojekId?: string;
   }
 ): Promise<void> {
   try {
@@ -427,8 +428,11 @@ export async function trackClickEvent(
     const sessionId = getOrCreateSessionId();
     
     // Map event type to standard enum
-    let standardEventType: EventType = 'PRODUCT_VIEW';
-    if (type === 'view_item') {
+    // OJEK_CHAT_CLICK sengaja di luar EventType: hanya dibaca metrik Ojek, bukan dashboard umum.
+    let standardEventType: EventType | 'OJEK_CHAT_CLICK' = 'PRODUCT_VIEW';
+    if (type === 'click_ojek') {
+      standardEventType = 'OJEK_CHAT_CLICK';
+    } else if (type === 'view_item') {
       standardEventType = metadata.serviceId ? 'SERVICE_VIEW' : 'PRODUCT_VIEW';
     } else if (type === 'click_wa') {
       standardEventType = 'WHATSAPP_CLICK';
@@ -462,6 +466,7 @@ export async function trackClickEvent(
       business_id: metadata.businessId || null,
       product_id: metadata.productId || null,
       service_id: metadata.serviceId || null,
+      ...(metadata.ojekId ? { ojek_id: metadata.ojekId } : {}),
       destination_url: destinationUrl,
       createdAt: serverTimestamp(),
     });

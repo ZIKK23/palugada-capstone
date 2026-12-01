@@ -1,5 +1,6 @@
 import { db, collection, getDocs, limit, query, where } from '@/lib/firestore/client';
-import { Bike, Clock, MessageCircle } from 'lucide-react';
+import { Bike, Clock } from 'lucide-react';
+import OjekChatLink from '@/components/marketplace/OjekChatLink';
 import { driverChatLink, driverMessage, exampleDriver, type DriverListing } from '@/lib/marketplace/ojek';
 import styles from '@/components/marketplace/storefront.module.css';
 
@@ -38,7 +39,7 @@ export default async function OjekPage() {
           <div><h2>{driver.name}</h2><p className={styles.area}><Clock size={14} aria-hidden/><span>{driver.hours}</span></p></div>
         </header>
         <p>{driver.description}</p>
-        {chat ? <a className={styles.primary} href={chat} target="_blank" rel="noopener noreferrer"><MessageCircle size={20} aria-hidden/>Chat pengemudi</a>
+        {chat ? <OjekChatLink className={styles.primary} href={chat} id={driver.id} name={driver.name}/>
           : <details className={styles.example}><summary>Lihat contoh pesan WhatsApp</summary>
             <p>{driverMessage(driver.name)}</p><p>Profil contoh ini belum memiliki nomor WhatsApp.</p>
           </details>}

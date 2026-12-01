@@ -72,27 +72,40 @@ export async function moderateReview(session: Session, input: Record<string,unkn
   });
 }
 
-export async function platformMetrics(days: number) {
+// Ojek hanya penghubung: tidak ada tarif atau transaksi, jadi yang terukur adalah minat (klik "Chat pengemudi").
+export async function ojekMetrics(days: number) {
   if (![7,30,90].includes(days)) throw new MarketplaceError('Pilih rentang 7, 30, atau 90 hari.');
   const db = adminDb();
   const today = Math.floor((Date.now()+OFFSET)/DAY)*DAY-OFFSET;
   const start = today - (days - 1)*DAY;
   const end = today + DAY;
-  const [activeSellers, applications, orders] = await Promise.all([
-    db.collection('bisnis').where('is_active','==',true).where('owner_uid','>', '').count().get(),
-    db.collection('seller_applications').where('submittedAt','>=',new Date(start)).where('submittedAt','<',new Date(end)).count().get(),
-    db.collection('orders').where('createdAt','>=',start).where('createdAt','<',end).limit(5001).get(),
+  const [drivers, events] = await Promise.all([
+    db.collection('ojek').limit(100).get(),
+    db.collection('analytics_events').where('event_type','==','OJEK_CHAT_CLICK')
+      .where('createdAt','>=',new Date(start)).where('createdAt','<',new Date(end)).limit(20001).get(),
   ]);
-  if (orders.size > 5000) throw new MarketplaceError('Pilih rentang lebih pendek untuk memuat seluruh pesanan.');
-  const trend = new Map<string,{date:string;orders:number;cancelled:number;gmv:number}>();
-  for (let time=start; time<end; time+=DAY) trend.set(localDate(time),{date:localDate(time),orders:0,cancelled:0,gmv:0});
-  for (const doc of orders.docs) {
-    const bucket = trend.get(localDate(doc.get('createdAt')))!;
-    bucket.orders++;
-    if (['dibatalkan','kedaluwarsa'].includes(doc.get('fulfillmentStatus'))) bucket.cancelled++;
-    else if (doc.get('paymentStatus')==='lunas') bucket.gmv += Math.max(0,Number(doc.get('subtotal') ?? 0)-Number(doc.get('discount') ?? 0));
+  if (events.size > 20000) throw new MarketplaceError('Pilih rentang lebih pendek untuk memuat seluruh klik.');
+  const trend = new Map<string,{date:string;clicks:number}>();
+  for (let time=start; time<end; time+=DAY) trend.set(localDate(time),{date:localDate(time),clicks:0});
+  const names = new Map(drivers.docs.map(doc=>[doc.id,String(doc.get('name') ?? '')]));
+  const perDriver = new Map<string,{id:string;name:string;clicks:number}>();
+  const visitors = new Set<string>();
+  for (const doc of events.docs) {
+    const at = doc.get('createdAt')?.toMillis?.();
+    const bucket = typeof at === 'number' ? trend.get(localDate(at)) : undefined;
+    if (bucket) bucket.clicks++;
+    const session = doc.get('session_id');
+    if (typeof session === 'string' && session && session !== 'server-session') visitors.add(session);
+    const id = String(doc.get('ojek_id') ?? '');
+    if (!id) continue;
+    const entry = perDriver.get(id) ?? {id,name:names.get(id) || String(doc.get('Top_Clicked_Item') || 'Kontak terhapus'),clicks:0};
+    entry.clicks++;
+    perDriver.set(id,entry);
   }
-  return {activeSellers:activeSellers.data().count,applications:applications.data().count,orders:orders.size,
-    gmv:[...trend.values()].reduce((sum,day)=>sum+day.gmv,0),
-    cancelled:[...trend.values()].reduce((sum,day)=>sum+day.cancelled,0),trend:[...trend.values()]};
+  const active = drivers.docs.filter(doc=>doc.get('active')===true).length;
+  return {
+    active,hidden:drivers.size-active,clicks:events.size,visitors:visitors.size,
+    top:[...perDriver.values()].sort((a,b)=>b.clicks-a.clicks || a.name.localeCompare(b.name,'id')).slice(0,5),
+    trend:[...trend.values()],
+  };
 }

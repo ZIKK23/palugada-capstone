@@ -18,7 +18,7 @@ const { savePromotion } = await import('@/lib/server/seller-promotions');
 const { listContacts, saveContact } = await import('@/lib/server/seller-contacts');
 const { inventoryOverview, mutateInventory } = await import('@/lib/server/inventory');
 const { addExpense, reverseExpense, sellerFinances, sellerSummary } = await import('@/lib/server/finances');
-const { moderateReview, platformMetrics, saveDriverListing, removeDriverListing } = await import('@/lib/server/platform-marketplace');
+const { moderateReview, ojekMetrics, saveDriverListing, removeDriverListing } = await import('@/lib/server/platform-marketplace');
 const image = 'data:image/png;base64,YQ==';
 const session = (uid: string, role: Session['role'] = 'pelanggan'): Session => ({uid,role,email:null});
 const group = (businessId = 'shop-a', payment: CheckoutSelection['payment'] = 'tunai', fulfillment: CheckoutSelection['fulfillment'] = 'ambil', addressId?: string): CheckoutSelection =>
@@ -440,7 +440,14 @@ describe('marketplace order transactions', () => {
     await moderateReview(admin,{id:'r-test',reason:'Data pribadi terungkap'});
     expect((await db.doc('ulasan/r-test').get()).exists).toBe(false);
     expect((await db.doc('review_archive/r-test').get()).get('reason')).toBe('Data pribadi terungkap');
-    expect((await platformMetrics(7)).activeSellers).toBe(2);
+    const kept = await saveDriverListing(admin,{...record,name:'Ojek pasar'});
+    await db.collection('analytics_events').add({event_type:'OJEK_CHAT_CLICK',ojek_id:kept.id,session_id:'s1',createdAt:new Date()});
+    await db.collection('analytics_events').add({event_type:'OJEK_CHAT_CLICK',ojek_id:kept.id,session_id:'s1',createdAt:new Date()});
+    await db.collection('analytics_events').add({event_type:'WHATSAPP_CLICK',session_id:'s2',createdAt:new Date()});
+    const metrics = await ojekMetrics(7);
+    expect(metrics).toMatchObject({active:1,hidden:0,clicks:2,visitors:1,top:[{id:kept.id,name:'Ojek pasar',clicks:2}]});
+    expect(metrics.trend).toHaveLength(7);
+    await expect(ojekMetrics(5)).rejects.toMatchObject({status:400});
   });
 
   it('serves authenticated cart checkout through the route handler and denies a buyer access to seller routes',async () => {

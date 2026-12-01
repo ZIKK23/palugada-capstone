@@ -1,5 +1,8 @@
 {
   "indexes": [
+    { "collectionGroup": "analytics_events", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "event_type", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "ASCENDING" }
+    ]},
     { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "buyerId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
     ]},
