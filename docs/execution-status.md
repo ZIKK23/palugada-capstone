@@ -1,10 +1,16 @@
 # Status eksekusi plan
 
+## 1 Desember 2026
+
+- **Fase 8a** lulus UAT di `palugada-nonprod`: periksa akun, kirim, batalkan, kirim ulang, dan terima undangan dicoba di browser. Tolak, kedaluwarsa, dan undangan milik akun lain hanya dicakup tes server. Modal Tetapkan penjual kini bisa di-scroll di layar pendek. Lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026).
+- **Ojek di superadmin:** halaman `/admin/marketplace` kini khusus Ojek. Jam operasional dipilih lewat pemilih jam dan hari, klik "Chat pengemudi" dicatat sebagai `OJEK_CHAT_CLICK` (ID pengemudi saja, tanpa nomor), dan ringkasan menampilkan klik, pengunjung, pengemudi tampil/tersembunyi, tren harian, dan pengemudi teratas. Metrik marketplace yang tidak dipakai dibuang. Simpan dan hapus Ojek kini memanggil `refreshCatalog()`. Ada indeks baru `analytics_events` (`event_type` + `createdAt`). Direktori Ojek lulus UAT nonprod.
+- Superadmin mendapat tautan Panel admin di navbar pembeli.
+
 ## 29 November 2026
 
 Kode siap rilis prod. Yang tersisa adalah langkah di luar kode (IAM, Doppler, gladi, rilis) di [checklist rilis](release-checklist.md).
 
-- **Fase 8a** selesai di kode: superadmin menetapkan penjual untuk UMKM lama dari `/admin/umkm` (kolom Pemilik, tombol Tetapkan penjual, batalkan undangan), pemilik akun menerima atau menolak di Profil. Aturan satu seller satu toko dipakai bersama dengan approve (`lib/server/seller-applications.ts`). Akun tujuan harus berstatus email terverifikasi (dicek saat pratinjau, buat, dan terima), dan Profil punya tombol kirim email verifikasi. Claims seller yang tertinggal dipulihkan saat Profil dibuka. `owner_invites` hanya lewat server; indeks `uid` + `status` ditambahkan. Belum dicoba di nonprod.
+- **Fase 8a** selesai di kode: superadmin menetapkan penjual untuk UMKM lama dari `/admin/umkm` (kolom Pemilik, tombol Tetapkan penjual, batalkan undangan), pemilik akun menerima atau menolak di Profil. Aturan satu seller satu toko dipakai bersama dengan approve (`lib/server/seller-applications.ts`). Akun tujuan harus berstatus email terverifikasi (dicek saat pratinjau, buat, dan terima), dan Profil punya tombol kirim email verifikasi. Claims seller yang tertinggal dipulihkan saat Profil dibuka. `owner_invites` hanya lewat server; indeks `uid` + `status` ditambahkan. Lulus UAT nonprod pada 1 Desember.
 - **Admin SDK tanpa kunci:** di produksi tanpa `FIREBASE_SERVICE_ACCOUNT_JSON`, `lib/server/admin.ts` memakai identitas server dan menolak jalan bila project server berbeda dari `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Role IAM belum diberikan.
 - **Pembeli:** detail produk menampilkan opsi pengiriman (ambil/antar + ongkir) dan pembayaran toko; Profil punya kartu Alamat pengantaran (`GET /api/marketplace/addresses`).
 - **Katalog:** batas waktu cache daftar dinaikkan dari 5 ke 15 menit (perubahan tetap langsung membuang cache). Paginasi query asli belum dikerjakan; lihat batasan di checklist rilis.
@@ -20,17 +26,16 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik ada 
 - Kuota baca nonprod habis sekitar pukul 20.16 WIB; penyebab utamanya diperkirakan dashboard admin yang membaca ulang sampai 1.000 event tiap menit. Sekarang hanya event baru yang diambil; lulus tes dan dicoba di emulator.
 - Daftar katalog halaman publik memakai cache server 5 menit yang langsung dibuang saat data diubah, dan tetap tampil saat kuota habis. Di emulator, 15 kunjungan ulang menghasilkan 0 baca.
 
-### Yang masih terbuka
+### Yang masih terbuka (diperbarui 1 Desember 2026)
 
 | Bagian | Yang belum |
 |---|---|
-| Data lama | UMKM lama belum ditautkan ke pemilik; penautan baru lulus di emulator. Menu UMKM, Produk, dan Jasa superadmin menunggu ini. |
+| Data lama | Penautan (Fase 8a) lulus UAT nonprod 1 Desember, tetapi UMKM lama di prod belum ditautkan ke pemiliknya. Menu UMKM, Produk, dan Jasa superadmin menunggu ini. |
 | Pesanan | Job Cloud Scheduler tiap jam belum dipasang; skripnya `scripts/setup-expire-scheduler.ps1`, dijalankan setelah rilis prod. Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
-| Buyer | Metode ambil/antar belum tampil di detail produk. Alamat hanya dikelola di keranjang. |
 | Inventaris dan keuangan | Estimasi dengan penjualan belum UAT; bisa dicek mulai 26 November (H6). |
-| Katalog | Satu muat ulang cache masih membaca seluruh katalog aktif dan kartu hanya ditampilkan bertahap di browser. Paginasi query perlu ada sebelum data aktif mendekati 170 dokumen. |
-| Belum diuji di nonprod | Tampilan baru `/toko`, pembacaan analitik admin, dan cache katalog (dicoba di emulator; kuota pulih 26 November 15.00 WIB), login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
-| Rilis prod | Hosting: Firebase App Hosting. Admin SDK memakai identitas server tanpa kunci (kode `admin.ts` dan role IAM belum dikerjakan). Backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik dan katalog harus ikut rilis, karena prod juga memakai paket gratis. Setelah rilis, pantau grafik baca prod. |
+| Katalog | Satu muat ulang cache masih membaca seluruh katalog aktif dan kartu hanya ditampilkan bertahap di browser. Dengan cache 15 menit, batas paket gratis sekitar ±500 dokumen aktif; pemilik siap membayar baca tambahan, jadi paginasi query bukan penghalang rilis. |
+| Belum diuji di nonprod | Tampilan baru `/toko`, pembacaan analitik admin, dan cache katalog (dicoba di emulator), login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
+| Rilis prod | Hosting: Firebase App Hosting. Admin SDK memakai identitas server tanpa kunci (kode `admin.ts` selesai 29 November; role IAM belum diberikan). Backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik dan katalog ikut rilis. Setelah rilis, pantau grafik baca prod. Langkahnya di [checklist rilis](release-checklist.md). |
 
 Data uji UAT masih ada di nonprod; daftarnya di [hasil UAT](uat-nonprod.md).
 

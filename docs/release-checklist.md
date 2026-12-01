@@ -1,12 +1,12 @@
 # Checklist rilis prod (`ecommerce-banjarsari`)
 
-Disusun 29 November 2026. Kode siap rilis ada di `main`. Langkah di bawah dijalankan pemilik project, berurutan. Jangan lanjut ke langkah berikutnya kalau verifikasi langkah sebelumnya gagal.
+Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `main`. Langkah di bawah dijalankan pemilik project, berurutan. Jangan lanjut ke langkah berikutnya kalau verifikasi langkah sebelumnya gagal.
 
 ## 1. Sebelum rilis (nonprod)
 
-- [ ] Deploy Rules dan indeks terbaru ke nonprod (ada indeks baru `owner_invites` uid + status):
+- [ ] Deploy Rules dan indeks terbaru ke nonprod (indeks baru: `owner_invites` uid + status, `analytics_events` event_type + createdAt):
   `firebase deploy --only firestore:rules,firestore:indexes --project palugada-nonprod`
-- [ ] Gladi Fase 8a di nonprod: superadmin buka `/admin/umkm` → **Tetapkan penjual** pada UMKM tanpa pemilik → periksa email → ketik ulang nama toko → kirim. Akun email/password harus memverifikasi email dulu (Profil → Kirim email verifikasi); akun Google sudah terverifikasi. Login sebagai akun tujuan → Profil → **Terima** → menu Toko Saya muncul. Coba juga Batalkan undangan dan Tolak.
+- [x] Gladi Fase 8a di nonprod (lulus 1 Desember; Tolak hanya dicakup tes server, lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026)): superadmin buka `/admin/umkm` → **Tetapkan penjual** pada UMKM tanpa pemilik → periksa email → ketik ulang nama toko → kirim. Akun email/password harus memverifikasi email dulu (Profil → Kirim email verifikasi); akun Google sudah terverifikasi. Login sebagai akun tujuan → Profil → **Terima** → menu Toko Saya muncul. Coba juga Batalkan undangan dan Tolak.
 - [ ] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran.
 - [ ] Sisa UAT: login Google, CRUD jasa seller, reset password, kategori, SEO, tampilan `/toko`, estimasi inventaris dengan penjualan.
 - [ ] Gladi rilis dengan salinan data prod terbaru, termasuk `scripts/migrate-fase1.mjs`.

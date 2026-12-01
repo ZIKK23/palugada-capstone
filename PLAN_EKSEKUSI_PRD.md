@@ -1,7 +1,7 @@
 # Plan Eksekusi PRD — PALUGADA Marketplace
 
 > Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat itu.
-> Status 29 November 2026: K1–K12 sudah dijawab, Fase 0–8a selesai di kode, Fase 9 tinggal langkah rilis. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
+> Status 1 Desember 2026: K1–K12 sudah dijawab, Fase 0–8a selesai di kode dan Fase 8a lulus UAT nonprod, Fase 9 tinggal langkah rilis. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
 
 ## 1. Keputusan yang sudah diambil
 
@@ -67,7 +67,7 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 
 ## 5. Fase pengerjaan
 
-### Progres 25 November 2026
+### Progres 1 Desember 2026
 
 | Tahap | Progres |
 |---|---|
@@ -75,8 +75,8 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Tampilan | Pembeli: awalnya mengikuti Capstone-Banjarsari `59ae9f3`, lalu didesain ulang bergaya toko online. Toko seller mengikuti panel admin. Keduanya di `main`. |
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
-| Fase 8 | Di `main`. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
-| Fase 8a | Kode dan tes selesai 29 November; belum dicoba di nonprod. |
+| Fase 8 | Di `main`. Halaman Ojek superadmin diperluas 1 Desember (pemilih jam, ringkasan klik) dan lulus UAT nonprod. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
+| Fase 8a | Kode dan tes selesai 29 November; lulus UAT nonprod 1 Desember. |
 | Fase 9 | Build, 149 tes otomatis, UAT nonprod, uji ponsel 390 px, penghematan baca, dan Admin SDK tanpa kunci (kode) selesai. IAM, gladi rilis, rilis prod, scheduler, dan paginasi query katalog masih terbuka; lihat [checklist rilis](docs/release-checklist.md). |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
@@ -179,7 +179,7 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** superadmin bisa mengelola pengajuan, ulasan, kategori, SEO, Ojek, dan grafik, tanpa akses ke operasi harian seller.
 
-### Fase 8a — Tetapkan penjual untuk UMKM lama  ✅ kode & tes 2026-11-29 (belum dicoba di nonprod)
+### Fase 8a — Tetapkan penjual untuk UMKM lama  ✅ kode & tes 2026-11-29, lulus UAT nonprod 2026-12-01
 **Tujuan:** toko lama (`owner_uid == null`) punya pemilik tanpa penjual mengisi ulang form pengajuan. Syarat sebelum menu UMKM, Produk, dan Jasa superadmin dipangkas.
 
 **Keputusan pemilik:** pembekuan `/admin` dicabut khusus untuk fitur ini. Penetapan memakai verifikasi dua langkah: superadmin memeriksa dan mengonfirmasi, lalu pemilik akun menerima.

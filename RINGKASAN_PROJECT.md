@@ -1,6 +1,6 @@
 # Ringkasan Project — PALUGADA (Marketplace UMKM & Jasa Banjarsari)
 
-> Diperbarui 25 November 2026 dari kode `28e84e1`. Kalau kode berubah, file ini bisa ketinggalan.
+> Diperbarui 1 Desember 2026 dari kode `045c008`. Kalau kode berubah, file ini bisa ketinggalan.
 
 ## 1. Ini project apa?
 
@@ -12,7 +12,7 @@ Tombol **WhatsApp** dan **link marketplace** tetap ada. Jasa dan Ojek hanya dihu
 |---|---|---|
 | **Publik** | Pengunjung / pelanggan | Beranda, katalog dan filter, detail, profil UMKM, favorit, ulasan, Ojek, keranjang, pesanan |
 | **Seller** | Pemilik satu toko yang disetujui | Toko Saya: produk, jasa, setting, penjualan, promo, kontak, inventaris, keuangan |
-| **Superadmin** | Pengelola kelurahan | Dashboard, pengajuan seller, Marketplace & Ojek, kategori, ulasan, SEO, dan menu lama UMKM/produk/jasa |
+| **Superadmin** | Pengelola kelurahan | Dashboard, pengajuan seller, Tetapkan penjual untuk UMKM lama, Ojek, kategori, ulasan, SEO, dan menu lama UMKM/produk/jasa |
 
 ## 2. Tech stack
 
@@ -20,7 +20,7 @@ Tombol **WhatsApp** dan **link marketplace** tetap ada. Jasa dan Ojek hanya dihu
 |---|---|
 | Framework | Next.js 16.2.9 (App Router) + React 19 + TypeScript |
 | Database | Firebase Firestore |
-| Backend | Route Handler di `app/api`: endpoint Edge untuk akun dan data katalog, endpoint Node.js dengan `firebase-admin` untuk operasi sensitif |
+| Backend | Route Handler di `app/api`: endpoint Edge untuk akun dan data katalog, endpoint Node.js dengan `firebase-admin` untuk operasi sensitif. Di App Hosting, Admin SDK memakai identitas server tanpa kunci |
 | Login | Firebase Auth (email+password dan Google) lewat endpoint Edge dan cookie HttpOnly |
 | Styling | CSS biasa + CSS Modules (`*.module.css`) + inline style. **Tanpa Tailwind** |
 | Ikon | `lucide-react` dan `components/shared/Icons.tsx` |
@@ -48,7 +48,7 @@ app/
 │   └── pesanan/            Pesanan Saya
 ├── (akun)/                 ← login/ register/ profile/ (tema .theo-theme)
 ├── (dashboard)/            ← PANEL (tema .theo-theme)
-│   ├── admin/              Superadmin: pengajuan, marketplace, umkm, produk, jasa, kategori, ulasan, seo
+│   ├── admin/              Superadmin: pengajuan, marketplace (Ojek), umkm (+ Tetapkan penjual), produk, jasa, kategori, ulasan, seo
 │   └── toko/               Seller: ringkasan, produk/jasa/setting, penjualan, promo, kontak, inventaris, keuangan
 └── api/                    account, catalog, marketplace, seller, admin, maintenance
 
@@ -81,7 +81,7 @@ Ada dua CSS tema (`styles/theme-public.css` dan `styles/theme-dashboard.css`); `
 | `/bisnis`, `/bisnis/[id]` | Daftar & profil UMKM + peta lokasi |
 | `/ojek` | Kontak Ojek lewat WhatsApp |
 | `/keranjang`, `/pesanan` | Wajib login |
-| `/login`, `/register`, `/profile` | Profil memuat **Mulai Berjualan** |
+| `/login`, `/register`, `/profile` | Profil memuat **Mulai Berjualan**, Alamat pengantaran, dan undangan mengelola toko |
 | `/toko`, `/toko?tab={produk,jasa,settings}`, `/toko/{penjualan,promo,kontak,inventaris,keuangan}` | Hanya role `seller` |
 | `/admin` dan turunannya | Hanya role `superadmin` |
 
@@ -101,7 +101,8 @@ Tipe katalog ada di [lib/firestore/types.ts](lib/firestore/types.ts), kontrak ma
 | `stock_movements`, `materials`, `purchases` | Stok dan pembelian | referensi ke sumbernya |
 | `ledger_entries` | Jurnal | tertaut ke pesanan atau pembelian |
 | `promos`, `contacts` | Promo dan kontak per toko | `business_id` |
-| `ojek`, `ulasan`, `analytics_events`, `audit_logs` | Ojek, ulasan, kunjungan, audit | - |
+| `owner_invites` | Undangan pemilik untuk UMKM lama, satu per toko | `uid`, `status`, `expiresAt`; hanya server |
+| `ojek`, `ulasan`, `analytics_events`, `audit_logs` | Ojek, ulasan, kunjungan dan klik, audit | - |
 
 Ada **tiga jalur data**:
 
@@ -111,7 +112,7 @@ Ada **tiga jalur data**:
 
 **Browser tidak memakai client SDK Firebase.** Dua jalur pertama, bila dipanggil dari browser, lewat `POST /api/catalog/data` (Edge). Endpoint memeriksa origin, mengambil token dari cookie HttpOnly, membatasi koleksi dan operasi, lalu meneruskan ke Firestore REST memakai token pengguna sehingga Rules tetap berlaku. Konsekuensinya tidak ada listener realtime: data yang perlu segar harus diambil ulang, dan tiap dokumen yang diambil dihitung sebagai baca.
 
-**Cache katalog di server.** Pembacaan katalog oleh halaman publik lewat `lib/firestore/catalog-cache.ts`: query dipakai ulang sampai 5 menit, dokumen tunggal 5 detik, dan data terakhir dipakai saat Firestore terganggu. Endpoint yang mengubah katalog memanggil `refreshCatalog()` dari `catalog-version.ts`. Query dari browser tidak memakai cache. `GET /api/catalog/stats` memberi angka untuk halaman login.
+**Cache katalog di server.** Pembacaan katalog oleh halaman publik lewat `lib/firestore/catalog-cache.ts`: query dipakai ulang sampai 15 menit, dokumen tunggal 5 detik, dan data terakhir dipakai saat Firestore terganggu. Endpoint yang mengubah katalog memanggil `refreshCatalog()` dari `catalog-version.ts`. Query dari browser tidak memakai cache. `GET /api/catalog/stats` memberi angka untuk halaman login.
 
 ## 6. Cara kerja fitur utama
 
@@ -124,10 +125,14 @@ Penjaga halaman `/admin` dan `/toko` adalah redirect di browser; data dijaga Rul
 Pelanggan mengisi data usaha dan memilih Area. Superadmin menyetujui (toko baru atau menautkan UMKM lama) atau menolak. Satu akun satu toko.
 Pilihan Area ada di [lib/marketplace/areas.ts](lib/marketplace/areas.ts) dan harus sama dengan `firestore.rules`.
 
+**Tetapkan penjual untuk UMKM lama** — [lib/server/owner-invites.ts](lib/server/owner-invites.ts)
+Superadmin membuka `/admin/umkm`, memeriksa akun lewat email, lalu mengetik ulang nama toko untuk mengirim undangan. Akun tujuan harus pelanggan dengan email terverifikasi. Pemilik akun menerima atau menolak di Profil dalam 7 hari; superadmin bisa membatalkan selama masih menunggu. Terima berjalan dalam satu transaksi dengan aturan satu seller satu toko yang sama dengan approve, lalu custom claims disamakan. Semua langkah diaudit.
+
 **Katalog** — [components/marketplace/BuyerCatalog.tsx](components/marketplace/BuyerCatalog.tsx)
 Server mengambil semua produk/jasa/UMKM/kategori aktif, lalu filter dan urutan dikerjakan di browser. Kartu tampil 24 per langkah.
 
 **Checkout dan pesanan** — [lib/server/marketplace.ts](lib/server/marketplace.ts), [lib/server/orders.ts](lib/server/orders.ts)
+Detail produk menampilkan opsi ambil/antar, ongkir, dan pembayaran toko. Alamat pengantaran dikelola di keranjang dan di Profil.
 Harga, stok, dan promo diperiksa ulang dalam transaksi, lalu stok dicadangkan. Status bayar dan status pemenuhan terpisah. QRIS diberi 24 jam untuk mengirim bukti, lalu seller memvalidasi.
 Seller tidak bisa membeli produk tokonya sendiri.
 
@@ -141,7 +146,7 @@ Wajib login. Daftarnya disimpan di **localStorage browser**; yang masuk Firestor
 Satu user satu ulasan per item, bisa diedit. Superadmin menghapus lewat server dengan alasan; salinannya masuk `review_archive`.
 
 **Analitik** — [lib/firestore/analytics.ts](lib/firestore/analytics.ts)
-`trackClickEvent()` menulis ke `analytics_events`. Dashboard admin membaca sampai 1.000 event terakhir saat dibuka, lalu tiap 60 detik hanya mengambil event yang lebih baru. Pembacaan berhenti saat tab tersembunyi. Grafiknya SVG buatan sendiri.
+`trackClickEvent()` menulis ke `analytics_events`. Dashboard admin membaca sampai 1.000 event terakhir saat dibuka, lalu tiap 60 detik hanya mengambil event yang lebih baru. Klik "Chat pengemudi" Ojek dicatat sebagai `OJEK_CHAT_CLICK` dan hanya dibaca ringkasan di halaman Ojek admin. Pembacaan berhenti saat tab tersembunyi. Grafiknya SVG buatan sendiri.
 
 **Gambar** — [lib/imageUtils.ts](lib/imageUtils.ts)
 Foto dikompres di browser lalu disimpan sebagai **Base64 di dokumen Firestore**, termasuk logo, QRIS, dan bukti bayar. Firebase Storage tidak dipakai.
@@ -157,7 +162,7 @@ Meta per produk/jasa disimpan di field `seo`. Kalau kosong, dibuat dari nama + d
 1. **Prod belum disentuh.** Rules, indeks, migrasi, dan aplikasi harus dirilis bersama. Password admin lama di prod pernah terkirim ke browser dan perlu diganti.
 2. **Area diketik bebas di form UMKM admin lama.** Filter katalog mencocokkan tulisan persis, jadi samakan dengan `areas.ts`.
 3. **Gambar Base64** membuat dokumen besar (batas 1 MB per dokumen), dan halaman publik mengunduh seluruh katalog aktif.
-4. **Kuota baca Firestore** pada paket gratis 50 ribu per hari per project, direset tengah malam waktu Pasifik (15.00 WIB pada November). Kalau habis, baca gagal dengan 429 dan tampil sebagai "Data Firebase belum dapat diproses." Jangan mengulang query penuh secara berkala. Daftar katalog di halaman publik memakai cache 5 menit; satu instance ramai baru melampaui kuota di sekitar 170 dokumen aktif. Rilis prod harus memuat penghematan baca analitik dan katalog.
+4. **Kuota baca Firestore** pada paket gratis 50 ribu per hari per project, direset tengah malam waktu Pasifik (15.00 WIB pada November). Kalau habis, baca gagal dengan 429 dan tampil sebagai "Data Firebase belum dapat diproses." Jangan mengulang query penuh secara berkala. Daftar katalog di halaman publik memakai cache 15 menit; satu instance ramai baru melampaui kuota di sekitar ±500 dokumen aktif. Pemilik siap membayar baca tambahan, jadi paginasi query dikerjakan bila biayanya mulai terasa.
 5. **Kode yang tidak lagi dipakai:** `components/shared/{CatalogContainer,Navbar,MostFavoriteSection,RankRow,ProductCard,ServiceCard}.tsx` dan folder `UI Katalog v1/`. Nama package masih `temp-next`.
 6. **Ada dua panduan agent**, `agent.md` dan `app/agent.md`. Ubah keduanya bersamaan.
 

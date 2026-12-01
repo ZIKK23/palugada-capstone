@@ -4,6 +4,15 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-01 — UAT Fase 8a dan halaman Ojek superadmin
+
+- Fase 8a lulus UAT di `palugada-nonprod` ([hasil](docs/uat-nonprod.md#fase-8a-1-desember-2026)). Modal Tetapkan penjual kini bisa di-scroll di layar pendek, dan kolom konfirmasi nama toko setinggi 40 px.
+- `/admin/marketplace` menjadi halaman Ojek: pemilih jam dan hari menggantikan jam operasional yang diketik bebas, klik "Chat pengemudi" dicatat sebagai `OJEK_CHAT_CLICK` (ID pengemudi saja, tanpa nomor), dan ringkasan menampilkan klik, pengunjung, pengemudi tampil/tersembunyi, tren harian, serta pengemudi teratas. Metrik marketplace yang tidak dipakai dibuang. Indeks baru `analytics_events` (`event_type` + `createdAt`).
+- Simpan dan hapus Ojek di admin memanggil `refreshCatalog()`, jadi `/ojek` langsung berubah. Direktori Ojek lulus UAT nonprod.
+- Superadmin mendapat tautan Panel admin di navbar pembeli.
+
+---
+
 ## 2026-11-29 — Fase 8a, Admin SDK tanpa kunci, siap rilis
 
 - Fase 8a: [lib/server/owner-invites.ts](lib/server/owner-invites.ts) dengan endpoint [admin](app/api/admin/owner-invites/route.ts) dan [akun](app/api/account/owner-invites/route.ts). Superadmin memeriksa akun lewat email, mengonfirmasi dengan mengetik ulang nama toko, dan bisa membatalkan; pemilik akun menerima dalam 7 hari. Terima berjalan dalam satu transaksi dan mencatat `business.assign_owner`; buat, batal, tolak, dan kedaluwarsa juga diaudit. 29 tes server baru dan 1 tes rules.
@@ -15,28 +24,29 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
-## Status saat ini (2026-11-25)
+## Status saat ini (diperbarui 2026-12-01)
 
 | Fase | Status |
 |---|---|
-| Fase 0–2 | Selesai. Rules dan indeks aktif di nonprod, alur pengajuan sudah dicoba di browser. Menautkan UMKM lama belum dicoba. |
-| Fase 3–5 | Selesai dan lulus UAT nonprod, kecuali jasa seller dan reset password yang tidak termasuk UAT. Menu UMKM, Produk, dan Jasa lama masih ada di superadmin. Metode ambil/antar belum tampil di detail produk, dan alamat hanya dikelola di keranjang. |
+| Fase 0–2 | Selesai. Rules dan indeks aktif di nonprod, alur pengajuan sudah dicoba di browser. Menautkan UMKM lama dikerjakan di Fase 8a. |
+| Fase 3–5 | Selesai dan lulus UAT nonprod, kecuali jasa seller dan reset password yang tidak termasuk UAT. Menu UMKM, Produk, dan Jasa lama masih ada di superadmin. Sejak 29 November, detail produk menampilkan ambil/antar dan pembayaran toko, dan alamat juga dikelola di Profil. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT nonprod; tambahan 25 November (dasar estimasi, tanggal dan referensi pembelian, koreksi pengeluaran, dashboard `/toko`) lulus UAT nonprod, kecuali estimasi dengan penjualan. |
-| Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. |
-| Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Baca katalog sudah dihemat. Scheduler, paginasi katalog, dan rilis prod belum. |
+| Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. Halaman Ojek superadmin lulus UAT nonprod 1 Desember. |
+| Fase 8a | Kode dan tes 29 November, lulus UAT nonprod 1 Desember. |
+| Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Baca katalog sudah dihemat. Admin SDK tanpa kunci selesai di kode. IAM, scheduler, dan rilis prod belum; lihat [checklist rilis](docs/release-checklist.md). |
 
-Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik (`28e84e1`) ada di `main`. Penghematan baca katalog selesai di kode. Prod (`ecommerce-banjarsari`) belum disentuh.
+Fase 0–8a, tampilan baru pembeli dan toko, penghematan baca analitik dan katalog, serta Admin SDK tanpa kunci ada di `main`. Prod (`ecommerce-banjarsari`) belum disentuh.
 
 **Yang masih perlu dilakukan**
 
 1. Ganti password akun admin lama di prod, karena pernah terkirim ke browser. Belum ada catatan bahwa ini sudah dilakukan.
 2. Setelah rilis prod, pasang job scheduler dengan `scripts/setup-expire-scheduler.ps1 -Apply`. Pesanan tunai belum punya tenggat otomatis.
-3. Tautkan UMKM lama ke pemiliknya, lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
-4. Tambahkan paginasi query katalog. Daftar pesanan masih dibatasi 50 terbaru.
+3. Tautkan UMKM lama ke pemiliknya lewat Tetapkan penjual (Fase 8a), lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
+4. Paginasi query katalog bila biaya baca mulai terasa (pemilik siap membayar baca tambahan). Daftar pesanan masih dibatasi 50 terbaru.
 5. Cek estimasi dengan penjualan di nonprod mulai 26 November (H6).
-6. Rilis prod ke Firebase App Hosting (K2), dengan Admin SDK memakai identitas server tanpa kunci service account (lihat Fase 9 di plan): backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis. Aplikasi yang dirilis harus memuat penghematan baca analitik **dan** katalog, karena prod juga memakai paket gratis.
+6. Rilis prod ke Firebase App Hosting (K2) mengikuti [checklist rilis](docs/release-checklist.md): role IAM untuk Admin SDK tanpa kunci, backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis.
 7. Uji login Google, persetujuan pengajuan ber-area, jasa seller, reset password, kategori, dan SEO di nonprod.
-8. Coba tampilan baru toko, dashboard admin, dan cache katalog di nonprod setelah kuota baca pulih (26 November pukul 15.00 WIB). Ketiganya baru dicoba di emulator.
+8. Coba tampilan baru toko, dashboard admin, dan cache katalog di nonprod. Ketiganya baru dicoba di emulator.
 
 ---
 
