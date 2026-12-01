@@ -9,3 +9,14 @@ export function jakartaStart(value: unknown): number | null {
   const time = Date.parse(`${value}T00:00:00+07:00`);
   return Number.isFinite(time) && jakartaDate(time) === value ? time : null;
 }
+
+const DAY = 86_400_000;
+
+/**
+ * Rentang `days` hari WIB yang berakhir besok pagi: `end` = awal besok WIB,
+ * `start` = `end - days * 1 hari`. Hari ini ikut dihitung. Nilai dalam ms.
+ */
+export function jakartaDayWindow(days: number, now: number): { start: number; end: number } {
+  const end = Math.floor((now + OFFSET) / DAY) * DAY - OFFSET + DAY;
+  return { start: end - days * DAY, end };
+}

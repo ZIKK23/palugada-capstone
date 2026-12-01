@@ -4,6 +4,7 @@ import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import type { CheckoutGroup, CheckoutPreview, CheckoutSelection, DeliveryAddress, Order, OrderItem } from '@/lib/marketplace/contracts';
 import { appliedDiscount, type Promotion } from '@/lib/marketplace/promotions';
+import { shopCheckoutOptions, validMoney } from '@/lib/marketplace/admin-metrics';
 import { contactKey, normalizedPhone } from './contact-identity';
 
 export class MarketplaceError extends Error {
@@ -39,9 +40,6 @@ function field(value: unknown, min: number, max: number, label: string) {
   }
   return value.trim();
 }
-
-const validMoney = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 1e12;
 
 export async function saveAddress(uid: string, input: Record<string, unknown>) {
   const db = adminDb();
@@ -125,13 +123,11 @@ function shopOptions(shop: DocumentSnapshot, uid: string): CheckoutGroup {
   if (!shop.exists || shop.get('is_active') !== true || shop.get('deletedAt')) {
     throw new MarketplaceError('Ada toko yang tidak lagi menerima pesanan.', 409);
   }
-  const paymentOptions: CheckoutGroup['paymentOptions'] = [];
-  if (shop.get('payment_cash') === true) paymentOptions.push('tunai');
-  if (shop.get('payment_qris') === true && shop.get('qris_image_url')) paymentOptions.push('qris');
-  const fulfillmentOptions: CheckoutGroup['fulfillmentOptions'] = [];
-  if (shop.get('fulfillment_pickup') === true) fulfillmentOptions.push('ambil');
-  const fee = shop.get('delivery_fee');
-  if (shop.get('fulfillment_delivery') === true && validMoney(fee)) fulfillmentOptions.push('antar');
+  const { paymentOptions, fulfillmentOptions, deliveryFee } = shopCheckoutOptions({
+    payment_cash: shop.get('payment_cash'), payment_qris: shop.get('payment_qris'), qris_image_url: shop.get('qris_image_url'),
+    fulfillment_pickup: shop.get('fulfillment_pickup'), fulfillment_delivery: shop.get('fulfillment_delivery'),
+    delivery_fee: shop.get('delivery_fee'),
+  });
   return {
     businessId: shop.id,
     businessName: String(shop.get('business_name') ?? 'Toko'),
@@ -139,7 +135,7 @@ function shopOptions(shop: DocumentSnapshot, uid: string): CheckoutGroup {
     subtotal: 0,
     paymentOptions,
     fulfillmentOptions,
-    deliveryFee: validMoney(fee) ? fee : 0,
+    deliveryFee,
     pickupAddress: String(shop.get('business_address') ?? ''),
     demo: shop.get('demo')===true,
   };
