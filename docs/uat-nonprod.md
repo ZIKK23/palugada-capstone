@@ -174,3 +174,44 @@ Tidak ada yang menghalangi alur utama. Semua temuan diperbaiki 25 November 2026.
 | 13 | Cek ulang | Tombol utama di `/toko` transparan karena tertimpa gaya global | Sedang | Gaya tombol diperkuat |
 
 Cek ulang di browser: semua temuan, sebagian besar pada 390 px (nomor 3 pada lebar desktop). Konfirmasi validasi QRIS, catat tunai, selesaikan, batalkan, dan refund dicoba semua. Pengajuan tanpa area ditolak formulir; pengajuan dengan area terkirim, tampil di admin, dan area tetap terisi saat ajukan ulang. Area Bengkel Afung disimpan sebagai Banjarsari Tengah dan produknya muncul di filter.
+
+## Fase 8a, 1 Desember 2026
+
+Dijalankan di browser (`localhost:3000`, panel 583 px) terhadap `palugada-nonprod`. Superadmin login sendiri. Akun uji penerima `uat-8a-bb973a@example.test` dibuat lewat Admin SDK sebagai pelanggan dengan email terverifikasi. Toko uji: **Dapur Mak Inah** (`biz-dapur-mak-inah`, 0 produk, 1 jasa).
+
+| Langkah | Hasil |
+|---|---|
+| Kolom Pemilik di `/admin/umkm` | Lulus: Bengkel Afung menampilkan email seller, toko lain "Belum ada pemilik" + Tetapkan penjual |
+| Periksa `seller@palugada.com` | Lulus: ditolak, dengan alasan email belum terverifikasi dan role seller |
+| Periksa akun uji | Lulus: nama, email, tanggal daftar, cara masuk, dan role Pelanggan tampil |
+| Nama toko diketik salah | Lulus: Kirim undangan nonaktif |
+| Kirim undangan | Lulus: baris menjadi "Diundang: …, berlaku sampai 8 Des 2026" |
+| Batalkan undangan, lalu kirim ulang (nama huruf kecil) | Lulus |
+| Kartu undangan di Profil penerima → Terima | Lulus: "Anda sekarang pengelola Dapur Mak Inah", tombol Buka Toko Saya |
+| `/toko` dan data seller | Lulus: ringkasan tampil; API seller membaca 1 jasa lama dan setting toko |
+| Data nonprod | Lulus: `owner_uid`, `users.role`/`business_id`, dan claims = seller toko ini; undangan `diterima`; audit `owner_invite.create` ×2, `owner_invite.cancel`, `business.assign_owner` |
+| Profil setelah menjadi seller | Lulus: kartu undangan hilang, Mulai Berjualan menampilkan Disetujui |
+
+Tidak dicoba di browser (sudah dicakup tes server): menolak undangan, undangan kedaluwarsa, dan menerima undangan milik akun lain.
+
+**Temuan, sudah diperbaiki:** pada layar pendek, modal Tetapkan penjual lebih tinggi dari layar dan tidak bisa di-scroll sehingga tombol Kirim undangan tidak terjangkau; kolom konfirmasi nama toko hanya 21 px. Modal kini bisa di-scroll dan kolom setinggi 40 px.
+
+Data uji yang tertinggal: akun uji di atas kini seller Dapur Mak Inah.
+
+## Direktori Ojek, 1 Desember 2026
+
+Dijalankan di browser terhadap `palugada-nonprod` dengan akun superadmin. Pengemudi uji: "UAT Ojek Pak Uji (hapus)", WhatsApp palsu `081200000001`.
+
+| Langkah | Hasil |
+|---|---|
+| Tambah di `/admin/marketplace` (aktif) | Lulus: "Direktori diperbarui", tampil Aktif |
+| Halaman publik `/ojek` | Lulus: nama, jam, deskripsi tampil; Chat pengemudi ke `wa.me/6281200000001` (08 → 62) dengan pesan pemesanan terisi, tab baru; kontak nonaktif tidak tampil |
+| Edit jam dan nonaktifkan | Lulus setelah perbaikan (lihat temuan) |
+| Tanpa kontak aktif | Lulus: "Belum ada kontak pengemudi aktif" + kartu contoh |
+| Hapus | Lulus: konfirmasi muncul, kontak hilang dari direktori |
+
+Tautan WhatsApp tidak dibuka.
+
+**Temuan, sudah diperbaiki:** simpan dan hapus Ojek di admin tidak membuang cache katalog, sehingga `/ojek` tetap menampilkan data lama (termasuk kontak yang dinonaktifkan) sampai cache habis, kini paling lama 15 menit. Endpoint admin Ojek sekarang memanggil `refreshCatalog()`; nonaktif langsung hilang dari halaman publik.
+
+Data uji tidak tertinggal: kontak uji sudah dihapus.
