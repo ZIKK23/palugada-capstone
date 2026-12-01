@@ -8,8 +8,6 @@ import { useAuth } from '@/context/AuthContext';
 import styles from './admin.module.css';
 import {
   LayoutDashboard,
-  Package,
-  Wrench,
   Store,
   Tag,
   Home,
@@ -53,8 +51,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { href: '/admin/pengajuan', icon: <UserPlus size={18} />, label: 'Pengajuan Seller' },
     { href: '/admin/marketplace', icon: <Bike size={18} />, label: 'Ojek' },
     { href: '/admin/umkm', icon: <Store size={18} />, label: 'UMKM/Penyedia Jasa' },
-    { href: '/admin/produk', icon: <Package size={18} />, label: 'Produk' },
-    { href: '/admin/jasa', icon: <Wrench size={18} />, label: 'Jasa' },
     { href: '/admin/kategori', icon: <Tag size={18} />, label: 'Kategori' },
     { href: '/admin/ulasan', icon: <MessageSquare size={18} />, label: 'Ulasan & Rating' },
     { href: '/admin/seo', icon: <Search size={18} />, label: 'SEO & Meta Tag' },

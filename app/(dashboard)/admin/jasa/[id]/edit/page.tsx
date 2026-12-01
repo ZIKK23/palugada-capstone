@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { getBisnisById } from '@/lib/firestore/bisnis';
 import { getJasaById, updateJasa } from '@/lib/firestore/jasa';
 import { generateSlug } from '@/lib/firestore/types';
 import { getCategories, getBusinesses } from '@/lib/firestore/data-loader';
@@ -53,6 +54,8 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
   const [processing, setProcessing] = useState(false); // sedang kompresi Canvas
   const [submitting, setSubmitting] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  // Toko berpemilik: katalog dikelola seller, form tidak ditampilkan (Rules juga menolak).
+  const [ownedShopId, setOwnedShopId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState | 'global' | 'thumb', string>>>({});
   const [isNegotiable, setIsNegotiable] = useState(false);
   const [isActive, setIsActive] = useState(true);
@@ -60,12 +63,14 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
   const thumbInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    Promise.all([getJasaById(id), getCategories(), getBusinesses()]).then(([data, cats, bizs]) => {
+    Promise.all([getJasaById(id), getCategories(), getBusinesses()]).then(async ([data, cats, bizs]) => {
       if (!data) {
         setNotFound(true);
         setLoadingData(false);
         return;
       }
+      const shop = await getBisnisById(data.business_id);
+      if (shop?.owner_uid) { setOwnedShopId(data.business_id); setLoadingData(false); return; }
       setJasa(data);
       setForm({
         service_name: data.service_name,
@@ -86,7 +91,7 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
       setIsNegotiable(data.is_negotiable);
       setIsActive(data.is_active);
       setCategories(cats.filter((c) => c.category_type === 'SERVICE'));
-      setBusinesses(bizs);
+      setBusinesses(bizs.filter((b) => !b.owner_uid));
       setLoadingData(false);
     });
   }, [id]);
@@ -182,7 +187,7 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
         thumbnail_url: thumbBase64,
         is_active: isActive,
       });
-      router.push('/admin/jasa');
+      router.push(`/admin/umkm/${encodeURIComponent(form.business_id.trim())}`);
     } catch {
       setErrors({ global: 'Gagal memperbarui. Cek koneksi atau konfigurasi Firebase.' });
     } finally {
@@ -192,10 +197,24 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
 
   const busy = submitting || processing;
 
+  const backHref = form.business_id ? `/admin/umkm/${encodeURIComponent(form.business_id)}` : '/admin/umkm';
+
   if (loadingData) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '40vh', color: 'var(--text-muted)', fontSize: 14 }}>
         Memuat data jasa...
+      </div>
+    );
+  }
+
+  if (ownedShopId) {
+    return (
+      <div className={styles.notFound}>
+        <div className={styles.notFoundIcon}>🔒</div>
+        <p className={styles.notFoundTitle}>Jasa ini milik toko berpemilik dan dikelola seller.</p>
+        <button className={styles.btnSecondary} onClick={() => router.push(`/admin/umkm/${encodeURIComponent(ownedShopId)}`)}>
+          ← Kembali ke detail toko
+        </button>
       </div>
     );
   }
@@ -205,7 +224,7 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
       <div className={styles.notFound}>
         <div className={styles.notFoundIcon}>🔍</div>
         <p className={styles.notFoundTitle}>Layanan jasa tidak ditemukan</p>
-        <button className={styles.btnSecondary} onClick={() => router.push('/admin/jasa')}>
+        <button className={styles.btnSecondary} onClick={() => router.push('/admin/umkm')}>
           ← Kembali
         </button>
       </div>
@@ -216,7 +235,7 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
     <form className={styles.page} onSubmit={handleSubmit} noValidate>
       {/* Breadcrumb */}
       <nav className={styles.breadcrumb}>
-        <a onClick={() => router.push('/admin/jasa')}>Jasa</a>
+        <a onClick={() => router.push(backHref)}>Detail UMKM</a>
         <span className={styles.sep}>›</span>
         <span>Edit</span>
       </nav>
@@ -232,7 +251,7 @@ export default function EditJasaPage({ params }: { params: Promise<{ id: string 
           <button
             type="button"
             className={styles.btnSecondary}
-            onClick={() => router.push('/admin/jasa')}
+            onClick={() => router.push(backHref)}
             disabled={busy}
           >
             Batal

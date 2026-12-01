@@ -141,6 +141,10 @@ export default function BulkImportProdukPage() {
             if (!matchedBiz) {
               rowErrors.push(`UMKM "${business_name}" tidak ditemukan di database.`);
               isValid = false;
+            } else if (matchedBiz.owner_uid) {
+              // Toko berpemilik dikelola seller; Rules juga menolak tulisan superadmin.
+              rowErrors.push('Toko sudah punya pemilik; produk dikelola seller.');
+              isValid = false;
             } else {
               matchedBusinessId = matchedBiz.business_id;
               // Fallback WhatsApp if empty
@@ -327,7 +331,7 @@ export default function BulkImportProdukPage() {
     <div className={styles.page}>
       {/* Breadcrumb */}
       <nav className={styles.breadcrumb}>
-        <a onClick={() => router.push('/admin/produk')}>Produk</a>
+        <a onClick={() => router.push('/admin/umkm')}>UMKM</a>
         <span className={styles.sep}>›</span>
         <span>Bulk Import Excel / CSV</span>
       </nav>
@@ -341,7 +345,7 @@ export default function BulkImportProdukPage() {
         <div className={styles.headerActions}>
           <button
             className={styles.btnSecondary}
-            onClick={() => router.push('/admin/produk')}
+            onClick={() => router.push('/admin/umkm')}
             disabled={importState === 'IMPORTING'}
           >
             Kembali
@@ -604,9 +608,9 @@ export default function BulkImportProdukPage() {
               <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
                 <button
                   className={styles.btnPrimary}
-                  onClick={() => router.push('/admin/produk')}
+                  onClick={() => router.push('/admin/umkm')}
                 >
-                  Lihat Katalog Produk
+                  Kembali ke Daftar UMKM
                 </button>
                 <button
                   className={styles.btnSecondary}

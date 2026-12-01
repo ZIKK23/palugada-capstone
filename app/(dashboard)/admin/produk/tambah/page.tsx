@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState, useRef, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createProduk } from '@/lib/firestore/produk';
 import { generateSlug } from '@/lib/firestore/types';
 import { getCategories, getBusinesses } from '@/lib/firestore/data-loader';
@@ -33,8 +33,28 @@ const INITIAL: FormState = {
   slug: '',
 };
 
-export default function TambahProdukPage() {
+// Toko berpemilik dikelola seller; superadmin hanya menambah ke toko tanpa pemilik.
+function OwnedShopNotice() {
   const router = useRouter();
+  return (
+    <div className={styles.page}>
+      <div className={styles.errorBanner}>
+        ⚠️ Toko ini sudah punya pemilik atau tidak ditemukan. Produk toko berpemilik dikelola seller.
+      </div>
+      <div>
+        <button type="button" className={styles.btnSecondary} onClick={() => router.push('/admin/umkm')}>
+          ← Kembali ke daftar UMKM
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TambahProdukForm() {
+  const router = useRouter();
+  // ?business={id} dari halaman detail toko: toko dikunci di form.
+  const presetBusiness = useSearchParams().get('business');
+  const [loaded, setLoaded] = useState(false);
   const [form, setForm] = useState<FormState>(INITIAL);
   const [categories, setCategories] = useState<Category[]>([]);
   const [businesses, setBusinesses] = useState<Business[]>([]);
@@ -56,9 +76,14 @@ export default function TambahProdukPage() {
   useEffect(() => {
     Promise.all([getCategories(), getBusinesses()]).then(([cats, bizs]) => {
       setCategories(cats.filter((c) => c.category_type === 'PRODUCT'));
-      setBusinesses(bizs);
+      const unowned = bizs.filter((b) => !b.owner_uid);
+      setBusinesses(unowned);
+      if (presetBusiness && unowned.some((b) => b.business_id === presetBusiness)) {
+        setForm((p) => ({ ...p, business_id: presetBusiness }));
+      }
+      setLoaded(true);
     });
-  }, []);
+  }, [presetBusiness]);
 
   const set = (name: keyof FormState, value: string) => {
     setForm((p) => {
@@ -135,7 +160,7 @@ export default function TambahProdukPage() {
         thumbnail_url:       thumbBase64,   // ← Base64 string, bukan Firebase Storage URL
         is_active:           isActive,
       });
-      router.push('/admin/produk');
+      router.push(`/admin/umkm/${form.business_id.trim()}`);
     } catch {
       setErrors({ global: 'Gagal menyimpan. Cek koneksi atau konfigurasi Firebase.' });
     } finally {
@@ -144,13 +169,16 @@ export default function TambahProdukPage() {
   };
 
   const busy = submitting || processing;
+  const backHref = presetBusiness ? `/admin/umkm/${encodeURIComponent(presetBusiness)}` : '/admin/umkm';
+
+  if (presetBusiness && loaded && form.business_id !== presetBusiness) return <OwnedShopNotice />;
 
   return (
     <form className={styles.page} onSubmit={handleSubmit} noValidate>
 
       {/* Breadcrumb */}
       <nav className={styles.breadcrumb}>
-        <a onClick={() => router.push('/admin/produk')}>Produk</a>
+        <a onClick={() => router.push(backHref)}>{presetBusiness ? 'Detail UMKM' : 'UMKM'}</a>
         <span className={styles.sep}>›</span>
         <span>Tambah Baru</span>
       </nav>
@@ -163,7 +191,7 @@ export default function TambahProdukPage() {
         </div>
         <div className={styles.headerActions}>
           <button type="button" className={styles.btnSecondary}
-            onClick={() => router.push('/admin/produk')} disabled={busy}>
+            onClick={() => router.push(backHref)} disabled={busy}>
             Batal
           </button>
           <button id="btn-simpan-produk" type="submit" className={styles.btnPrimary} disabled={busy}>
@@ -215,7 +243,7 @@ export default function TambahProdukPage() {
                   <span className={styles.label}>UMKM Pemilik <span className={styles.required}>*</span></span>
                 </div>
                 <select id="business_id" className={styles.select}
-                  value={form.business_id} onChange={(e) => set('business_id', e.target.value)} disabled={busy}>
+                  value={form.business_id} onChange={(e) => set('business_id', e.target.value)} disabled={busy || Boolean(presetBusiness)}>
                   <option value="">Pilih UMKM…</option>
                   {businesses.map((b) => (
                     <option key={b.business_id} value={b.business_id}>{b.business_name}</option>
@@ -404,5 +432,14 @@ export default function TambahProdukPage() {
         </aside>
       </div>
     </form>
+  );
+}
+
+export default function TambahProdukPage() {
+  // useSearchParams wajib di dalam Suspense agar build Next 16 lolos.
+  return (
+    <Suspense fallback={null}>
+      <TambahProdukForm />
+    </Suspense>
   );
 }

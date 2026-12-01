@@ -100,6 +100,7 @@ function toBusiness(id: string, data: Record<string, unknown>): Business {
     latitude:             (data.latitude as number) ?? null,
     longitude:            (data.longitude as number) ?? null,
     owner_name:           (data.owner_name as string) ?? null,
+    owner_uid:            typeof data.owner_uid === 'string' && data.owner_uid ? data.owner_uid : null,
     is_active:            (data.is_active as boolean) ?? true,
     payment_cash:         data.payment_cash === true,
     payment_qris:         data.payment_qris === true && Boolean(data.qris_image_url),

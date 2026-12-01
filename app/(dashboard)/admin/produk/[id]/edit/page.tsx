@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
+import { getBisnisById } from '@/lib/firestore/bisnis';
 import { getProdukById, updateProduk } from '@/lib/firestore/produk';
 import { generateSlug } from '@/lib/firestore/types';
 import { getCategories, getBusinesses } from '@/lib/firestore/data-loader';
@@ -47,14 +48,18 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
   const [processing, setProcessing] = useState(false); // kompresi Canvas
   const [submitting, setSubmitting] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  // Toko berpemilik: katalog dikelola seller, form tidak ditampilkan (Rules juga menolak).
+  const [ownedShopId, setOwnedShopId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState | 'global' | 'thumb', string>>>({});
   const [isActive, setIsActive] = useState(true);
 
   const thumbInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    Promise.all([getProdukById(id), getCategories(), getBusinesses()]).then(([data, cats, bizs]) => {
+    Promise.all([getProdukById(id), getCategories(), getBusinesses()]).then(async ([data, cats, bizs]) => {
       if (!data) { setNotFound(true); setLoadingData(false); return; }
+      const shop = await getBisnisById(data.business_id);
+      if (shop?.owner_uid) { setOwnedShopId(data.business_id); setLoadingData(false); return; }
       setProduk(data);
       setForm({
         product_name:        data.product_name,
@@ -72,7 +77,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
       setThumbPreview(data.thumbnail_url ?? '');
       setIsActive(data.is_active);
       setCategories(cats.filter((c) => c.category_type === 'PRODUCT'));
-      setBusinesses(bizs);
+      setBusinesses(bizs.filter((b) => !b.owner_uid));
       setLoadingData(false);
     });
   }, [id]);
@@ -154,7 +159,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
         thumbnail_url:       thumbBase64,   // ← Base64 string atau null
         is_active:           isActive,
       });
-      router.push('/admin/produk');
+      router.push(`/admin/umkm/${encodeURIComponent(form.business_id.trim())}`);
     } catch {
       setErrors({ global: 'Gagal memperbarui. Cek koneksi atau konfigurasi Firebase.' });
     } finally {
@@ -167,10 +172,24 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
   // ============================================================
   // Loading & Not Found states
   // ============================================================
+  const backHref = form.business_id ? `/admin/umkm/${encodeURIComponent(form.business_id)}` : '/admin/umkm';
+
   if (loadingData) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '40vh', color: 'var(--text-muted)', fontSize: 14 }}>
         Memuat data produk...
+      </div>
+    );
+  }
+
+  if (ownedShopId) {
+    return (
+      <div className={styles.notFound}>
+        <div className={styles.notFoundIcon}>🔒</div>
+        <p className={styles.notFoundTitle}>Produk ini milik toko berpemilik dan dikelola seller.</p>
+        <button className={styles.btnSecondary} onClick={() => router.push(`/admin/umkm/${encodeURIComponent(ownedShopId)}`)}>
+          ← Kembali ke detail toko
+        </button>
       </div>
     );
   }
@@ -180,7 +199,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
       <div className={styles.notFound}>
         <div className={styles.notFoundIcon}>🔍</div>
         <p className={styles.notFoundTitle}>Produk tidak ditemukan</p>
-        <button className={styles.btnSecondary} onClick={() => router.push('/admin/produk')}>
+        <button className={styles.btnSecondary} onClick={() => router.push('/admin/umkm')}>
           ← Kembali
         </button>
       </div>
@@ -192,7 +211,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
 
       {/* Breadcrumb */}
       <nav className={styles.breadcrumb}>
-        <a onClick={() => router.push('/admin/produk')}>Produk</a>
+        <a onClick={() => router.push(backHref)}>Detail UMKM</a>
         <span className={styles.sep}>›</span>
         <span>Edit</span>
       </nav>
@@ -204,7 +223,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
         </div>
         <div className={styles.headerActions}>
           <button type="button" className={styles.btnSecondary}
-            onClick={() => router.push('/admin/produk')} disabled={busy}>
+            onClick={() => router.push(backHref)} disabled={busy}>
             Batal
           </button>
           <button id="btn-simpan-perubahan" type="submit" className={styles.btnPrimary} disabled={busy}>

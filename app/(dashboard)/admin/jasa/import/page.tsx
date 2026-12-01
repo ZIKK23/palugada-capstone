@@ -150,6 +150,10 @@ export default function BulkImportJasaPage() {
             if (!matchedBiz) {
               rowErrors.push(`Penyedia "${business_name}" tidak ditemukan di database.`);
               isValid = false;
+            } else if (matchedBiz.owner_uid) {
+              // Toko berpemilik dikelola seller; Rules juga menolak tulisan superadmin.
+              rowErrors.push('Toko sudah punya pemilik; jasa dikelola seller.');
+              isValid = false;
             } else {
               matchedBusinessId = matchedBiz.business_id;
               // Fallback WhatsApp if empty
@@ -438,7 +442,7 @@ export default function BulkImportJasaPage() {
     <div className={styles.page}>
       {/* Breadcrumb */}
       <nav className={styles.breadcrumb}>
-        <a onClick={() => router.push('/admin/jasa')}>Jasa</a>
+        <a onClick={() => router.push('/admin/umkm')}>UMKM</a>
         <span className={styles.sep}>›</span>
         <span>Bulk Import Excel / CSV</span>
       </nav>
@@ -453,7 +457,7 @@ export default function BulkImportJasaPage() {
 
           <button
             className={styles.btnSecondary}
-            onClick={() => router.push('/admin/jasa')}
+            onClick={() => router.push('/admin/umkm')}
             disabled={importState === 'IMPORTING'}
           >
             Kembali
@@ -726,9 +730,9 @@ export default function BulkImportJasaPage() {
               <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
                 <button
                   className={styles.btnPrimary}
-                  onClick={() => router.push('/admin/jasa')}
+                  onClick={() => router.push('/admin/umkm')}
                 >
-                  Lihat Daftar Jasa
+                  Kembali ke Daftar UMKM
                 </button>
                 <button
                   className={styles.btnSecondary}
