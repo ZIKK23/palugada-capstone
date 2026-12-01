@@ -215,3 +215,23 @@ Tautan WhatsApp tidak dibuka.
 **Temuan, sudah diperbaiki:** simpan dan hapus Ojek di admin tidak membuang cache katalog, sehingga `/ojek` tetap menampilkan data lama (termasuk kontak yang dinonaktifkan) sampai cache habis, kini paling lama 15 menit. Endpoint admin Ojek sekarang memanggil `refreshCatalog()`; nonaktif langsung hilang dari halaman publik.
 
 Data uji tidak tertinggal: kontak uji sudah dihapus.
+
+## Monitoring transaksi dan detail UMKM, 1 Desember 2026
+
+Dijalankan di browser (`localhost:3000`) terhadap `palugada-nonprod` setelah Rules baru di-deploy ke nonprod. Superadmin login sendiri. Toko uji berpemilik: **Dapur Mak Inah** (`biz-dapur-mak-inah`, pemilik akun uji Fase 8a), jasa `serv-katering`.
+
+| Langkah | Hasil |
+|---|---|
+| `/admin` Monitoring 7/30/90 hari | Lulus: 10 pesanan, GMV Rp 25.900, 5 batal/kedaluwarsa, 2 seller aktif. Semua pesanan nonprod jatuh dalam 7 hari terakhir, jadi ketiga rentang sama; tren berisi 7/30/90 hari dan jumlahnya cocok. Pilihan 7 hari aktif setelah diklik |
+| `/admin/umkm` kolom baru | Lulus: total pesanan dan GMV 30 hari per toko sama dengan Monitoring (10 pesanan, Rp 25.900, semuanya Bengkel Afung). Kesiapan checkout menampilkan kekurangan per toko. Tombol Import Produk/Jasa ada. Hapus tidak tampil untuk 2 toko berpemilik |
+| Detail toko tanpa pemilik (Kameumeut) | Lulus: ringkasan, 3 produk dengan total klik, tombol Tambah produk, Edit, Hapus, Aktifkan/Nonaktifkan. Hanya dilihat, tidak diubah |
+| Detail toko berpemilik (Dapur Mak Inah) | Lulus: pemilik tampil dengan email, catatan "Jasa dikelola seller", hanya tombol Nonaktifkan, tanpa Tambah/Edit/Hapus |
+| Nonaktifkan jasa dengan alasan | Lulus: item "Dinonaktifkan superadmin" dengan alasan dan tanggal, tombol Buka kunci. Jasa hilang dari `/katalog?type=service` |
+| Edit jasa lewat URL `/admin/jasa/serv-katering/edit` | Lulus: pesan "dikelola seller", tanpa form |
+| Buka kunci | Lulus: kunci hilang, jasa tetap nonaktif, tombol berganti Kunci |
+| Audit | Lulus: `admin.jasa.deactivate` (dengan alasan, `changed_fields` is_active + admin_lock) dan `admin.jasa.unlock` |
+| Sidebar dan rute lama | Lulus: menu Produk dan Jasa tidak ada; `/admin/jasa` redirect ke `/admin/umkm` |
+
+Tidak dicoba di browser: tampilan kunci di Toko Saya milik seller (kata sandi akun uji tidak dipakai) dan import dengan toko berpemilik (panel browser tidak bisa mengunggah berkas). Keduanya dicakup tes server dan rules.
+
+Data uji: jasa `serv-katering` diaktifkan kembali lewat Admin SDK setelah UAT dan tampil lagi di katalog. Dua entri audit di atas tertinggal.

@@ -4,6 +4,20 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-01 — Monitoring transaksi dan detail UMKM superadmin
+
+Rencana: [docs/plans/admin-transaksi-umkm-detail.md](docs/plans/admin-transaksi-umkm-detail.md).
+
+- `/admin` membuka dengan angka transaksi 7/30/90 hari WIB: pesanan, GMV, batal/kedaluwarsa, seller aktif, dan tren harian ([lib/server/admin-monitoring.ts](lib/server/admin-monitoring.ts), `GET /api/admin/monitoring`). GMV hanya pesanan lunas yang tidak batal, `max(0, subtotal − diskon)`, tanpa ongkir. Pesanan demo ikut dihitung. Analitik pengunjung pindah ke bagian "Minat pengunjung" di bawahnya.
+- `/admin/umkm` mendapat kolom Pesanan & GMV 30 hari, Kesiapan checkout (dengan daftar kekurangan), dan Produk/Jasa aktif, plus tombol Import Produk dan Import Jasa. Nama toko menuju halaman detail.
+- Halaman baru `/admin/umkm/[id]`: ringkasan toko, tab Produk (harga, status, total klik, terjual 30 hari dari pesanan selesai) dan tab Jasa. Respons tidak memuat stok, harga modal, atau gambar QRIS. Superadmin hanya melihat pesanan dan GMV per toko; pengeluaran dan laba tetap privat milik seller.
+- **Toko berpemilik dikelola seller.** Rules: superadmin hanya menulis katalog toko tanpa pemilik, kecuali field `seo`, dan tidak bisa menghapus toko berpemilik. Superadmin menonaktifkan produk/jasa toko berpemilik dengan alasan 5–500 karakter lewat `POST /api/admin/umkm/{id}/deactivate`. Item mendapat `admin_lock {reason, at}`. Seller melihat alasannya di Toko Saya dan tidak bisa mengaktifkan, mengarsipkan, atau menghapus item itu sampai superadmin memakai "Buka kunci" (`/unlock`, item tetap nonaktif). Audit: `admin.{produk,jasa}.deactivate` dan `.unlock`.
+- Menu Produk dan Jasa di sidebar superadmin dihapus. `/admin/produk` dan `/admin/jasa` redirect ke `/admin/umkm`. Form tambah membaca `?business=` dan hanya menawarkan toko tanpa pemilik. Form edit menolak item toko berpemilik. Import menolak baris untuk toko berpemilik.
+- Rules baru di-deploy ke `palugada-nonprod` dan lulus UAT nonprod ([hasil](docs/uat-nonprod.md#monitoring-transaksi-dan-detail-umkm-1-desember-2026)). Prod belum.
+- Tes baru: rules (toko berpemilik, `admin_lock`, hapus toko), server (metrik, agregat toko, detail toko, nonaktifkan/buka kunci, kunci di sisi seller), dan unit (fungsi metrik).
+
+---
+
 ## 2026-12-01 — UAT Fase 8a dan halaman Ojek superadmin
 
 - Fase 8a lulus UAT di `palugada-nonprod` ([hasil](docs/uat-nonprod.md#fase-8a-1-desember-2026)). Modal Tetapkan penjual kini bisa di-scroll di layar pendek, dan kolom konfirmasi nama toko setinggi 40 px.
@@ -29,9 +43,9 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 | Fase | Status |
 |---|---|
 | Fase 0–2 | Selesai. Rules dan indeks aktif di nonprod, alur pengajuan sudah dicoba di browser. Menautkan UMKM lama dikerjakan di Fase 8a. |
-| Fase 3–5 | Selesai dan lulus UAT nonprod, kecuali jasa seller dan reset password yang tidak termasuk UAT. Menu UMKM, Produk, dan Jasa lama masih ada di superadmin. Sejak 29 November, detail produk menampilkan ambil/antar dan pembayaran toko, dan alamat juga dikelola di Profil. |
+| Fase 3–5 | Selesai dan lulus UAT nonprod, kecuali jasa seller dan reset password yang tidak termasuk UAT. Sejak 29 November, detail produk menampilkan ambil/antar dan pembayaran toko, dan alamat juga dikelola di Profil. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT nonprod; tambahan 25 November (dasar estimasi, tanggal dan referensi pembelian, koreksi pengeluaran, dashboard `/toko`) lulus UAT nonprod, kecuali estimasi dengan penjualan. |
-| Fase 8 | Selesai, kecuali pemangkasan menu lama di atas. Halaman Ojek superadmin lulus UAT nonprod 1 Desember. |
+| Fase 8 | Selesai. Halaman Ojek superadmin lulus UAT nonprod 1 Desember. Monitoring transaksi dan detail UMKM superadmin lulus UAT nonprod 1 Desember; menu Produk dan Jasa lama dipangkas. |
 | Fase 8a | Kode dan tes 29 November, lulus UAT nonprod 1 Desember. |
 | Fase 9 | Sebagian. Uji ponsel dan UAT selesai. Baca katalog sudah dihemat. Admin SDK tanpa kunci selesai di kode. IAM, scheduler, dan rilis prod belum; lihat [checklist rilis](docs/release-checklist.md). |
 
@@ -41,7 +55,7 @@ Fase 0–8a, tampilan baru pembeli dan toko, penghematan baca analitik dan katal
 
 1. Ganti password akun admin lama di prod, karena pernah terkirim ke browser. Belum ada catatan bahwa ini sudah dilakukan.
 2. Setelah rilis prod, pasang job scheduler dengan `scripts/setup-expire-scheduler.ps1 -Apply`. Pesanan tunai belum punya tenggat otomatis.
-3. Tautkan UMKM lama ke pemiliknya lewat Tetapkan penjual (Fase 8a), lalu pangkas menu UMKM, Produk, dan Jasa di superadmin.
+3. Tautkan UMKM lama ke pemiliknya lewat Tetapkan penjual (Fase 8a). Katalog toko yang sudah berpemilik otomatis dikelola seller.
 4. Paginasi query katalog bila biaya baca mulai terasa (pemilik siap membayar baca tambahan). Daftar pesanan masih dibatasi 50 terbaru.
 5. Cek estimasi dengan penjualan di nonprod mulai 26 November (H6).
 6. Rilis prod ke Firebase App Hosting (K2) mengikuti [checklist rilis](docs/release-checklist.md): role IAM untuk Admin SDK tanpa kunci, backup, rules dan indeks, migrasi, dan aplikasi dalam satu rilis.

@@ -114,6 +114,8 @@ body, p, span, input, button {
 ```
 
 > **Batas perubahan (25 November 2026):** tampilan dan fungsi `/admin` dibekukan. Tampilan `/toko` mengikuti panel admin atas permintaan pemilik; fungsinya tetap. Kerangka sidebar toko memakai `admin/admin.module.css`, isi halaman memakai `toko/toko.module.css`. Pesanan seller ada di `toko/penjualan/SellerOrders.tsx`, pesanan pembeli di `BuyerOrders.tsx`, label status bersama di `lib/marketplace/order-labels.ts`.
+>
+> **Pengecualian 1 Desember 2026:** pembekuan dibuka sekali untuk monitoring transaksi di `/admin`, kolom baru dan detail toko `/admin/umkm/[id]`, serta pemangkasan menu Produk dan Jasa ([rencana](docs/plans/admin-transaksi-umkm-detail.md)). Setelah pekerjaan itu pembekuan berlaku lagi. Katalog toko berpemilik dikelola seller; superadmin hanya menonaktifkan dengan alasan (`admin_lock`).
 
 ---
 
@@ -145,7 +147,7 @@ Prototipe awal ada di folder `UI Katalog v1/screens/`. Tampilan pembeli didesain
 | `screens/details.jsx`    | `app/(public)/produk/[id]/`, `app/(public)/layanan/[id]/` | Detail |
 | `screens/business.jsx`   | `app/(public)/bisnis/[id]/` | Profil UMKM                       |
 | `screens/admin-dashboard.jsx` | `app/(dashboard)/admin/page.tsx` | Dashboard superadmin    |
-| `screens/admin-master.jsx`    | `app/(dashboard)/admin/produk/page.tsx` | Tabel produk     |
+| `screens/admin-master.jsx`    | `app/(dashboard)/admin/umkm/[id]/page.tsx` | Tabel produk/jasa per toko (`/admin/produk` kini redirect ke `/admin/umkm`) |
 | `screens/admin-edit.jsx`      | `app/(dashboard)/admin/produk/[id]/edit/page.tsx` | Form produk |
 
 > Selalu jadikan file di `screens/` sebagai referensi visual utama saat membangun halaman.
@@ -250,6 +252,8 @@ audit_logs/{id}
 ├── createdAt  : Timestamp
 └── ...detail per aksi
 ```
+
+Aksi superadmin atas katalog toko berpemilik: `admin.produk.deactivate`, `admin.jasa.deactivate` (dengan `reason` 5–500 karakter) dan `admin.produk.unlock`, `admin.jasa.unlock`. Kuncinya disimpan di item sebagai `admin_lock: null | { reason, at }`; pelaku hanya dicatat di `actor_uid` audit. `admin_lock` hanya ditulis server.
 
 ---
 

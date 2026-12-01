@@ -5,6 +5,7 @@
 - **Fase 8a** lulus UAT di `palugada-nonprod`: periksa akun, kirim, batalkan, kirim ulang, dan terima undangan dicoba di browser. Tolak, kedaluwarsa, dan undangan milik akun lain hanya dicakup tes server. Modal Tetapkan penjual kini bisa di-scroll di layar pendek. Lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026).
 - **Ojek di superadmin:** halaman `/admin/marketplace` kini khusus Ojek. Jam operasional dipilih lewat pemilih jam dan hari, klik "Chat pengemudi" dicatat sebagai `OJEK_CHAT_CLICK` (ID pengemudi saja, tanpa nomor), dan ringkasan menampilkan klik, pengunjung, pengemudi tampil/tersembunyi, tren harian, dan pengemudi teratas. Metrik marketplace yang tidak dipakai dibuang. Simpan dan hapus Ojek kini memanggil `refreshCatalog()`. Ada indeks baru `analytics_events` (`event_type` + `createdAt`). Direktori Ojek lulus UAT nonprod.
 - Superadmin mendapat tautan Panel admin di navbar pembeli.
+- **Monitoring transaksi dan detail UMKM** ([rencana](plans/admin-transaksi-umkm-detail.md), Fase 1–6 di `main`): `/admin` menampilkan pesanan, GMV, batal/kedaluwarsa, dan seller aktif 7/30/90 hari. `/admin/umkm` mendapat kolom transaksi, kesiapan checkout, dan jumlah katalog aktif. Halaman baru `/admin/umkm/[id]` dengan tab Produk dan Jasa. Katalog toko berpemilik kini dikelola seller: Rules menolak tulisan superadmin kecuali `seo`, dan superadmin hanya bisa menonaktifkan dengan alasan (`admin_lock`) lalu membuka kunci. Menu Produk dan Jasa di sidebar dihapus. Rules baru aktif di nonprod dan lulus UAT nonprod ([hasil](uat-nonprod.md#monitoring-transaksi-dan-detail-umkm-1-desember-2026)); di prod harus ikut rilis bersama aplikasi.
 
 ## 29 November 2026
 
@@ -30,7 +31,7 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik ada 
 
 | Bagian | Yang belum |
 |---|---|
-| Data lama | Penautan (Fase 8a) lulus UAT nonprod 1 Desember, tetapi UMKM lama di prod belum ditautkan ke pemiliknya. Menu UMKM, Produk, dan Jasa superadmin menunggu ini. |
+| Data lama | Penautan (Fase 8a) lulus UAT nonprod 1 Desember, tetapi UMKM lama di prod belum ditautkan ke pemiliknya. Menu Produk dan Jasa lama sudah dipangkas; begitu toko ditautkan, katalognya otomatis dikelola seller. |
 | Pesanan | Job Cloud Scheduler tiap jam belum dipasang; skripnya `scripts/setup-expire-scheduler.ps1`, dijalankan setelah rilis prod. Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
 | Inventaris dan keuangan | Estimasi dengan penjualan belum UAT; bisa dicek mulai 26 November (H6). |
 | Katalog | Satu muat ulang cache masih membaca seluruh katalog aktif dan kartu hanya ditampilkan bertahap di browser. Dengan cache 15 menit, batas paket gratis sekitar ±500 dokumen aktif; pemilik siap membayar baca tambahan, jadi paginasi query bukan penghalang rilis. |

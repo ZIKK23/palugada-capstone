@@ -4,7 +4,7 @@ Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `ma
 
 ## 1. Sebelum rilis (nonprod)
 
-- [ ] Deploy Rules dan indeks terbaru ke nonprod (indeks baru: `owner_invites` uid + status, `analytics_events` event_type + createdAt):
+- [ ] Deploy Rules dan indeks terbaru ke nonprod (indeks baru: `owner_invites` uid + status, `analytics_events` event_type + createdAt; Rules 1 Desember: katalog toko berpemilik hanya ditulis seller, `admin_lock` hanya server; Rules ini sudah aktif di nonprod sejak 1 Desember, indeks belum dicek ulang):
   `firebase deploy --only firestore:rules,firestore:indexes --project palugada-nonprod`
 - [x] Gladi Fase 8a di nonprod (lulus 1 Desember; Tolak hanya dicakup tes server, lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026)): superadmin buka `/admin/umkm` → **Tetapkan penjual** pada UMKM tanpa pemilik → periksa email → ketik ulang nama toko → kirim. Akun email/password harus memverifikasi email dulu (Profil → Kirim email verifikasi); akun Google sudah terverifikasi. Login sebagai akun tujuan → Profil → **Terima** → menu Toko Saya muncul. Coba juga Batalkan undangan dan Tolak.
 - [ ] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran.
@@ -23,17 +23,19 @@ Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `ma
 
 ## 3. Rilis
 
-1. [ ] Backup Firestore prod: `gcloud firestore export gs://<bucket-backup>/$(date +%Y%m%d) --project ecommerce-banjarsari`. Catat lokasinya untuk rollback.
-2. [ ] Deploy Rules dan indeks: `firebase deploy --only firestore:rules,firestore:indexes --project ecommerce-banjarsari`. Tunggu semua indeks selesai dibangun (Console → Firestore → Indexes).
-3. [ ] Migrasi role: `node scripts/migrate-fase1.mjs` dengan `FIREBASE_ENV=prod` (lihat komentar di skrip).
-4. [ ] Deploy aplikasi ke App Hosting dari `main`.
-5. [ ] Ganti password akun admin lama di prod.
-6. [ ] Pasang scheduler: `.\scripts\setup-expire-scheduler.ps1` (rencana), lalu `-Apply`.
+1. [ ] Pastikan tidak ada pesanan demo di prod: Console → Firestore → `orders`, filter `demo == true` harus kosong. Monitoring superadmin menghitung pesanan demo.
+2. [ ] Backup Firestore prod: `gcloud firestore export gs://<bucket-backup>/$(date +%Y%m%d) --project ecommerce-banjarsari`. Catat lokasinya untuk rollback.
+3. [ ] Deploy Rules dan indeks: `firebase deploy --only firestore:rules,firestore:indexes --project ecommerce-banjarsari`. Tunggu semua indeks selesai dibangun (Console → Firestore → Indexes). Rules dan aplikasi harus rilis bersama: halaman admin lama menulis katalog toko berpemilik, dan Rules baru menolaknya.
+4. [ ] Migrasi role: `node scripts/migrate-fase1.mjs` dengan `FIREBASE_ENV=prod` (lihat komentar di skrip).
+5. [ ] Deploy aplikasi ke App Hosting dari `main`.
+6. [ ] Ganti password akun admin lama di prod.
+7. [ ] Pasang scheduler: `.\scripts\setup-expire-scheduler.ps1` (rencana), lalu `-Apply`.
 
 ## 4. Verifikasi di prod
 
 - [ ] Login email dan Google, Pesanan Saya, checkout, approve pengajuan (custom claims), dan `expire-orders` jalan tanpa kunci. Log App Hosting tidak berisi `[firebase-admin] Project server ... tidak sama`.
 - [ ] Tetapkan penjual untuk UMKM lama (Fase 8a), lalu pemilik menerima.
+- [ ] `/admin` menampilkan angka transaksi, dan `/admin/umkm/{id}` toko berpemilik hanya punya tombol Nonaktifkan/Buka kunci.
 - [ ] Pantau grafik baca Firestore prod 1–2 hari pertama.
 - [ ] Setelah semua lulus: cabut kunci service account prod lama (IAM → Service Accounts → Keys).
 

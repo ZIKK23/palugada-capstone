@@ -12,7 +12,7 @@ Tombol **WhatsApp** dan **link marketplace** tetap ada. Jasa dan Ojek hanya dihu
 |---|---|---|
 | **Publik** | Pengunjung / pelanggan | Beranda, katalog dan filter, detail, profil UMKM, favorit, ulasan, Ojek, keranjang, pesanan |
 | **Seller** | Pemilik satu toko yang disetujui | Toko Saya: produk, jasa, setting, penjualan, promo, kontak, inventaris, keuangan |
-| **Superadmin** | Pengelola kelurahan | Dashboard, pengajuan seller, Tetapkan penjual untuk UMKM lama, Ojek, kategori, ulasan, SEO, dan menu lama UMKM/produk/jasa |
+| **Superadmin** | Pengelola kelurahan | Monitoring transaksi, pengajuan seller, UMKM (detail toko, produk/jasa, Tetapkan penjual, import), Ojek, kategori, ulasan, SEO |
 
 ## 2. Tech stack
 
@@ -48,7 +48,7 @@ app/
 │   └── pesanan/            Pesanan Saya
 ├── (akun)/                 ← login/ register/ profile/ (tema .theo-theme)
 ├── (dashboard)/            ← PANEL (tema .theo-theme)
-│   ├── admin/              Superadmin: pengajuan, marketplace (Ojek), umkm (+ Tetapkan penjual), produk, jasa, kategori, ulasan, seo
+│   ├── admin/              Superadmin: pengajuan, marketplace (Ojek), umkm (+ detail [id], Tetapkan penjual), produk/jasa (hanya tambah, edit, import), kategori, ulasan, seo
 │   └── toko/               Seller: ringkasan, produk/jasa/setting, penjualan, promo, kontak, inventaris, keuangan
 └── api/                    account, catalog, marketplace, seller, admin, maintenance
 
@@ -84,6 +84,7 @@ Ada dua CSS tema (`styles/theme-public.css` dan `styles/theme-dashboard.css`); `
 | `/login`, `/register`, `/profile` | Profil memuat **Mulai Berjualan**, Alamat pengantaran, dan undangan mengelola toko |
 | `/toko`, `/toko?tab={produk,jasa,settings}`, `/toko/{penjualan,promo,kontak,inventaris,keuangan}` | Hanya role `seller` |
 | `/admin` dan turunannya | Hanya role `superadmin` |
+| `/admin/umkm/[id]` | Detail toko: ringkasan, pesanan & GMV 30 hari, tab Produk dan Jasa |
 
 ## 5. Data (Firestore)
 
@@ -128,6 +129,10 @@ Pilihan Area ada di [lib/marketplace/areas.ts](lib/marketplace/areas.ts) dan har
 **Tetapkan penjual untuk UMKM lama** — [lib/server/owner-invites.ts](lib/server/owner-invites.ts)
 Superadmin membuka `/admin/umkm`, memeriksa akun lewat email, lalu mengetik ulang nama toko untuk mengirim undangan. Akun tujuan harus pelanggan dengan email terverifikasi. Pemilik akun menerima atau menolak di Profil dalam 7 hari; superadmin bisa membatalkan selama masih menunggu. Terima berjalan dalam satu transaksi dengan aturan satu seller satu toko yang sama dengan approve, lalu custom claims disamakan. Semua langkah diaudit.
 
+**Monitoring transaksi dan detail UMKM** — [lib/server/admin-monitoring.ts](lib/server/admin-monitoring.ts)
+`/admin` menampilkan pesanan, GMV, batal/kedaluwarsa, dan seller aktif untuk 7/30/90 hari WIB. GMV hanya pesanan lunas yang tidak batal, tanpa ongkir. `/admin/umkm` menambah angka 30 hari dan kesiapan checkout per toko; `/admin/umkm/[id]` membuka produk dan jasa toko tanpa stok atau harga modal.
+Katalog toko berpemilik dikelola seller. Superadmin hanya bisa menonaktifkan item dengan alasan; item dikunci (`admin_lock`) sampai superadmin membuka kunci. Toko tanpa pemilik tetap dikelola superadmin penuh.
+
 **Katalog** — [components/marketplace/BuyerCatalog.tsx](components/marketplace/BuyerCatalog.tsx)
 Server mengambil semua produk/jasa/UMKM/kategori aktif, lalu filter dan urutan dikerjakan di browser. Kartu tampil 24 per langkah.
 
@@ -151,8 +156,8 @@ Satu user satu ulasan per item, bisa diedit. Superadmin menghapus lewat server d
 **Gambar** — [lib/imageUtils.ts](lib/imageUtils.ts)
 Foto dikompres di browser lalu disimpan sebagai **Base64 di dokumen Firestore**, termasuk logo, QRIS, dan bukti bayar. Firebase Storage tidak dipakai.
 
-**Import Excel** — `admin/{umkm,produk,jasa}/import`
-Admin unduh template dari `public/`, isi, unggah. Baris divalidasi dan ditampilkan sebagai pratinjau sebelum disimpan.
+**Import Excel** — `admin/{umkm,produk,jasa}/import` (tombolnya di `/admin/umkm`)
+Admin unduh template dari `public/`, isi, unggah. Baris divalidasi dan ditampilkan sebagai pratinjau sebelum disimpan. Baris produk/jasa untuk toko berpemilik ditolak.
 
 **SEO** — [lib/firestore/seo.ts](lib/firestore/seo.ts)
 Meta per produk/jasa disimpan di field `seo`. Kalau kosong, dibuat dari nama + deskripsi + nama UMKM.
