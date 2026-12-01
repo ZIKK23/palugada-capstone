@@ -1,5 +1,7 @@
 'use client';
 
+import { Archive, ArrowLeft, Building2, Check, Circle, FileUp, LoaderCircle, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -7,7 +9,7 @@ import { getAllBisnis, deleteBisnis, updateBisnis } from '@/lib/firestore/bisnis
 import type { Business } from '@/lib/firestore/types';
 import { cancelOwnerInvite, getOwnerOverview, type OwnerInvite } from '@/lib/account/owner-invites';
 import { getAdminShops, type ShopAggregate } from '@/lib/account/admin-shops';
-import { READINESS_LABELS } from '@/lib/marketplace/admin-metrics';
+import { READINESS_SHORT_LABELS } from '@/lib/marketplace/admin-metrics';
 import { money } from '@/lib/marketplace/contracts';
 import AssignOwnerModal from './AssignOwnerModal';
 import styles from './umkm.module.css';
@@ -204,11 +206,15 @@ export default function AdminUmkmPage() {
   const readinessCell = (b: Business) => {
     const agg = aggregateOf(b);
     if (!agg) return emptyMetric(b);
-    if (agg.readiness.ready) return <span className={styles.tagKategori}>● Siap</span>;
+    if (agg.readiness.ready) return <span className={styles.tagKategori}><Icon icon={Circle} size={8} fill /> Siap</span>;
     return (
       <>
-        <span className={styles.tagRange}>Belum siap</span>
-        <span className={styles.hintText}>{agg.readiness.missing.map((code) => READINESS_LABELS[code]).join(', ')}</span>
+        <span className={styles.tagRange}>Belum siap · {agg.readiness.missing.length}</span>
+        <ul className={styles.gapList}>
+          {agg.readiness.missing.map((code) => (
+            <li key={code}><Icon icon={X} size={12} /> {READINESS_SHORT_LABELS[code]}</li>
+          ))}
+        </ul>
       </>
     );
   };
@@ -243,40 +249,36 @@ export default function AdminUmkmPage() {
             id="btn-lihat-arsip-umkm"
             className={styles.btnSecondary}
             onClick={() => { setShowArchived((v) => !v); setSearch(''); setFilterArea(''); }}
-            style={{ marginRight: '4px' }}
           >
-            {showArchived ? '◀ Kembali ke Aktif' : '🗂 Lihat Diarsipkan'}
+            {showArchived ? <><Icon icon={ArrowLeft} /> Kembali ke Aktif</> : <><Icon icon={Archive} /> Lihat Diarsipkan</>}
           </button>
           <button
             id="btn-import-umkm"
             className={styles.btnSecondary}
             onClick={() => router.push('/admin/umkm/import')}
-            style={{ marginRight: '4px' }}
           >
-            📥 Import UMKM
+            <Icon icon={FileUp} /> Import UMKM
           </button>
           <button
             id="btn-import-produk"
             className={styles.btnSecondary}
             onClick={() => router.push('/admin/produk/import')}
-            style={{ marginRight: '4px' }}
           >
-            📥 Import Produk
+            <Icon icon={FileUp} /> Import Produk
           </button>
           <button
             id="btn-import-jasa"
             className={styles.btnSecondary}
             onClick={() => router.push('/admin/jasa/import')}
-            style={{ marginRight: '4px' }}
           >
-            📥 Import Jasa
+            <Icon icon={FileUp} /> Import Jasa
           </button>
           <button
             id="btn-tambah-umkm"
             className={styles.btnPrimary}
             onClick={() => router.push('/admin/umkm/tambah')}
           >
-            ＋ Tambah UMKM / Usaha
+            <Icon icon={Plus} /> Tambah UMKM / Usaha
           </button>
         </div>
       </div>
@@ -284,7 +286,7 @@ export default function AdminUmkmPage() {
       {/* ===== Toolbar ===== */}
       <div className={styles.toolbar}>
         <div className={styles.searchBox}>
-          <span className={styles.searchIcon}>⌕</span>
+          <span className={styles.searchIcon}><Icon icon={Search} size={15} /></span>
           <input
             id="input-search-umkm"
             className={styles.searchInput}
@@ -320,7 +322,7 @@ export default function AdminUmkmPage() {
                 else showToast('Toko yang sudah punya pemilik tidak bisa dihapus.', false);
               }}
             >
-              🗑 Hapus
+              <Icon icon={Trash2} /> Hapus
             </button>
           </div>
         )}
@@ -334,7 +336,7 @@ export default function AdminUmkmPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className={styles.emptyState}>
-          <div className={styles.emptyIcon}>🏢</div>
+          <div className={styles.emptyIcon}><Icon icon={Building2} size={40} /></div>
           <p className={styles.emptyTitle}>Belum ada UMKM</p>
           <p className={styles.emptyDesc}>
             {search || filterArea
@@ -409,7 +411,7 @@ export default function AdminUmkmPage() {
                     <td className={styles.mono}>{b.business_phone ?? '—'}</td>
                     <td>
                       <span className={b.is_active ? styles.tagKategori : styles.tagRange}>
-                        {b.is_active ? '● Aktif' : 'Nonaktif'}
+                        {b.is_active ? <><Icon icon={Circle} size={8} fill /> Aktif</> : 'Nonaktif'}
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
@@ -422,7 +424,7 @@ export default function AdminUmkmPage() {
                             disabled={restoring === b.business_id}
                             title="Aktifkan Kembali"
                           >
-                            {restoring === b.business_id ? '⏳' : '♻️'}
+                            {restoring === b.business_id ? <Icon icon={LoaderCircle} /> : <Icon icon={RotateCcw} />}
                           </button>
                         ) : (
                           <>
@@ -432,7 +434,7 @@ export default function AdminUmkmPage() {
                               onClick={() => router.push(`/admin/umkm/${b.business_id}/edit`)}
                               title="Edit"
                             >
-                              ✏️
+                              <Icon icon={Pencil} />
                             </button>
                             {/* Toko berpemilik tidak bisa dihapus (Rules menolak); cukup dinonaktifkan. */}
                             {!b.owner_uid && (
@@ -442,7 +444,7 @@ export default function AdminUmkmPage() {
                                 onClick={() => setDeleteTarget(b)}
                                 title="Hapus"
                               >
-                                🗑
+                                <Icon icon={Trash2} />
                               </button>
                             )}
                           </>
@@ -511,7 +513,7 @@ export default function AdminUmkmPage() {
       {/* ===== Toast ===== */}
       {toast && (
         <div className={`${styles.toast} ${toast.ok ? styles.toastOk : styles.toastErr}`}>
-          {toast.ok ? '✓' : '✕'} {toast.msg}
+          {toast.ok ? <Icon icon={Check} /> : <Icon icon={X} />} {toast.msg}
         </div>
       )}
     </div>

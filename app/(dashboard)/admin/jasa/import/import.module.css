@@ -70,19 +70,19 @@
   font-weight: 600;
   font-size: 14px;
   font-family: var(--font-body);
-  background: var(--color-accent);
-  color: var(--color-dark);
+  background: var(--color-primary);
+  color: var(--color-white);
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(205,255,0,0.25);
+  box-shadow: 0 2px 8px rgba(5,71,43,0.18);
   border: none;
 }
 
 .btnPrimary:hover:not(:disabled) {
-  background: #d6ff2e;
+  background: var(--color-dark); color: var(--color-white);
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(205,255,0,0.35);
+  box-shadow: 0 4px 14px rgba(5,71,43,0.3);
 }
 
 .btnPrimary:disabled {

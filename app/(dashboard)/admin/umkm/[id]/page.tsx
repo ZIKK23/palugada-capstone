@@ -1,5 +1,7 @@
 'use client';
 
+import { ArrowLeft, Check, Circle, Lock, Pencil, Plus, Trash2, X } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -74,7 +76,7 @@ export default function AdminUmkmDetailPage() {
   if (error && !data) {
     return (
       <div className={styles.page}>
-        <Link href="/admin/umkm" className={detail.back}>← Kembali ke daftar UMKM</Link>
+        <Link href="/admin/umkm" className={detail.back}><Icon icon={ArrowLeft} /> Kembali ke daftar UMKM</Link>
         <p role="alert" className={detail.errorBox}>{error}</p>
       </div>
     );
@@ -101,7 +103,7 @@ export default function AdminUmkmDetailPage() {
   const statusCell = (item: Item) => (
     <div className={detail.statusCell}>
       <span className={item.isActive ? styles.tagKategori : styles.tagRange}>
-        {item.isActive ? '● Aktif' : item.adminLock ? 'Dinonaktifkan superadmin' : 'Nonaktif'}
+        {item.isActive ? <><Icon icon={Circle} size={8} fill /> Aktif</> : item.adminLock ? <><Icon icon={Lock} size={12} /> Dinonaktifkan superadmin</> : 'Nonaktif'}
       </span>
       {lockCell(item)}
     </div>
@@ -134,9 +136,9 @@ export default function AdminUmkmDetailPage() {
           onClick={() => run(key, () => update(item.id, { is_active: !item.isActive }), item.isActive ? 'Item dinonaktifkan.' : 'Item diaktifkan.')}>
           {busy === key ? 'Memproses…' : item.isActive ? 'Nonaktifkan' : 'Aktifkan'}
         </button>
-        <Link className={styles.kebab} href={`/admin/${kind}/${item.id}/edit`} title="Edit" aria-label={`Edit ${item.name}`}>✏️</Link>
+        <Link className={styles.kebab} href={`/admin/${kind}/${item.id}/edit`} title="Edit" aria-label={`Edit ${item.name}`}><Icon icon={Pencil} /></Link>
         <button type="button" className={`${styles.kebab} ${styles.kebabDanger}`} disabled={disabled}
-          title="Hapus" aria-label={`Hapus ${item.name}`} onClick={() => setRemove({ kind, item })}>🗑</button>
+          title="Hapus" aria-label={`Hapus ${item.name}`} onClick={() => setRemove({ kind, item })}><Icon icon={Trash2} /></button>
       </div>
     );
   };
@@ -154,7 +156,7 @@ export default function AdminUmkmDetailPage() {
 
   return (
     <div className={`${styles.page} ${detail.detail}`}>
-      <Link href="/admin/umkm" className={detail.back}>← Kembali ke daftar UMKM</Link>
+      <Link href="/admin/umkm" className={detail.back}><Icon icon={ArrowLeft} /> Kembali ke daftar UMKM</Link>
 
       <div className={styles.adminHeader}>
         <div>
@@ -163,7 +165,7 @@ export default function AdminUmkmDetailPage() {
         </div>
         <div className={styles.headerActions}>
           {!shop.isActive && <span className={styles.tagRange}>Toko nonaktif</span>}
-          <Link className={styles.btnSecondary} href={`/admin/umkm/${shop.id}/edit`}>✏️ Edit toko</Link>
+          <Link className={styles.btnSecondary} href={`/admin/umkm/${shop.id}/edit`}><Icon icon={Pencil} /> Edit toko</Link>
         </div>
       </div>
 
@@ -195,7 +197,7 @@ export default function AdminUmkmDetailPage() {
         <div className={`${detail.card} ${detail.cardWide}`}>
           <span className={detail.cardLabel}>Kesiapan checkout</span>
           {shop.readiness.ready
-            ? <span className={detail.cardValue}><span className={styles.tagKategori}>● Siap</span></span>
+            ? <span className={detail.cardValue}><span className={styles.tagKategori}><Icon icon={Circle} size={8} fill /> Siap</span></span>
             : (
               <>
                 <span className={detail.cardValue}><span className={styles.tagRange}>Belum siap</span></span>
@@ -221,7 +223,7 @@ export default function AdminUmkmDetailPage() {
           ? <span className={detail.note}>{tab === 'produk' ? 'Produk' : 'Jasa'} dikelola seller. Anda hanya bisa menonaktifkan dengan alasan.</span>
           : (
             <Link className={styles.btnPrimary} href={`/admin/${tab}/tambah?business=${encodeURIComponent(shop.id)}`}>
-              ＋ Tambah {KIND_LABEL[tab]}
+              <Icon icon={Plus} /> Tambah {KIND_LABEL[tab]}
             </Link>
           )}
       </div>
@@ -320,7 +322,7 @@ export default function AdminUmkmDetailPage() {
 
       {toast && (
         <div role="status" className={`${styles.toast} ${toast.ok ? styles.toastOk : styles.toastErr}`}>
-          {toast.ok ? '✓' : '✕'} {toast.msg}
+          {toast.ok ? <Icon icon={Check} /> : <Icon icon={X} />} {toast.msg}
         </div>
       )}
     </div>

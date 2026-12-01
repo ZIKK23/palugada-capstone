@@ -9,6 +9,7 @@ Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `ma
 - [x] Gladi Fase 8a di nonprod (lulus 1 Desember; Tolak hanya dicakup tes server, lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026)): superadmin buka `/admin/umkm` → **Tetapkan penjual** pada UMKM tanpa pemilik → periksa email → ketik ulang nama toko → kirim. Akun email/password harus memverifikasi email dulu (Profil → Kirim email verifikasi); akun Google sudah terverifikasi. Login sebagai akun tujuan → Profil → **Terima** → menu Toko Saya muncul. Coba juga Batalkan undangan dan Tolak.
 - [ ] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran.
 - [ ] Sisa UAT: login Google, CRUD jasa seller, reset password, kategori, SEO, tampilan `/toko`, estimasi inventaris dengan penjualan.
+- [ ] Perapian tampilan 1 Desember: simpan dan hapus Ojek lewat pop-up, daftar kesiapan checkout per poin di `/admin/umkm`, dan tombol utama hijau tua di `/toko` ([catatan](uat-nonprod.md#perapian-tampilan-panel-dan-pop-up-ojek-1-desember-2026)).
 - [ ] Gladi rilis dengan salinan data prod terbaru, termasuk `scripts/migrate-fase1.mjs`.
 
 ## 2. Admin SDK tanpa kunci (sekali, sebelum deploy aplikasi)
@@ -50,4 +51,4 @@ Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `ma
 - Katalog publik masih membaca seluruh katalog aktif setiap kali cache dimuat ulang (paling lama 15 menit sekali per instance, atau setelah data katalog berubah). Di paket gratis, batasnya sekitar ±500 dokumen aktif. Pemilik siap membayar baca tambahan (Blaze), jadi ini bukan penghalang rilis: pasang budget alert di Billing, dan paginasi query (butuh rombak pencarian dan filter di halaman pembeli) dikerjakan bila biaya baca mulai terasa.
 - Daftar pesanan dibatasi 50 terbaru; pesanan tunai tidak kedaluwarsa otomatis.
 - Lint masih 30 error dan 13 warning di berkas lama (admin dan komponen peta); tidak memengaruhi build.
-- Menu UMKM, Produk, dan Jasa superadmin baru dipangkas setelah UMKM lama punya pemilik.
+- Menu Produk dan Jasa superadmin sudah dipangkas (1 Desember). Katalog UMKM lama baru dikelola seller setelah tokonya punya pemilik lewat Tetapkan penjual.

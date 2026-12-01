@@ -381,3 +381,10 @@ Jangan tambahkan filter `paymentStatus` ke query pesanan. Itu butuh indeks kompo
 4. **Toko berpemilik di `/admin/umkm`:** hapus dilarang (Rules dan tombol disembunyikan), edit data toko tetap boleh.
 5. **Pesanan demo:** ikut dihitung. Sebelum rilis prod, pastikan prod tidak berisi pesanan demo.
 6. **Tambah produk untuk toko berpemilik:** tidak boleh (asumsi plan; menunggu konfirmasi pemilik saat plan disetujui).
+
+## 12. Setelah rencana selesai (1 Desember 2026)
+
+Pemilik meminta perapian tampilan setelah Fase 7. Rinciannya ada di [CHANGELOG](../../CHANGELOG.md). Dua hal di sana bertentangan dengan catatan di bagian 10:
+
+- `theme-dashboard.css` **diubah** atas permintaan pemilik. Reset `a`/`button` sekarang `:where()`, dan tombol utama memakai `--color-primary` (hover `--color-dark`), bukan `--color-accent`.
+- Kolom Kesiapan checkout di `/admin/umkm` tampil per poin dengan `READINESS_SHORT_LABELS`.

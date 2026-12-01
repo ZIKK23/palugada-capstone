@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { adminMarketplaceRequest } from '@/lib/marketplace/client';
 import { DEFAULT_OJEK_HOURS, formatOjekHours, OJEK_DAYS, parseOjekHours, type DriverListing, type OjekHours } from '@/lib/marketplace/ojek';
-import { Eye, EyeOff, MessageCircle, Users } from 'lucide-react';
+import { Bike, Check, CircleCheck, Eye, EyeOff, MessageCircle, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
 import styles from './marketplace.module.css';
 
 const shortDate = (date?: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString('id-ID',{day:'numeric',month:'short'}) : '';
@@ -12,13 +12,16 @@ interface Metrics {
   top:{id:string;name:string;clicks:number}[];
   trend:{date:string;clicks:number}[];
 }
-const initial: Omit<DriverListing,'id'> = {name:'',description:'',hours:formatOjekHours(DEFAULT_OJEK_HOURS),phone:'',active:true};
+type DriverForm = Omit<DriverListing,'id'> & {id?:string};
+const initial: DriverForm = {name:'',description:'',hours:formatOjekHours(DEFAULT_OJEK_HOURS),phone:'',active:true};
 
 export default function AdminOjek() {
   const [days,setDays] = useState(30);
   const [metrics,setMetrics] = useState<Metrics|null>(null);
   const [listings,setListings] = useState<DriverListing[]>([]);
-  const [form,setForm] = useState<Omit<DriverListing,'id'> & {id?:string}>(initial);
+  const [form,setForm] = useState<DriverForm>(initial);
+  const [editing,setEditing] = useState(false);
+  const [remove,setRemove] = useState<DriverListing|null>(null);
   const [error,setError] = useState('');
   const [metricsError,setMetricsError] = useState('');
   const [notice,setNotice] = useState('');
@@ -36,15 +39,31 @@ export default function AdminOjek() {
     return ()=>{active=false;};
   },[]);
 
-  async function run(action:()=>Promise<void>) {
+  // Pop-up tertutup hanya bila simpan/hapus berhasil; saat gagal, isian dan pesan error tetap di pop-up.
+  async function run(action:()=>Promise<void>, message:string) {
     setBusy(true);setError('');setNotice('');
     try {
       await action();
       setListings((await adminMarketplaceRequest<{listings:DriverListing[]}>('ojek')).listings);
-      setForm(initial);setNotice('Direktori diperbarui.');
+      setEditing(false);setRemove(null);setForm(initial);setNotice(message);
     } catch (error) { setError(error instanceof Error ? error.message : 'Perubahan gagal.'); }
     finally { setBusy(false); }
   }
+  const openForm = (value: DriverForm) => { setForm(value);setError('');setNotice('');setEditing(true); };
+  const closeModal = () => { setEditing(false);setRemove(null);setError(''); };
+  const modalOpen = editing || remove !== null;
+  useEffect(()=>{
+    if (!modalOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key==='Escape' && !busy) { setEditing(false);setRemove(null);setError(''); } };
+    window.addEventListener('keydown',onKey);
+    return ()=>window.removeEventListener('keydown',onKey);
+  },[modalOpen,busy]);
+  useEffect(()=>{
+    if (!notice) return;
+    const timer = window.setTimeout(()=>setNotice(''),3000);
+    return ()=>window.clearTimeout(timer);
+  },[notice]);
+
   // Jam disimpan sebagai teks; data lama yang tidak terbaca ditampilkan dan diganti saat disimpan.
   const hours = parseOjekHours(form.hours);
   const shownHours = hours ?? DEFAULT_OJEK_HOURS;
@@ -53,7 +72,8 @@ export default function AdminOjek() {
     event.preventDefault();
     if (!shownHours.days.length) { setError('Pilih minimal satu hari operasional.'); return; }
     if (!shownHours.allDay && shownHours.open === shownHours.close) { setError('Jam buka dan jam tutup tidak boleh sama. Pilih Buka 24 jam bila tidak pernah tutup.'); return; }
-    void run(async()=>{await adminMarketplaceRequest('ojek','POST',{...form,hours:formatOjekHours(shownHours)});});
+    void run(async()=>{await adminMarketplaceRequest('ojek','POST',{...form,hours:formatOjekHours(shownHours)});},
+      form.id ? 'Kontak Ojek diperbarui.' : 'Kontak Ojek ditambahkan.');
   }
   const count = Math.max(1,...(metrics?.trend.map(day=>day.clicks) ?? []));
   return <main className={styles.wrapper}>
@@ -96,53 +116,102 @@ export default function AdminOjek() {
         </div>}
       </>}
     </section>
-    <section className={styles.panel}>
-      <h2>Direktori Ojek</h2>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      {listings.map(driver=><div className={styles.row} key={driver.id}>
-        <div><strong>{driver.name}</strong><p>{driver.hours} · {driver.active ? 'Aktif' : 'Nonaktif'}</p></div>
-        <button disabled={busy} onClick={()=>setForm(driver)}>Edit</button>
-        <button disabled={busy} onClick={()=>{
-          if (window.confirm(`Hapus kontak Ojek ${driver.name}?`)) void run(async()=>{await adminMarketplaceRequest(`ojek?id=${encodeURIComponent(driver.id)}`,'DELETE');});
-        }}>Hapus</button>
-      </div>)}
-      <form onSubmit={save} className={styles.form}>
-        <h3>{form.id ? 'Edit kontak Ojek' : 'Tambah kontak Ojek'}</h3>
-        <label>Nama<input required value={form.name} maxLength={100} onChange={event=>setForm({...form,name:event.target.value})}/></label>
-        <label>Deskripsi<textarea required value={form.description} maxLength={400} onChange={event=>setForm({...form,description:event.target.value})}/></label>
-        <fieldset className={styles.hours}>
-          <legend>Jam operasional</legend>
-          {!hours && <p>Tersimpan sebelumnya: “{form.hours}”. Pilih ulang jamnya lalu simpan.</p>}
-          <label className={styles.check}><input type="checkbox" checked={shownHours.allDay} onChange={event=>setHours({allDay:event.target.checked})}/>Buka 24 jam</label>
-          {!shownHours.allDay && <div className={styles.hoursRow}>
-            <label>Buka<input type="time" required value={shownHours.open} onChange={event=>event.target.value && setHours({open:event.target.value})}/></label>
-            <label>Tutup<input type="time" required value={shownHours.close} onChange={event=>event.target.value && setHours({close:event.target.value})}/></label>
-          </div>}
-          <div className={styles.dayGroup} role="group" aria-label="Hari operasional">
-            <span className={styles.dayLabel}>Hari <small>(boleh lebih dari satu)</small></span>
-            <div className={styles.days}>
-              {OJEK_DAYS.map((day,index)=><label key={day} className={styles.day}>
-                <input type="checkbox" className={styles.dayInput} checked={shownHours.days.includes(index)} onChange={event=>setHours({days:event.target.checked
-                  ? [...shownHours.days,index].sort((a,b)=>a-b) : shownHours.days.filter(value=>value!==index)})}/>
-                <span className={styles.dayDot} aria-hidden/>
-                <span>{day}</span>
-              </label>)}
-            </div>
-            <div className={styles.dayShortcuts}>
-              <span>Pilih cepat:</span>
-              <button type="button" onClick={()=>setHours({days:[0,1,2,3,4,5,6]})}>Setiap hari</button>
-              <button type="button" onClick={()=>setHours({days:[0,1,2,3,4]})}>Senin–Jumat</button>
-              <button type="button" onClick={()=>setHours({days:[5,6]})}>Akhir pekan</button>
-            </div>
-          </div>
-          <small>Tampil di halaman Ojek: {formatOjekHours(shownHours)}</small>
-        </fieldset>
-        <label>WhatsApp<input required type="tel" value={form.phone} maxLength={20} onChange={event=>setForm({...form,phone:event.target.value})}/></label>
-        <label className={styles.check}><input type="checkbox" checked={form.active} onChange={event=>setForm({...form,active:event.target.checked})}/>Tampilkan di direktori</label>
-        <button disabled={busy} type="submit">Simpan</button>
-        {form.id && <button type="button" onClick={()=>setForm(initial)}>Batal edit</button>}
-      </form>
+
+    <section className={styles.panel} aria-labelledby="ojek-directory">
+      <header className={styles.summaryHead}>
+        <div><h2 id="ojek-directory">Direktori Ojek</h2><p className={styles.muted}>{listings.length} kontak pengemudi</p></div>
+        <button type="button" className={styles.primary} disabled={busy} onClick={()=>openForm(initial)}>
+          <Plus size={16} aria-hidden/> Tambah Ojek
+        </button>
+      </header>
+      {error && !modalOpen && <p role="alert" className={styles.alert}>{error}</p>}
+      {listings.length === 0
+        ? <p className={styles.empty}><Bike size={20} aria-hidden/>Belum ada kontak Ojek</p>
+        : <div className={styles.tableScroll}>
+          <table className={styles.table}>
+            <thead><tr><th>Nama</th><th>Jam operasional</th><th>WhatsApp</th><th>Status</th><th><span className={styles.srOnly}>Aksi</span></th></tr></thead>
+            <tbody>{listings.map(driver=><tr key={driver.id}>
+              <td><strong>{driver.name}</strong><span className={styles.desc}>{driver.description}</span></td>
+              <td>{driver.hours}</td>
+              <td className={styles.mono}>{driver.phone}</td>
+              <td><span className={driver.active ? styles.tagOn : styles.tagOff}>{driver.active ? 'Aktif' : 'Nonaktif'}</span></td>
+              <td><div className={styles.actions}>
+                <button type="button" className={styles.iconBtn} disabled={busy} aria-label={`Edit ${driver.name}`} title="Edit"
+                  onClick={()=>openForm(driver)}><Pencil size={16} aria-hidden/></button>
+                <button type="button" className={`${styles.iconBtn} ${styles.iconDanger}`} disabled={busy} aria-label={`Hapus ${driver.name}`} title="Hapus"
+                  onClick={()=>{setError('');setRemove(driver);}}><Trash2 size={16} aria-hidden/></button>
+              </div></td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
     </section>
+
+    {editing && <div className={styles.backdrop} onClick={()=>!busy && closeModal()}>
+      <form onSubmit={save} className={`${styles.modal} ${styles.form}`} role="dialog" aria-modal="true" aria-labelledby="ojek-form-title"
+        onClick={event=>event.stopPropagation()}>
+        <header className={styles.modalHead}>
+          <h2 id="ojek-form-title">{form.id ? 'Edit Ojek' : 'Tambah Ojek'}</h2>
+          <button type="button" className={styles.iconBtn} aria-label="Tutup" disabled={busy} onClick={closeModal}><X size={18} aria-hidden/></button>
+        </header>
+        <div className={styles.modalBody}>
+          {error && <p role="alert" className={styles.alert}>{error}</p>}
+          <label>Nama<input required autoFocus value={form.name} maxLength={100} onChange={event=>setForm({...form,name:event.target.value})}/></label>
+          <label>Deskripsi<textarea required rows={3} value={form.description} maxLength={400} onChange={event=>setForm({...form,description:event.target.value})}/></label>
+          <label>WhatsApp<input required type="tel" value={form.phone} maxLength={20} placeholder="08xxxxxxxxxx" onChange={event=>setForm({...form,phone:event.target.value})}/></label>
+          <fieldset className={styles.hours}>
+            <legend>Jam operasional</legend>
+            {!hours && <p>Tersimpan sebelumnya: “{form.hours}”. Pilih ulang jamnya lalu simpan.</p>}
+            <label className={styles.check}><input type="checkbox" checked={shownHours.allDay} onChange={event=>setHours({allDay:event.target.checked})}/>Buka 24 jam</label>
+            {!shownHours.allDay && <div className={styles.hoursRow}>
+              <label>Buka<input type="time" required value={shownHours.open} onChange={event=>event.target.value && setHours({open:event.target.value})}/></label>
+              <label>Tutup<input type="time" required value={shownHours.close} onChange={event=>event.target.value && setHours({close:event.target.value})}/></label>
+            </div>}
+            <div className={styles.dayGroup} role="group" aria-label="Hari operasional">
+              <span className={styles.dayLabel}>Hari <small>(boleh lebih dari satu)</small></span>
+              <div className={styles.days}>
+                {OJEK_DAYS.map((day,index)=><label key={day} className={styles.day}>
+                  <input type="checkbox" className={styles.dayInput} checked={shownHours.days.includes(index)} onChange={event=>setHours({days:event.target.checked
+                    ? [...shownHours.days,index].sort((a,b)=>a-b) : shownHours.days.filter(value=>value!==index)})}/>
+                  <span className={styles.dayDot} aria-hidden/>
+                  <span>{day}</span>
+                </label>)}
+              </div>
+              <div className={styles.dayShortcuts}>
+                <span>Pilih cepat:</span>
+                <button type="button" onClick={()=>setHours({days:[0,1,2,3,4,5,6]})}>Setiap hari</button>
+                <button type="button" onClick={()=>setHours({days:[0,1,2,3,4]})}>Senin–Jumat</button>
+                <button type="button" onClick={()=>setHours({days:[5,6]})}>Akhir pekan</button>
+              </div>
+            </div>
+            <small>Tampil di halaman Ojek: {formatOjekHours(shownHours)}</small>
+          </fieldset>
+          <label className={styles.check}><input type="checkbox" checked={form.active} onChange={event=>setForm({...form,active:event.target.checked})}/>Tampilkan di direktori</label>
+        </div>
+        <footer className={styles.modalFoot}>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={closeModal}>Batal</button>
+          <button type="submit" className={styles.primary} disabled={busy}><Check size={16} aria-hidden/> {busy ? 'Menyimpan…' : 'Simpan'}</button>
+        </footer>
+      </form>
+    </div>}
+
+    {remove && <div className={styles.backdrop} onClick={()=>!busy && closeModal()}>
+      <div className={`${styles.modal} ${styles.confirm}`} role="alertdialog" aria-modal="true" aria-labelledby="ojek-remove-title"
+        onClick={event=>event.stopPropagation()}>
+        <div className={styles.modalBody}>
+          <h2 id="ojek-remove-title">Hapus kontak &ldquo;{remove.name}&rdquo;?</h2>
+          <p className={styles.muted}>Kontak hilang dari direktori Ojek dan tidak bisa dikembalikan. Bila hanya ingin menyembunyikannya, pilih Edit lalu matikan &ldquo;Tampilkan di direktori&rdquo;.</p>
+          {error && <p role="alert" className={styles.alert}>{error}</p>}
+        </div>
+        <footer className={styles.modalFoot}>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={closeModal}>Batal</button>
+          <button type="button" className={styles.danger} disabled={busy} onClick={()=>{
+            const target = remove;
+            void run(async()=>{await adminMarketplaceRequest(`ojek?id=${encodeURIComponent(target.id)}`,'DELETE');},'Kontak Ojek dihapus.');
+          }}><Trash2 size={16} aria-hidden/> {busy ? 'Menghapus…' : 'Hapus'}</button>
+        </footer>
+      </div>
+    </div>}
+
+    {notice && <p role="status" className={styles.toast}><CircleCheck size={16} aria-hidden/> {notice}</p>}
   </main>;
 }

@@ -4,6 +4,26 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-01 — Perapian tampilan panel dan pop-up Ojek
+
+Diminta pemilik setelah Fase 7. Hanya tampilan; logika server, Rules, dan data tidak berubah.
+
+- **Emoji diganti ikon.** Komponen baru [components/shared/Icon.tsx](components/shared/Icon.tsx) membungkus ikon `lucide-react` (dekoratif, `aria-hidden`, sejajar teks). Dipakai di semua halaman `/admin` (UMKM, detail toko, tambah/edit/import produk, jasa, UMKM, kategori, SEO, ulasan, dashboard) dan [MapSelector](components/shared/MapSelector.tsx). Emoji ikon kategori tetap, karena itu data yang diisi admin.
+- **Tombol panel kembali bergaya.** Reset `a` dan `button` di [theme-dashboard.css](app/styles/theme-dashboard.css) kini ditulis `:where(.theo-theme a)` dan `:where(.theo-theme button)` (bobot nol). Sebelumnya reset itu mengalahkan kelas CSS Module, sehingga latar, garis, dan padding tombol seperti `.btnPrimary`, `.btnSecondary`, dan `.kebab` hilang.
+- **Warna tombol utama.** Tombol utama panel (`.btnPrimary` di form, import, UMKM, dan kategori; `.btn-primary` tema; `.primaryBtn` di `/toko`) sekarang `--color-primary` #05472B dengan teks putih. Saat disorot warnanya `--color-dark` #013020, menggantikan latar `--color-accent` #CDFF00 dan hover #d6ff2e. Aksen #CDFF00 masih dipakai untuk titik logo, animasi loading, dan badge.
+- **Jarak antarbagian.** `umkm.module.css` dan `kategori.module.css` diawali BOM UTF-8, sehingga aturan pertama di file itu (`.page` dengan `gap: 20px`) tidak pernah cocok di browser. BOM sudah dibuang. Tabel UMKM mendapat padding sel yang lebih lega, lebar minimum kolom Pemilik dan Kesiapan checkout, serta tombol header yang bisa turun baris. Tautan kembali di detail toko juga diberi jarak.
+- **Kesiapan checkout per poin.** Di `/admin/umkm`, badge menjadi "Belum siap · N" dan kekurangannya tampil satu per baris dengan ikon X. Labelnya memakai `READINESS_SHORT_LABELS` yang lebih pendek ([admin-metrics.ts](lib/marketplace/admin-metrics.ts)). Halaman detail toko tetap memakai `READINESS_LABELS`.
+- **Ojek lewat pop-up.** Di `/admin/marketplace`, Direktori Ojek menjadi tabel (Nama + deskripsi, Jam operasional, WhatsApp, Status, ikon Edit/Hapus) dengan tombol **+ Tambah Ojek**.
+  - Tambah dan Edit memakai satu pop-up yang bisa ditutup dengan Esc, Batal, atau klik di luar.
+  - Kalau simpan gagal, isian dan pesan error tetap di pop-up.
+  - Setelah berhasil, muncul notifikasi selama 3 detik.
+  - Hapus memakai pop-up konfirmasi, bukan `window.confirm`.
+  - Endpoint Ojek tidak berubah.
+- Ikon dropzone Import Produk sebelumnya hanya teks "xls", sekarang ikon.
+- Tampilan dicek di browser: Ojek di `localhost:3000` (nonprod, hanya dilihat), halaman lain di emulator. `tsc` dan `next build` lolos. Jumlah lint di folder admin sama dengan sebelum perubahan.
+
+---
+
 ## 2026-12-01 — Monitoring transaksi dan detail UMKM superadmin
 
 Rencana: [docs/plans/admin-transaksi-umkm-detail.md](docs/plans/admin-transaksi-umkm-detail.md).

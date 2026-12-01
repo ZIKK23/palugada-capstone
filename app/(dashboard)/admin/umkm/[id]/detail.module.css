@@ -6,6 +6,10 @@
   font-weight: 600;
   color: var(--color-primary);
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 .back:hover { text-decoration: underline; }
 

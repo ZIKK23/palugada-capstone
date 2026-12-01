@@ -1,5 +1,7 @@
 'use client';
 
+import { Check, Folder, Plus, Search, Trash2, X, Pencil } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAllKategori, deleteKategori } from '@/lib/firestore/kategori';
@@ -91,7 +93,7 @@ export default function AdminKategoriPage() {
             className={styles.btnPrimary}
             onClick={() => router.push('/admin/kategori/tambah')}
           >
-            ＋ Tambah Kategori
+            <Icon icon={Plus} /> Tambah Kategori
           </button>
         </div>
       </div>
@@ -99,7 +101,7 @@ export default function AdminKategoriPage() {
       {/* ===== Toolbar ===== */}
       <div className={styles.toolbar}>
         <div className={styles.searchBox}>
-          <span className={styles.searchIcon}>⌕</span>
+          <span className={styles.searchIcon}><Icon icon={Search} size={15} /></span>
           <input
             id="input-search-kategori"
             className={styles.searchInput}
@@ -130,7 +132,7 @@ export default function AdminKategoriPage() {
                 if (target) setDeleteTarget(target);
               }}
             >
-              🗑 Hapus
+              <Icon icon={Trash2} /> Hapus
             </button>
           </div>
         )}
@@ -184,7 +186,7 @@ export default function AdminKategoriPage() {
                     <td className={styles.tdProduk}>
                       <div className={styles.produkCell}>
                         <div className={styles.thumbPlaceholder}>
-                          {k.icon ?? '📁'}
+                          {k.icon ?? <Icon icon={Folder} size={18} />}
                         </div>
                         <div>
                           <div className={styles.produkName}>{k.category_name}</div>
@@ -205,7 +207,7 @@ export default function AdminKategoriPage() {
                           onClick={() => router.push(`/admin/kategori/${k.category_id}/edit`)}
                           title="Edit"
                         >
-                          ✏️
+                          <Icon icon={Pencil} />
                         </button>
                         <button
                           id={`btn-hapus-${k.category_id}`}
@@ -213,7 +215,7 @@ export default function AdminKategoriPage() {
                           onClick={() => setDeleteTarget(k)}
                           title="Hapus"
                         >
-                          🗑
+                          <Icon icon={Trash2} />
                         </button>
                       </div>
                     </td>
@@ -266,7 +268,7 @@ export default function AdminKategoriPage() {
       {/* ===== Toast ===== */}
       {toast && (
         <div className={`${styles.toast} ${toast.ok ? styles.toastOk : styles.toastErr}`}>
-          {toast.ok ? '✓' : '✕'} {toast.msg}
+          {toast.ok ? <Icon icon={Check} /> : <Icon icon={X} />} {toast.msg}
         </div>
       )}
     </div>

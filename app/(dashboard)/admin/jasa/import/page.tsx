@@ -1,5 +1,7 @@
 'use client';
 
+import { CircleCheck, Download, FileText, Upload, Wrench, X } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
@@ -494,7 +496,7 @@ export default function BulkImportJasaPage() {
                       style={{ marginTop: 8, padding: '6px 14px', fontSize: '12px' }}
                       onClick={downloadTemplate}
                     >
-                      📥 Unduh Template Excel
+                      <Icon icon={Download} /> Unduh Template Excel
                     </button>
                   </div>
                 </li>
@@ -538,7 +540,7 @@ export default function BulkImportJasaPage() {
                   accept=".xlsx, .csv"
                   onChange={handleFileChange}
                 />
-                <span className={styles.dropzoneIcon}>🛠️</span>
+                <span className={styles.dropzoneIcon}><Icon icon={Wrench} size={32} /></span>
                 <span className={styles.dropzoneText}>Tarik & letakkan file Excel atau CSV di sini</span>
                 <span className={styles.dropzoneSubtext}>atau klik untuk memilih file dari komputer (.xlsx, .csv)</span>
               </div>
@@ -550,7 +552,7 @@ export default function BulkImportJasaPage() {
             <div className={styles.previewSection}>
               {/* File Info Alert */}
               <div className={styles.fileMeta}>
-                <span className={styles.fileIcon}>📄</span>
+                <span className={styles.fileIcon}><Icon icon={FileText} size={20} /></span>
                 <div className={styles.fileDetails}>
                   <div className={styles.fileName}>{file?.name}</div>
                   <div className={styles.fileSize}>
@@ -558,7 +560,7 @@ export default function BulkImportJasaPage() {
                   </div>
                 </div>
                 <button className={styles.btnRemoveFile} onClick={removeFile} title="Hapus file">
-                  ✕ Hapus
+                  <Icon icon={X} size={14} /> Hapus
                 </button>
               </div>
 
@@ -584,7 +586,7 @@ export default function BulkImportJasaPage() {
                     onClick={runImport}
                     disabled={selectedIndices.length === 0}
                   >
-                    🚀 Mulai Import ({selectedIndices.length} Jasa)
+                    <Icon icon={Upload} /> Mulai Import ({selectedIndices.length} Jasa)
                   </button>
                 </div>
 
@@ -706,7 +708,7 @@ export default function BulkImportJasaPage() {
           {/* RESULT STATE */}
           {importState === 'RESULT' && (
             <div className={styles.card} style={{ maxWidth: 600, margin: '40px auto', textAlign: 'center' }}>
-              <div className={styles.resultIcon}>🎉</div>
+              <div className={styles.resultIcon}><Icon icon={CircleCheck} size={48} /></div>
               <h2 className={styles.resultTitle}>Proses Import Selesai!</h2>
               <p className={styles.resultDesc}>
                 Sistem telah selesai memproses database bulk import layanan Jasa dari file spreadsheet Anda.

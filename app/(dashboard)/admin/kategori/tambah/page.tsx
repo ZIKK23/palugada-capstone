@@ -1,5 +1,7 @@
 'use client';
 
+import { Check, TriangleAlert } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createKategori } from '@/lib/firestore/kategori';
@@ -98,12 +100,12 @@ export default function TambahKategoriPage() {
             className={styles.btnPrimary}
             disabled={submitting}
           >
-            {submitting ? 'Menyimpan...' : '✓ Simpan'}
+            {submitting ? 'Menyimpan...' : <><Icon icon={Check} /> Simpan</>}
           </button>
         </div>
       </div>
 
-      {errors.global && <div className={styles.errorBanner}>⚠️ {errors.global}</div>}
+      {errors.global && <div className={styles.errorBanner}><Icon icon={TriangleAlert} /> {errors.global}</div>}
 
       {/* Body grid */}
       <div className={styles.editGrid}>

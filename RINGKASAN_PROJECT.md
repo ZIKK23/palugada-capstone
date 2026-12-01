@@ -23,7 +23,7 @@ Tombol **WhatsApp** dan **link marketplace** tetap ada. Jasa dan Ojek hanya dihu
 | Backend | Route Handler di `app/api`: endpoint Edge untuk akun dan data katalog, endpoint Node.js dengan `firebase-admin` untuk operasi sensitif. Di App Hosting, Admin SDK memakai identitas server tanpa kunci |
 | Login | Firebase Auth (email+password dan Google) lewat endpoint Edge dan cookie HttpOnly |
 | Styling | CSS biasa + CSS Modules (`*.module.css`) + inline style. **Tanpa Tailwind** |
-| Ikon | `lucide-react` dan `components/shared/Icons.tsx` |
+| Ikon | `lucide-react`, `components/shared/Icons.tsx`, dan `components/shared/Icon.tsx` (pembungkus ikon sebaris di panel; tampilan tidak memakai emoji) |
 | Excel | `xlsx` untuk import massal |
 | Peta | Leaflet + OpenStreetMap, dimuat lewat CDN unpkg saat runtime (bukan dari npm) |
 | Tes | Vitest + Firebase Emulator |
@@ -70,6 +70,7 @@ UI Katalog v1/              Prototype HTML/JSX lama, hanya referensi desain
 
 `(public)`, `(akun)`, dan `(dashboard)` adalah **route group** Next.js: nama dalam kurung tidak muncul di URL.
 Ada dua CSS tema (`styles/theme-public.css` dan `styles/theme-dashboard.css`); `app/agent.md` melarang mengubah CSS tema lain.
+Reset `a` dan `button` di `theme-dashboard.css` dibungkus `:where()` supaya kelas CSS Module tetap menang. Tombol utama panel berwarna `--color-primary` dengan teks putih, dan berubah ke `--color-dark` saat disorot.
 
 ## 4. Peta URL
 
@@ -132,6 +133,10 @@ Superadmin membuka `/admin/umkm`, memeriksa akun lewat email, lalu mengetik ulan
 **Monitoring transaksi dan detail UMKM** — [lib/server/admin-monitoring.ts](lib/server/admin-monitoring.ts)
 `/admin` menampilkan pesanan, GMV, batal/kedaluwarsa, dan seller aktif untuk 7/30/90 hari WIB. GMV hanya pesanan lunas yang tidak batal, tanpa ongkir. `/admin/umkm` menambah angka 30 hari dan kesiapan checkout per toko; `/admin/umkm/[id]` membuka produk dan jasa toko tanpa stok atau harga modal.
 Katalog toko berpemilik dikelola seller. Superadmin hanya bisa menonaktifkan item dengan alasan; item dikunci (`admin_lock`) sampai superadmin membuka kunci. Toko tanpa pemilik tetap dikelola superadmin penuh.
+Di daftar UMKM, kekurangan kesiapan checkout tampil satu per baris dengan label pendek (`READINESS_SHORT_LABELS`). Halaman detail memakai kalimat lengkap (`READINESS_LABELS`).
+
+**Ojek (superadmin)** — [app/(dashboard)/admin/marketplace/page.tsx](app/(dashboard)/admin/marketplace/page.tsx)
+Bagian atas berisi ringkasan klik chat. Di bawahnya ada tabel direktori. Tambah dan Edit lewat satu pop-up (nama, deskripsi, WhatsApp, jam dan hari operasional, tampil/sembunyi), dan Hapus lewat pop-up konfirmasi. Simpan dan hapus memanggil `refreshCatalog()`, jadi `/ojek` langsung berubah.
 
 **Katalog** — [components/marketplace/BuyerCatalog.tsx](components/marketplace/BuyerCatalog.tsx)
 Server mengambil semua produk/jasa/UMKM/kategori aktif, lalu filter dan urutan dikerjakan di browser. Kartu tampil 24 per langkah.
@@ -170,6 +175,7 @@ Meta per produk/jasa disimpan di field `seo`. Kalau kosong, dibuat dari nama + d
 4. **Kuota baca Firestore** pada paket gratis 50 ribu per hari per project, direset tengah malam waktu Pasifik (15.00 WIB pada November). Kalau habis, baca gagal dengan 429 dan tampil sebagai "Data Firebase belum dapat diproses." Jangan mengulang query penuh secara berkala. Daftar katalog di halaman publik memakai cache 15 menit; satu instance ramai baru melampaui kuota di sekitar ±500 dokumen aktif. Pemilik siap membayar baca tambahan, jadi paginasi query dikerjakan bila biayanya mulai terasa.
 5. **Kode yang tidak lagi dipakai:** `components/shared/{CatalogContainer,Navbar,MostFavoriteSection,RankRow,ProductCard,ServiceCard}.tsx` dan folder `UI Katalog v1/`. Nama package masih `temp-next`.
 6. **Ada dua panduan agent**, `agent.md` dan `app/agent.md`. Ubah keduanya bersamaan.
+7. **Simpan CSS sebagai UTF-8 tanpa BOM.** BOM di awal file CSS Module membuat aturan pertama di file itu tidak pernah cocok di browser. Ini pernah membuat jarak halaman UMKM dan Kategori hilang.
 
 Pekerjaan yang masih terbuka ada di [docs/execution-status.md](docs/execution-status.md).
 

@@ -235,3 +235,24 @@ Dijalankan di browser (`localhost:3000`) terhadap `palugada-nonprod` setelah Rul
 Tidak dicoba di browser: tampilan kunci di Toko Saya milik seller (kata sandi akun uji tidak dipakai) dan import dengan toko berpemilik (panel browser tidak bisa mengunggah berkas). Keduanya dicakup tes server dan rules.
 
 Data uji: jasa `serv-katering` diaktifkan kembali lewat Admin SDK setelah UAT dan tampil lagi di katalog. Dua entri audit di atas tertinggal.
+
+## Perapian tampilan panel dan pop-up Ojek, 1 Desember 2026
+
+Perubahan ini hanya menyangkut tampilan. Halaman Ojek dicek di browser (`localhost:3000`) terhadap `palugada-nonprod` dengan superadmin yang login sendiri. Halaman lain dicek di emulator dengan data demo.
+
+| Langkah | Hasil |
+|---|---|
+| Ojek: tabel direktori | Lulus: kolom Nama + deskripsi, Jam operasional, WhatsApp, Status, serta ikon Edit/Hapus; tombol + Tambah Ojek di kanan atas |
+| Ojek: pop-up Tambah | Lulus: form kosong dengan kursor di Nama, isi bisa di-scroll sementara Batal/Simpan tetap terlihat, Esc menutup |
+| Ojek: pop-up Edit | Lulus: judul Edit Ojek, isian terisi data kontak (jam 06:00–20:00 dan harinya) |
+| Ojek: konfirmasi Hapus | Lulus: pop-up dengan nama kontak dan tombol merah. Hanya Batal yang diklik, kontak tetap ada |
+| Ojek: ponsel (375 px) | Lulus: pop-up muat di layar |
+| Hover Tambah UMKM | Lulus: latar #05472B, teks putih |
+| Jarak `/admin/umkm`, Kategori, form Tambah/Edit UMKM, Import, Pengajuan, SEO, Ulasan, dashboard, login | Lulus: header, toolbar, dan isi berjarak; tombol berlatar dan bergaris |
+
+Tidak dicoba di browser:
+- Simpan dan hapus lewat pop-up Ojek, supaya data nonprod tidak berubah. Endpoint-nya sama dengan yang lulus UAT [Direktori Ojek](#direktori-ojek-1-desember-2026).
+- Daftar kesiapan checkout per poin dengan data: emulator tidak memuat toko untuk akun uji sementara.
+- Tombol utama di `/toko`, karena butuh login seller.
+
+Silakan cek ketiganya sekilas saat UAT berikutnya.

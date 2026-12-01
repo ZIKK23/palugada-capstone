@@ -1,5 +1,7 @@
 'use client';
 
+import { Circle, TrendingDown, TrendingUp } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useEffect, useState } from 'react';
 import { subscribeAnalytics } from '@/lib/firestore/analytics';
 import type { DashboardStats, EventType } from '@/lib/firestore/analytics';
@@ -221,7 +223,7 @@ function StatCard({ label, value, delta, dir, loading }: {
       </div>
       {delta && (
         <div className={`${styles.scDelta} ${dir === 'up' ? styles.deltaUp : styles.deltaDown}`}>
-          {dir === 'up' ? '▲' : '▼'} {delta}
+          {dir === 'up' ? <Icon icon={TrendingUp} size={13} /> : <Icon icon={TrendingDown} size={13} />} {delta}
         </div>
       )}
     </div>
@@ -627,7 +629,7 @@ export default function AdminDashboardPage() {
           <div>
             <h4 className={styles.tableTitle}>Aktivitas Pengunjung Terkini</h4>
           </div>
-          <span className={styles.liveChip}>● Live</span>
+          <span className={styles.liveChip}><Icon icon={Circle} size={8} fill /> Live</span>
         </div>
         <div className={styles.tableScroll}>
           <table className={styles.table}>

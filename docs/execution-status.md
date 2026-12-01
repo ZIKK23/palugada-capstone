@@ -6,6 +6,15 @@
 - **Ojek di superadmin:** halaman `/admin/marketplace` kini khusus Ojek. Jam operasional dipilih lewat pemilih jam dan hari, klik "Chat pengemudi" dicatat sebagai `OJEK_CHAT_CLICK` (ID pengemudi saja, tanpa nomor), dan ringkasan menampilkan klik, pengunjung, pengemudi tampil/tersembunyi, tren harian, dan pengemudi teratas. Metrik marketplace yang tidak dipakai dibuang. Simpan dan hapus Ojek kini memanggil `refreshCatalog()`. Ada indeks baru `analytics_events` (`event_type` + `createdAt`). Direktori Ojek lulus UAT nonprod.
 - Superadmin mendapat tautan Panel admin di navbar pembeli.
 - **Monitoring transaksi dan detail UMKM** ([rencana](plans/admin-transaksi-umkm-detail.md), Fase 1–6 di `main`): `/admin` menampilkan pesanan, GMV, batal/kedaluwarsa, dan seller aktif 7/30/90 hari. `/admin/umkm` mendapat kolom transaksi, kesiapan checkout, dan jumlah katalog aktif. Halaman baru `/admin/umkm/[id]` dengan tab Produk dan Jasa. Katalog toko berpemilik kini dikelola seller: Rules menolak tulisan superadmin kecuali `seo`, dan superadmin hanya bisa menonaktifkan dengan alasan (`admin_lock`) lalu membuka kunci. Menu Produk dan Jasa di sidebar dihapus. Rules baru aktif di nonprod dan lulus UAT nonprod ([hasil](uat-nonprod.md#monitoring-transaksi-dan-detail-umkm-1-desember-2026)); di prod harus ikut rilis bersama aplikasi.
+- **Perapian tampilan panel** (hanya tampilan, tanpa perubahan server atau Rules):
+  - Emoji diganti ikon `lucide-react` lewat `components/shared/Icon.tsx`.
+  - Tombol utama jadi hijau tua (#05472B, hover #013020).
+  - Reset tombol tema memakai `:where()` supaya gaya tombol CSS Module tidak hilang.
+  - BOM di `umkm.module.css` dan `kategori.module.css` dibuang, sehingga jarak halaman kembali.
+  - Tabel UMKM lebih lega, dan kesiapan checkout tampil per poin.
+  - Halaman Ojek admin memakai tabel dengan pop-up Tambah/Edit dan konfirmasi Hapus.
+
+  Dicek di browser ([catatan](uat-nonprod.md#perapian-tampilan-panel-dan-pop-up-ojek-1-desember-2026)).
 
 ## 29 November 2026
 

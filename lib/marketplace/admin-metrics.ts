@@ -79,6 +79,16 @@ export const READINESS_LABELS: Record<ReadinessGap, string> = {
   toko_nonaktif: 'Toko nonaktif',
 };
 
+/** Label ringkas untuk sel tabel daftar UMKM; halaman detail tetap memakai READINESS_LABELS. */
+export const READINESS_SHORT_LABELS: Record<ReadinessGap, string> = {
+  pemilik: 'Belum ada pemilik',
+  pembayaran: 'Metode bayar belum aktif',
+  qris: 'Gambar QRIS belum diunggah',
+  pemenuhan: 'Pilihan pengambilan belum valid',
+  produk: 'Belum ada produk aktif',
+  toko_nonaktif: 'Toko nonaktif',
+};
+
 export interface ReadinessShop extends ShopOptionData {
   owner_uid?: unknown;
   is_active?: unknown;

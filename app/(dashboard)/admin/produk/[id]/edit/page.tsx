@@ -1,5 +1,7 @@
 'use client';
 
+import { ArrowLeft, Check, CircleCheck, Download, Lock, RefreshCw, SearchX, TriangleAlert } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useState, useEffect, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { getBisnisById } from '@/lib/firestore/bisnis';
@@ -185,10 +187,10 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
   if (ownedShopId) {
     return (
       <div className={styles.notFound}>
-        <div className={styles.notFoundIcon}>🔒</div>
+        <div className={styles.notFoundIcon}><Icon icon={Lock} size={40} /></div>
         <p className={styles.notFoundTitle}>Produk ini milik toko berpemilik dan dikelola seller.</p>
         <button className={styles.btnSecondary} onClick={() => router.push(`/admin/umkm/${encodeURIComponent(ownedShopId)}`)}>
-          ← Kembali ke detail toko
+          <Icon icon={ArrowLeft} /> Kembali ke detail toko
         </button>
       </div>
     );
@@ -197,10 +199,10 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
   if (notFound) {
     return (
       <div className={styles.notFound}>
-        <div className={styles.notFoundIcon}>🔍</div>
+        <div className={styles.notFoundIcon}><Icon icon={SearchX} size={40} /></div>
         <p className={styles.notFoundTitle}>Produk tidak ditemukan</p>
         <button className={styles.btnSecondary} onClick={() => router.push('/admin/umkm')}>
-          ← Kembali
+          <Icon icon={ArrowLeft} /> Kembali
         </button>
       </div>
     );
@@ -227,12 +229,12 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
             Batal
           </button>
           <button id="btn-simpan-perubahan" type="submit" className={styles.btnPrimary} disabled={busy}>
-            {processing ? 'Memproses gambar...' : submitting ? 'Menyimpan...' : '✓ Simpan'}
+            {processing ? 'Memproses gambar...' : submitting ? 'Menyimpan...' : <><Icon icon={Check} /> Simpan</>}
           </button>
         </div>
       </div>
 
-      {errors.global && <div className={styles.errorBanner}>⚠️ {errors.global}</div>}
+      {errors.global && <div className={styles.errorBanner}><Icon icon={TriangleAlert} /> {errors.global}</div>}
 
       {/* Body grid */}
       <div className={styles.editGrid}>
@@ -404,7 +406,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
               ) : (
                 /* State: belum ada foto */
                 <div className={styles.thumbZoneContent}>
-                  <span className={styles.thumbZoneIcon}>🔄</span>
+                  <span className={styles.thumbZoneIcon}><Icon icon={RefreshCw} size={22} /></span>
                   <span className={styles.thumbZoneText}>Klik untuk ganti thumbnail</span>
                   <span className={styles.thumbZoneSub}>JPG · PNG · WebP</span>
                 </div>
@@ -414,7 +416,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
             {/* Error gambar */}
             {errors.thumb && (
               <div className={styles.errorBanner} style={{ marginTop: 8, fontSize: 12 }}>
-                ⚠️ {errors.thumb}
+                <Icon icon={TriangleAlert} /> {errors.thumb}
               </div>
             )}
 
@@ -429,7 +431,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
                 background: 'var(--surface-subtle, #f5f5f5)',
                 borderRadius: 6,
               }}>
-                ✅ Foto terkompresi: <strong>~{thumbSizeKB} KB</strong> (WebP 800px, 60%)
+                <Icon icon={CircleCheck} size={14} /> Foto terkompresi: <strong>~{thumbSizeKB} KB</strong> (WebP 800px, 60%)
               </div>
             )}
 
@@ -467,7 +469,7 @@ export default function EditProdukPage({ params }: { params: Promise<{ id: strin
                     onClick={() => downloadBase64AsWebP(thumbBase64, form.slug || id)}
                     disabled={busy}
                   >
-                    ⬇ Download
+                    <Icon icon={Download} size={14} /> Download
                   </button>
                 )}
               </div>

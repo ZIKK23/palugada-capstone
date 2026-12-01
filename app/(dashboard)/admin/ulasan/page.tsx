@@ -1,12 +1,13 @@
 'use client';
 
+import Icon from '@/components/shared/Icon';
 import { useEffect, useState } from 'react';
 import { getAllReviews } from '@/lib/firestore/reviews';
 import { adminMarketplaceRequest } from '@/lib/marketplace/client';
 import { getProdukById } from '@/lib/firestore/produk';
 import { getJasaById } from '@/lib/firestore/jasa';
 import type { ReviewItem } from '@/lib/firestore/types';
-import { Search, Star, Trash2, MessageSquare, ExternalLink } from 'lucide-react';
+import { Search, Star, Trash2, MessageSquare, ExternalLink, Package, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import styles from './ulasan.module.css';
 
@@ -198,11 +199,11 @@ export default function AdminUlasanPage() {
           onChange={(e) => setFilterRating(e.target.value)}
         >
           <option value="">Semua Rating</option>
-          <option value="5">⭐ 5 Bintang</option>
-          <option value="4">⭐ 4 Bintang</option>
-          <option value="3">⭐ 3 Bintang</option>
-          <option value="2">⭐ 2 Bintang</option>
-          <option value="1">⭐ 1 Bintang</option>
+          <option value="5">5 Bintang</option>
+          <option value="4">4 Bintang</option>
+          <option value="3">3 Bintang</option>
+          <option value="2">2 Bintang</option>
+          <option value="1">1 Bintang</option>
         </select>
         <span className={styles.count}>{filtered.length} ulasan</span>
       </div>
@@ -262,7 +263,7 @@ export default function AdminUlasanPage() {
                   <td>
                     <div className={styles.itemCell}>
                       <span className={`${styles.badge} ${rev.item_type === 'product' ? styles.badgeProduct : styles.badgeService}`}>
-                        {rev.item_type === 'product' ? '📦' : '🔧'}
+                        {rev.item_type === 'product' ? <Icon icon={Package} size={14} /> : <Icon icon={Wrench} size={14} />}
                       </span>
                       <div>
                         <div className={styles.itemName}>{rev.item_name}</div>

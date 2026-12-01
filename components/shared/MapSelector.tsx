@@ -1,5 +1,7 @@
 'use client';
 
+import { MapPin, Search } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useEffect, useRef, useState } from 'react';
 
 interface MapSelectorProps {
@@ -203,7 +205,7 @@ export default function MapSelector({ latitude, longitude, onChange }: MapSelect
             transition: 'opacity 0.15s',
           }}
         >
-          {searching ? 'Mencari...' : '🔍 Cari'}
+          {searching ? 'Mencari...' : <><Icon icon={Search} size={14} /> Cari</>}
         </button>
       </div>
 
@@ -220,7 +222,7 @@ export default function MapSelector({ latitude, longitude, onChange }: MapSelect
         }}
       />
       <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-        📍 Seret penanda (marker) merah, cari lokasi di atas, atau klik peta langsung untuk geotagging.
+        <Icon icon={MapPin} size={14} /> Seret penanda (marker) merah, cari lokasi di atas, atau klik peta langsung untuk geotagging.
       </span>
     </div>
   );

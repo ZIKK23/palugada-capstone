@@ -1,5 +1,7 @@
 'use client';
 
+import { Building2, Check, CircleCheck, TriangleAlert } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBisnis } from '@/lib/firestore/bisnis';
@@ -149,12 +151,12 @@ export default function TambahUmkmPage() {
             className={styles.btnPrimary}
             disabled={busy}
           >
-            {processing ? 'Memproses...' : submitting ? 'Menyimpan...' : '✓ Simpan'}
+            {processing ? 'Memproses...' : submitting ? 'Menyimpan...' : <><Icon icon={Check} /> Simpan</>}
           </button>
         </div>
       </div>
 
-      {errors.global && <div className={styles.errorBanner}>⚠️ {errors.global}</div>}
+      {errors.global && <div className={styles.errorBanner}><Icon icon={TriangleAlert} /> {errors.global}</div>}
 
       {/* Body grid */}
       <div className={styles.editGrid}>
@@ -388,7 +390,7 @@ export default function TambahUmkmPage() {
                 <img className={styles.thumbPreviewImg} src={logoPreview} alt="Logo" />
               ) : (
                 <div className={styles.thumbZoneContent}>
-                  <span className={styles.thumbZoneIcon}>🏢</span>
+                  <span className={styles.thumbZoneIcon}><Icon icon={Building2} size={22} /></span>
                   <span className={styles.thumbZoneText}>Pilih Logo Usaha</span>
                   <span className={styles.thumbZoneSub}>JPG · PNG · WebP (opsional)</span>
                 </div>
@@ -398,7 +400,7 @@ export default function TambahUmkmPage() {
             {/* Error gambar */}
             {errors.logo && (
               <div className={styles.errorBanner} style={{ marginTop: 8, fontSize: 12 }}>
-                ⚠️ {errors.logo}
+                <Icon icon={TriangleAlert} /> {errors.logo}
               </div>
             )}
 
@@ -413,7 +415,7 @@ export default function TambahUmkmPage() {
                 background: 'var(--surface-subtle, #f5f5f5)',
                 borderRadius: 6,
               }}>
-                ✅ Logo terkompresi: <strong>~{logoSizeKB} KB</strong> (WebP 800px, 60%)
+                <Icon icon={CircleCheck} size={14} /> Logo terkompresi: <strong>~{logoSizeKB} KB</strong> (WebP 800px, 60%)
               </div>
             )}
 

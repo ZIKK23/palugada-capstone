@@ -1,5 +1,7 @@
 'use client';
 
+import { Check, SearchX, TriangleAlert, ArrowLeft } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { getKategoriById, updateKategori } from '@/lib/firestore/kategori';
@@ -101,10 +103,10 @@ export default function EditKategoriPage({ params }: { params: Promise<{ id: str
   if (notFound) {
     return (
       <div className={styles.notFound}>
-        <div className={styles.notFoundIcon}>🔍</div>
+        <div className={styles.notFoundIcon}><Icon icon={SearchX} size={40} /></div>
         <p className={styles.notFoundTitle}>Kategori tidak ditemukan</p>
         <button className={styles.btnSecondary} onClick={() => router.push('/admin/kategori')}>
-          ← Kembali
+          <Icon icon={ArrowLeft} /> Kembali
         </button>
       </div>
     );
@@ -141,12 +143,12 @@ export default function EditKategoriPage({ params }: { params: Promise<{ id: str
             className={styles.btnPrimary}
             disabled={submitting}
           >
-            {submitting ? 'Menyimpan...' : '✓ Simpan'}
+            {submitting ? 'Menyimpan...' : <><Icon icon={Check} /> Simpan</>}
           </button>
         </div>
       </div>
 
-      {errors.global && <div className={styles.errorBanner}>⚠️ {errors.global}</div>}
+      {errors.global && <div className={styles.errorBanner}><Icon icon={TriangleAlert} /> {errors.global}</div>}
 
       {/* Body grid */}
       <div className={styles.editGrid}>

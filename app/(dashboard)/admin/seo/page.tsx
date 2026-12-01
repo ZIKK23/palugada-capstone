@@ -1,5 +1,7 @@
 ﻿'use client';
 
+import { Check, CircleCheck, Package, Pencil, Sparkles, TriangleAlert, Wrench, X } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { useEffect, useState, useCallback } from 'react';
 import { getAllProduk } from '@/lib/firestore/produk';
 import { getAllJasa } from '@/lib/firestore/jasa';
@@ -22,9 +24,9 @@ interface RowItem {
 
 function StatusChip({ seo }: { seo: SeoMeta | null }) {
   if (seo?.title && seo?.description) {
-    return <span className={`${styles.chip} ${styles.chipGood}`}>✅ Lengkap</span>;
+    return <span className={`${styles.chip} ${styles.chipGood}`}><Icon icon={CircleCheck} size={13} /> Lengkap</span>;
   }
-  return <span className={`${styles.chip} ${styles.chipWarn}`}>⚠️ Belum diisi</span>;
+  return <span className={`${styles.chip} ${styles.chipWarn}`}><Icon icon={TriangleAlert} size={13} /> Belum diisi</span>;
 }
 
 function CharCounter({ value, max }: { value: string; max: number }) {
@@ -103,11 +105,11 @@ function SeoDrawer({
             <h3 className={styles.drawerTitle}>SEO Editor</h3>
             <p className={styles.drawerSub}>{item.name}</p>
           </div>
-          <button className={styles.closeBtn} onClick={onClose}>✕</button>
+          <button className={styles.closeBtn} onClick={onClose} aria-label="Tutup"><Icon icon={X} size={18} /></button>
         </div>
 
         <button className={styles.btnGenerate} onClick={handleAutoGenerate}>
-          ✨ Auto-generate dari data Firestore
+          <Icon icon={Sparkles} /> Auto-generate dari data Firestore
         </button>
 
         <div className={styles.formGroup}>
@@ -205,7 +207,7 @@ function SeoDrawer({
             onClick={handleSave}
             disabled={saving}
           >
-            {saving ? 'Menyimpan...' : saved ? '✓ Tersimpan' : 'Simpan'}
+            {saving ? 'Menyimpan...' : saved ? <><Icon icon={Check} /> Tersimpan</> : 'Simpan'}
           </button>
         </div>
       </div>
@@ -302,8 +304,8 @@ export default function AdminSeoPage() {
 
       <div className={styles.toolBar}>
         <div className={styles.tabs}>
-          <button className={`${styles.tab} ${tab === 'produk' ? styles.tabActive : ''}`} onClick={() => setTab('produk')}>📦 Produk</button>
-          <button className={`${styles.tab} ${tab === 'jasa' ? styles.tabActive : ''}`} onClick={() => setTab('jasa')}>🔧 Jasa</button>
+          <button className={`${styles.tab} ${tab === 'produk' ? styles.tabActive : ''}`} onClick={() => setTab('produk')}><Icon icon={Package} /> Produk</button>
+          <button className={`${styles.tab} ${tab === 'jasa' ? styles.tabActive : ''}`} onClick={() => setTab('jasa')}><Icon icon={Wrench} /> Jasa</button>
         </div>
         <input
           className={styles.search}
@@ -353,7 +355,7 @@ export default function AdminSeoPage() {
                       className={styles.btnEdit}
                       onClick={() => setEditing({ ...item, seo: item.seo ?? null })}
                     >
-                      {item.seo ? '✏️ Edit' : '✨ Generate'}
+                      {item.seo ? <><Icon icon={Pencil} size={14} /> Edit</> : <><Icon icon={Sparkles} size={14} /> Generate</>}
                     </button>
                   </td>
                 </tr>

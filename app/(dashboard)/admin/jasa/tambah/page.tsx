@@ -1,5 +1,7 @@
 'use client';
 
+import { ArrowLeft, Check, CircleCheck, ImageIcon, TriangleAlert } from 'lucide-react';
+import Icon from '@/components/shared/Icon';
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createJasa } from '@/lib/firestore/jasa';
@@ -43,11 +45,11 @@ function OwnedShopNotice() {
   return (
     <div className={styles.page}>
       <div className={styles.errorBanner}>
-        ⚠️ Toko ini sudah punya pemilik atau tidak ditemukan. Jasa toko berpemilik dikelola seller.
+        <Icon icon={TriangleAlert} /> Toko ini sudah punya pemilik atau tidak ditemukan. Jasa toko berpemilik dikelola seller.
       </div>
       <div>
         <button type="button" className={styles.btnSecondary} onClick={() => router.push('/admin/umkm')}>
-          ← Kembali ke daftar UMKM
+          <Icon icon={ArrowLeft} /> Kembali ke daftar UMKM
         </button>
       </div>
     </div>
@@ -219,12 +221,12 @@ function TambahJasaForm() {
             className={styles.btnPrimary}
             disabled={busy}
           >
-            {processing ? 'Memproses...' : submitting ? 'Menyimpan...' : '✓ Simpan'}
+            {processing ? 'Memproses...' : submitting ? 'Menyimpan...' : <><Icon icon={Check} /> Simpan</>}
           </button>
         </div>
       </div>
 
-      {errors.global && <div className={styles.errorBanner}>⚠️ {errors.global}</div>}
+      {errors.global && <div className={styles.errorBanner}><Icon icon={TriangleAlert} /> {errors.global}</div>}
 
       {/* Body grid */}
       <div className={styles.editGrid}>
@@ -526,7 +528,7 @@ function TambahJasaForm() {
                 <img className={styles.thumbPreviewImg} src={thumbPreview} alt="Thumbnail" />
               ) : (
                 <div className={styles.thumbZoneContent}>
-                  <span className={styles.thumbZoneIcon}>🖼️</span>
+                  <span className={styles.thumbZoneIcon}><Icon icon={ImageIcon} size={22} /></span>
                   <span className={styles.thumbZoneText}>Tarik foto utama</span>
                   <span className={styles.thumbZoneSub}>JPG · PNG · WebP (opsional)</span>
                 </div>
@@ -536,7 +538,7 @@ function TambahJasaForm() {
             {/* Error gambar */}
             {errors.thumb && (
               <div className={styles.errorBanner} style={{ marginTop: 8, fontSize: 12 }}>
-                ⚠️ {errors.thumb}
+                <Icon icon={TriangleAlert} /> {errors.thumb}
               </div>
             )}
 
@@ -551,7 +553,7 @@ function TambahJasaForm() {
                 background: 'var(--surface-subtle, #f5f5f5)',
                 borderRadius: 6,
               }}>
-                ✅ Foto terkompresi: <strong>~{thumbSizeKB} KB</strong> (WebP 800px, 60%)
+                <Icon icon={CircleCheck} size={14} /> Foto terkompresi: <strong>~{thumbSizeKB} KB</strong> (WebP 800px, 60%)
               </div>
             )}
 

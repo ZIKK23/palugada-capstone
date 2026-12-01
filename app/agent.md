@@ -41,6 +41,9 @@
 | `--black`      | `#000000` | Black        | Teks utama, kontras tinggi        |
 | `--white`      | `#FFFFFF` | White        | Background, surface, teks terang  |
 
+> **Tombol di panel (`/admin`, `/toko`):** tombol utama memakai `--primary` dengan teks putih, dan `--dark` saat disorot. `--accent-y` tidak dipakai sebagai latar tombol, hanya untuk aksen kecil seperti titik logo, loading, dan badge (keputusan pemilik, 1 Desember 2026).
+> **Ikon:** jangan pakai emoji di tampilan. Pakai `lucide-react` lewat `components/shared/Icon.tsx` (`<Icon icon={Pencil} />`). Emoji ikon kategori dikecualikan karena itu data.
+
 > ⚠️ **DILARANG** menggunakan warna lain di luar tabel di atas tanpa persetujuan user.  
 > Jangan mengambil warna dari prototype lama (`cream`, `clay`, `ochre`, `ink`, `palm`).  
 > Semua CSS variable harus mengacu pada token di atas.
@@ -116,6 +119,8 @@ body, p, span, input, button {
 > **Batas perubahan (25 November 2026):** tampilan dan fungsi `/admin` dibekukan. Tampilan `/toko` mengikuti panel admin atas permintaan pemilik; fungsinya tetap. Kerangka sidebar toko memakai `admin/admin.module.css`, isi halaman memakai `toko/toko.module.css`. Pesanan seller ada di `toko/penjualan/SellerOrders.tsx`, pesanan pembeli di `BuyerOrders.tsx`, label status bersama di `lib/marketplace/order-labels.ts`.
 >
 > **Pengecualian 1 Desember 2026:** pembekuan dibuka sekali untuk monitoring transaksi di `/admin`, kolom baru dan detail toko `/admin/umkm/[id]`, serta pemangkasan menu Produk dan Jasa ([rencana](../docs/plans/admin-transaksi-umkm-detail.md)). Setelah pekerjaan itu pembekuan berlaku lagi. Katalog toko berpemilik dikelola seller; superadmin hanya menonaktifkan dengan alasan (`admin_lock`).
+>
+> **Perapian tampilan 1 Desember 2026 (atas permintaan pemilik, hanya tampilan):** emoji diganti ikon, tombol utama hijau tua, jarak dan tabel `/admin/umkm` dirapikan, kesiapan checkout ditampilkan per poin, dan tambah/edit/hapus Ojek dipindah ke pop-up. Reset `a`/`button` di `theme-dashboard.css` memakai `:where()`, jadi jangan menulis ulang reset elemen tanpa `:where()`. Kelas CSS Module akan kalah. Simpan CSS tanpa BOM.
 
 ---
 
