@@ -1,15 +1,20 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { subscribeAnalytics } from '@/lib/firestore/analytics';
 import type { DashboardStats, EventType } from '@/lib/firestore/analytics';
 import { getAllProduk } from '@/lib/firestore/produk';
 import { getAllJasa } from '@/lib/firestore/jasa';
 import { getAllBisnis } from '@/lib/firestore/bisnis';
+import { getPlatformMetrics, type MetricRange, type PlatformMetrics } from '@/lib/account/admin-shops';
+import { money } from '@/lib/marketplace/contracts';
+import TrendChart, { type TrendSeries } from './TrendChart';
 import styles from './dashboard.module.css';
 
 /* ============================================================
-   Admin Dashboard — terhubung ke Firestore koleksi `analytics_events`
+   Admin Dashboard
+   Transaksi  → GET /api/admin/monitoring (pesanan, GMV, batal, seller aktif)
+   Minat pengunjung → koleksi `analytics_events`
    PBI-18: Awareness Tracking   → totalSessions
    PBI-19: Analytics Top Access → topProducts, topBusinesses
    PBI-20: Channel Analytics    → eventTypeCounts
@@ -36,283 +41,6 @@ const EVENT_COLORS: Record<EventType, string> = {
   BUSINESS_VIEW:     'muted',
   PAGE_VIEW:         'muted',
 };
-
-/* ---- FakeChart (SVG) — tetap statis untuk tren visual ---- */
-function RealChart({ stats }: { stats: { date: string; sessions: number; clicks: number }[] }) {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  if (!stats || stats.length === 0) {
-    return <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>Belum ada data</div>;
-  }
-
-  // Dimensions of the SVG canvas
-  const paddingX = 40;
-  const paddingY = 20;
-  const width = 500;
-  const height = 220;
-  const chartW = width - paddingX * 2;
-  const chartH = height - paddingY * 2;
-
-  const dataA = stats.map(d => d.sessions);
-  const dataB = stats.map(d => d.clicks);
-
-  // Maximum value for scaling (min 1 to avoid divide-by-zero)
-  const maxVal = Math.max(...dataA, ...dataB, 1);
-  const roundedMax = Math.ceil(maxVal / 5) * 5 || 5;
-
-  // Coordinates helper
-  const getCoords = (val: number, index: number) => {
-    const x = paddingX + (index / (stats.length - 1)) * chartW;
-    const y = paddingY + chartH - (val / roundedMax) * chartH;
-    return { x, y };
-  };
-
-  // Build SVG Paths
-  const pointsA = dataA.map((v, i) => getCoords(v, i));
-  const pointsB = dataB.map((v, i) => getCoords(v, i));
-
-  const pathA = pointsA.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-  const pathB = pointsB.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-
-  const areaA = `${pathA} L ${pointsA[pointsA.length - 1].x} ${paddingY + chartH} L ${pointsA[0].x} ${paddingY + chartH} Z`;
-  const areaB = `${pathB} L ${pointsB[pointsB.length - 1].x} ${paddingY + chartH} L ${pointsB[0].x} ${paddingY + chartH} Z`;
-
-  // X Axis Label filtering: show ~5 labels nicely spaced
-  const labelInterval = Math.max(1, Math.floor(stats.length / 5));
-  const labelsX = stats.map((d, i) => {
-    if (i % labelInterval === 0 || i === stats.length - 1) {
-      let displayDate = d.date;
-      if (d.date.includes('-')) {
-        const parts = d.date.split('-');
-        if (parts.length === 3) {
-          const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-          const day = parseInt(parts[2], 10);
-          const month = monthNames[parseInt(parts[1], 10) - 1];
-          displayDate = `${day} ${month}`;
-        }
-      }
-      return { label: displayDate, x: getCoords(0, i).x };
-    }
-    return null;
-  }).filter(Boolean) as { label: string; x: number }[];
-
-  // Y Axis Grid lines
-  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((p) => {
-    const val = p * roundedMax;
-    const y = paddingY + chartH - p * chartH;
-    return { val: Math.round(val), y };
-  });
-
-  // Mouse Move listener to detect hovered item
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement, MouseEvent>) => {
-    if (!containerRef.current) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    
-    const scaleX = width / rect.width;
-    const svgX = clickX * scaleX;
-    
-    let closestIndex = 0;
-    let minDiff = Infinity;
-    
-    for (let i = 0; i < stats.length; i++) {
-      const pX = paddingX + (i / (stats.length - 1)) * chartW;
-      const diff = Math.abs(pX - svgX);
-      if (diff < minDiff) {
-        minDiff = diff;
-        closestIndex = i;
-      }
-    }
-    
-    setHoveredIndex(closestIndex);
-    
-    const containerRect = containerRef.current.getBoundingClientRect();
-    const tooltipX = e.clientX - containerRect.left;
-    const tooltipY = e.clientY - containerRect.top - 85;
-    setTooltipPos({ x: tooltipX, y: tooltipY });
-  };
-
-  const activePoint = hoveredIndex !== null ? stats[hoveredIndex] : null;
-
-  // Formatter for tooltip date display
-  const getTooltipDateLabel = (dateStr: string) => {
-    if (dateStr.includes('-')) {
-      const parts = dateStr.split('-');
-      if (parts.length === 3) {
-        const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        const day = parseInt(parts[2], 10);
-        const month = monthNames[parseInt(parts[1], 10) - 1];
-        return `${day} ${month} ${parts[0]}`;
-      }
-    }
-    return dateStr;
-  };
-
-  return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%', padding: '10px 0' }}>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        style={{ width: '100%', height: 'auto', overflow: 'visible' }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => setHoveredIndex(null)}
-      >
-        <defs>
-          <linearGradient id="realGa" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#05472B" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="#05472B" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="realGb" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#00C0A3" stopOpacity="0.20" />
-            <stop offset="100%" stopColor="#00C0A3" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        {/* Grid lines */}
-        {gridLines.map((line, idx) => (
-          <g key={idx}>
-            <line
-              x1={paddingX}
-              y1={line.y}
-              x2={width - paddingX}
-              y2={line.y}
-              stroke="var(--border)"
-              strokeWidth="0.8"
-              strokeDasharray={idx === 0 ? 'none' : '4 4'}
-            />
-            <text
-              x={paddingX - 10}
-              y={line.y + 4}
-              textAnchor="end"
-              style={{ fontSize: 9, fill: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}
-            >
-              {line.val}
-            </text>
-          </g>
-        ))}
-
-        {/* Areas */}
-        <path d={areaA} fill="url(#realGa)" style={{ transition: 'd 0.3s ease' }} />
-        <path d={areaB} fill="url(#realGb)" style={{ transition: 'd 0.3s ease' }} />
-
-        {/* Lines */}
-        <path
-          d={pathA}
-          fill="none"
-          stroke="#05472B"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{ transition: 'd 0.3s ease' }}
-        />
-        <path
-          d={pathB}
-          fill="none"
-          stroke="#00C0A3"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          style={{ transition: 'd 0.3s ease' }}
-        />
-
-        {/* X Axis Labels */}
-        {labelsX.map((lbl, idx) => (
-          <text
-            key={idx}
-            x={lbl.x}
-            y={height - 2}
-            textAnchor="middle"
-            style={{ fontSize: 9.5, fill: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}
-          >
-            {lbl.label}
-          </text>
-        ))}
-
-        {/* Hover Vertical Line indicator */}
-        {hoveredIndex !== null && (
-          <line
-            x1={paddingX + (hoveredIndex / (stats.length - 1)) * chartW}
-            y1={paddingY}
-            x2={paddingX + (hoveredIndex / (stats.length - 1)) * chartW}
-            y2={paddingY + chartH}
-            stroke="var(--border-strong)"
-            strokeWidth="1.2"
-            strokeDasharray="2 2"
-          />
-        )}
-
-        {/* Hover Points dots */}
-        {hoveredIndex !== null && (
-          <>
-            <circle
-              cx={pointsA[hoveredIndex].x}
-              cy={pointsA[hoveredIndex].y}
-              r="5"
-              fill="#05472B"
-              stroke="#fff"
-              strokeWidth="2"
-              style={{ filter: 'drop-shadow(0px 2px 4px rgba(0,0,0,0.15))' }}
-            />
-            <circle
-              cx={pointsB[hoveredIndex].x}
-              cy={pointsB[hoveredIndex].y}
-              r="5"
-              fill="#00C0A3"
-              stroke="#fff"
-              strokeWidth="2"
-              style={{ filter: 'drop-shadow(0px 2px 4px rgba(0,0,0,0.15))' }}
-            />
-          </>
-        )}
-      </svg>
-
-      {/* Floating Interactive Tooltip */}
-      {hoveredIndex !== null && activePoint && (
-        <div
-          style={{
-            position: 'absolute',
-            left: `${tooltipPos.x}px`,
-            top: `${tooltipPos.y}px`,
-            transform: 'translateX(-50%)',
-            background: 'rgba(255, 255, 255, 0.96)',
-            border: '1.5px solid var(--border-strong)',
-            borderRadius: 'var(--radius-md)',
-            boxShadow: 'var(--shadow-md)',
-            padding: '8px 12px',
-            fontSize: '11.5px',
-            pointerEvents: 'none',
-            zIndex: 1000,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '4px',
-            minWidth: '130px',
-            transition: 'left 0.08s ease, top 0.08s ease',
-            backdropFilter: 'blur(4px)',
-          }}
-        >
-          <div style={{ fontWeight: 700, color: 'var(--text-primary)', borderBottom: '1px solid var(--border)', paddingBottom: '3px', marginBottom: '2px' }}>
-            {getTooltipDateLabel(activePoint.date)}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-secondary)' }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#05472B', display: 'inline-block' }} />
-              Pengunjung:
-            </span>
-            <strong style={{ color: 'var(--text-primary)' }}>{activePoint.sessions}</strong>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-secondary)' }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#00C0A3', display: 'inline-block' }} />
-              Klik Item:
-            </span>
-            <strong style={{ color: 'var(--text-primary)' }}>{activePoint.clicks}</strong>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function UMKMPieChart({ data }: { data: { name: string; count: number }[] }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -500,6 +228,117 @@ function StatCard({ label, value, delta, dir, loading }: {
   );
 }
 
+const VISITOR_SERIES: TrendSeries[] = [
+  { key: 'sessions', label: 'Pengunjung', color: '#05472B' },
+  { key: 'clicks', label: 'Klik Item', color: '#00C0A3' },
+];
+const ORDER_SERIES: TrendSeries[] = [
+  { key: 'orders', label: 'Pesanan', color: '#05472B' },
+  { key: 'cancelled', label: 'Batal/kedaluwarsa', color: '#00C0A3' },
+];
+const GMV_SERIES: TrendSeries[] = [{ key: 'gmv', label: 'GMV', color: '#05472B' }];
+const RANGES: MetricRange[] = [7, 30, 90];
+
+/* ---- Transaksi: angka dari pesanan checkout ---- */
+function TransactionSection() {
+  const [range, setRange] = useState<MetricRange>(30);
+  const [chartMode, setChartMode] = useState<'orders' | 'gmv'>('orders');
+  // Hasil disimpan bersama rentangnya; selama rentang berbeda, kartu menampilkan status memuat.
+  const [result, setResult] = useState<{ range: MetricRange; metrics?: PlatformMetrics; error?: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getPlatformMetrics(range)
+      .then((metrics) => { if (active) setResult({ range, metrics }); })
+      .catch((err: Error) => { if (active) setResult({ range, error: err.message || 'Data transaksi belum dapat dimuat.' }); });
+    return () => { active = false; };
+  }, [range]);
+
+  const current = result?.range === range ? result : null;
+  const metrics = current?.metrics ?? null;
+  const error = current?.error ?? '';
+  const busy = !metrics;
+
+  return (
+    <section className={styles.section} aria-labelledby="section-transaksi">
+      <div className={styles.sectionHead}>
+        <div>
+          <h2 id="section-transaksi" className={styles.sectionTitle}>Transaksi</h2>
+          <p className={styles.sectionNote}>
+            Pesanan dari keranjang dan checkout. GMV adalah nilai produk pesanan lunas setelah diskon, tanpa ongkir dan pesanan batal.
+          </p>
+        </div>
+        <div className={styles.filterPills} role="group" aria-label="Rentang waktu transaksi">
+          {RANGES.map((days) => (
+            <button
+              key={days}
+              type="button"
+              aria-pressed={range === days}
+              className={`${styles.filterPill} ${range === days ? styles.filterPillActive : ''}`}
+              onClick={() => setRange(days)}
+            >
+              {days} hari
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error ? (
+        <p className={styles.errorBox} role="alert">{error}</p>
+      ) : (
+        <>
+          <div className={styles.statGrid}>
+            <StatCard label="Pesanan" value={metrics?.orders.toLocaleString('id-ID') ?? '—'} loading={busy} />
+            <StatCard label="GMV" value={metrics ? money(metrics.gmv) : '—'} loading={busy} />
+            <StatCard label="Batal / kedaluwarsa" value={metrics?.cancelled.toLocaleString('id-ID') ?? '—'} loading={busy} />
+            <StatCard label="Seller aktif" value={metrics?.activeSellers.toLocaleString('id-ID') ?? '—'} loading={busy} />
+          </div>
+
+          <div className={styles.card}>
+            <div className={styles.cardHead} style={{ flexWrap: 'wrap', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <h4 className={styles.cardTitle}>Tren Transaksi Harian</h4>
+                <div className={styles.filterPills} role="group" aria-label="Isi grafik transaksi">
+                  <button
+                    type="button"
+                    aria-pressed={chartMode === 'orders'}
+                    className={`${styles.filterPill} ${chartMode === 'orders' ? styles.filterPillActive : ''}`}
+                    onClick={() => setChartMode('orders')}
+                  >
+                    Pesanan
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={chartMode === 'gmv'}
+                    className={`${styles.filterPill} ${chartMode === 'gmv' ? styles.filterPillActive : ''}`}
+                    onClick={() => setChartMode('gmv')}
+                  >
+                    GMV
+                  </button>
+                </div>
+              </div>
+              <div className={styles.legend}>
+                {(chartMode === 'orders' ? ORDER_SERIES : GMV_SERIES).map((item) => (
+                  <span key={item.key} className={styles.legendItem}>
+                    <span className={styles.dot} style={{ background: item.color }} /> {item.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+            {busy ? (
+              <div className={styles.skeleton} style={{ height: 200, borderRadius: 8 }} />
+            ) : chartMode === 'orders' ? (
+              <TrendChart rows={metrics.trend} series={ORDER_SERIES} />
+            ) : (
+              <TrendChart rows={metrics.trend} series={GMV_SERIES} format={money} />
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /* ============================================================
    Main Page
    ============================================================ */
@@ -568,6 +407,18 @@ export default function AdminDashboardPage() {
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Monitoring Dashboard</h1>
+        </div>
+      </div>
+
+      <TransactionSection />
+
+      <section className={styles.section} aria-labelledby="section-minat">
+      <div className={styles.sectionHead}>
+        <div>
+          <h2 id="section-minat" className={styles.sectionTitle}>Minat pengunjung</h2>
+          <p className={styles.sectionNote}>
+            Kunjungan dan klik di katalog. Jasa dan Ojek masih dihubungi lewat WhatsApp, jadi klik WhatsApp tetap dihitung di sini.
+          </p>
         </div>
       </div>
 
@@ -641,7 +492,7 @@ export default function AdminDashboardPage() {
           {loading ? (
             <div className={styles.skeleton} style={{ height: 200, borderRadius: 8 }} />
           ) : (
-            <RealChart stats={timeRange === 'daily' ? (stats?.dailyStats ?? []) : (stats?.monthlyStats ?? [])} />
+            <TrendChart rows={timeRange === 'daily' ? (stats?.dailyStats ?? []) : (stats?.monthlyStats ?? [])} series={VISITOR_SERIES} />
           )}
         </div>
 
@@ -830,6 +681,7 @@ export default function AdminDashboardPage() {
           </table>
         </div>
       </div>
+      </section>
 
     </div>
   );

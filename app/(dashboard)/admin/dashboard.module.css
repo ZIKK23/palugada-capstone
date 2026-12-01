@@ -366,6 +366,11 @@
   color: var(--color-primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+/* `.theo-theme button` (theme-dashboard.css) lebih spesifik dari satu kelas dan mengosongkan background. */
+.filterPill.filterPillActive {
+  background: var(--surface);
+  color: var(--color-primary);
+}
 .badgeProduk {
   font-size: 9.5px;
   font-weight: 700;
@@ -497,6 +502,46 @@
   background: rgba(5,71,43,0.08);
   color: var(--color-primary);
   white-space: nowrap;
+}
+
+/* ---- Bagian: Transaksi / Minat pengunjung ---- */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.section + .section {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.sectionHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sectionTitle {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin: 0;
+}
+.sectionNote {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 640px;
+}
+.errorBox {
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(192, 57, 43, 0.3);
+  background: rgba(192, 57, 43, 0.06);
+  color: #c0392b;
+  font-size: 13px;
 }
 
 /* ============================
