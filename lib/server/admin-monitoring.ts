@@ -1,10 +1,10 @@
 import 'server-only';
 import { FieldValue } from 'firebase-admin/firestore';
-import { adminDb } from './admin';
+import { adminAuth, adminDb } from './admin';
 import { docId, MarketplaceError } from './marketplace';
 import type { Session } from './session';
 import { jakartaDayWindow } from '@/lib/marketplace/dates';
-import { addToTrend, checkoutReadiness, emptyTrend, orderGmv, type ReadinessGap } from '@/lib/marketplace/admin-metrics';
+import { addToTrend, checkoutReadiness, emptyTrend, isCancelled, orderGmv, shopCheckoutOptions, type ReadinessGap } from '@/lib/marketplace/admin-metrics';
 
 const MAX_ORDERS = 20_000;
 
@@ -162,3 +162,93 @@ export async function unlockCatalogItem(session: Session, businessId: unknown, i
     });
   });
 }
+
+// ============================================================
+// Detail satu toko untuk superadmin (Fase 5).
+// Field produk/jasa disalin satu per satu: stok, harga modal, dan subkoleksi
+// internal tidak pernah dibaca atau dikirim.
+// ============================================================
+
+const MAX_SHOP_ORDERS = 2_000;
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const count = (value: unknown) => (Number.isSafeInteger(value) && (value as number) > 0 ? (value as number) : 0);
+const price = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0);
+
+function lockOf(value: unknown): { reason: string; at: number | null } | null {
+  if (!value || typeof value !== 'object') return null;
+  const lock = value as Record<string, unknown>;
+  return { reason: text(lock.reason), at: typeof lock.at === 'number' ? lock.at : null };
+}
+
+export async function shopDetail(businessId: unknown) {
+  const id = docId(businessId);
+  const db = adminDb();
+  const shopDoc = await db.doc(`bisnis/${id}`).get();
+  if (!shopDoc.exists || shopDoc.get('deletedAt')) throw new MarketplaceError('Toko tidak ditemukan.', 404);
+  const shop = shopDoc.data()!;
+  const { start, end } = jakartaDayWindow(30, Date.now());
+  const [orders, products, services] = await Promise.all([
+    db.collection('orders').where('businessId', '==', id).where('createdAt', '>=', start).where('createdAt', '<', end)
+      .orderBy('createdAt', 'desc')
+      .select('subtotal', 'discount', 'paymentStatus', 'fulfillmentStatus', 'items')
+      .limit(MAX_SHOP_ORDERS + 1).get(),
+    db.collection('produk').where('business_id', '==', id)
+      .select('product_name', 'thumbnail_url', 'category_id', 'product_price', 'is_active', 'clickCount', 'admin_lock', 'deletedAt', 'stock_available').get(),
+    db.collection('jasa').where('business_id', '==', id)
+      .select('service_name', 'thumbnail_url', 'category_id', 'price_type', 'minimum_price', 'maximum_price', 'is_active', 'clickCount', 'admin_lock', 'deletedAt').get(),
+  ]);
+  if (orders.size > MAX_SHOP_ORDERS) throw new MarketplaceError('Pesanan toko terlalu banyak untuk dimuat.');
+
+  let gmv30 = 0;
+  let cancelled30 = 0;
+  const sold = new Map<string, number>();
+  for (const doc of orders.docs) {
+    const order = doc.data();
+    gmv30 += orderGmv(order);
+    if (isCancelled(order)) cancelled30++;
+    if (order.fulfillmentStatus !== 'selesai' || !Array.isArray(order.items)) continue;
+    for (const item of order.items) {
+      if (typeof item?.productId === 'string') sold.set(item.productId, (sold.get(item.productId) ?? 0) + count(item.quantity));
+    }
+  }
+
+  let stocked = false;
+  const productList = products.docs.filter(d => !d.get('deletedAt')).map(d => {
+    const p = d.data();
+    // Stok hanya dipakai untuk kesiapan checkout, tidak dikirim.
+    if (p.is_active === true && count(p.stock_available) > 0) stocked = true;
+    return {
+      id: d.id, name: text(p.product_name), thumbnail: text(p.thumbnail_url), categoryId: text(p.category_id),
+      price: price(p.product_price), isActive: p.is_active === true, clickCount: count(p.clickCount),
+      sold30: sold.get(d.id) ?? 0, adminLock: lockOf(p.admin_lock),
+    };
+  });
+  const serviceList = services.docs.filter(d => !d.get('deletedAt')).map(d => {
+    const s = d.data();
+    return {
+      id: d.id, name: text(s.service_name), thumbnail: text(s.thumbnail_url), categoryId: text(s.category_id),
+      priceType: text(s.price_type) || 'CONTACT_PROVIDER', minimumPrice: price(s.minimum_price), maximumPrice: price(s.maximum_price),
+      isActive: s.is_active === true, clickCount: count(s.clickCount), adminLock: lockOf(s.admin_lock),
+    };
+  });
+
+  const ownerUid = typeof shop.owner_uid === 'string' && shop.owner_uid ? shop.owner_uid : null;
+  // Email dari Auth, bukan users/{uid} yang bisa diubah pemilik akun.
+  const ownerEmail = ownerUid ? await adminAuth().getUser(ownerUid).then(u => u.email ?? null, () => null) : null;
+  const options = shopCheckoutOptions(shop);
+  return {
+    shop: {
+      id, name: text(shop.business_name), area: text(shop.area_name), isActive: shop.is_active === true,
+      owner: ownerUid ? { uid: ownerUid, email: ownerEmail } : null,
+      payment: { cash: shop.payment_cash === true, qris: shop.payment_qris === true, qrisImage: Boolean(text(shop.qris_image_url)) },
+      fulfillment: { pickup: shop.fulfillment_pickup === true, delivery: shop.fulfillment_delivery === true, deliveryFee: options.deliveryFee },
+      readiness: checkoutReadiness(shop, stocked),
+    },
+    stats: { start, end, orders30: orders.size, gmv30, cancelled30 },
+    products: productList,
+    services: serviceList,
+  };
+}
+
+export type ShopDetail = Awaited<ReturnType<typeof shopDetail>>;

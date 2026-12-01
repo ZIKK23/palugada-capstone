@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAllBisnis, deleteBisnis, updateBisnis } from '@/lib/firestore/bisnis';
 import type { Business } from '@/lib/firestore/types';
@@ -389,7 +390,11 @@ export default function AdminUmkmPage() {
                           </div>
                         )}
                         <div>
-                          <div className={styles.produkName}>{b.business_name}</div>
+                          <div className={styles.produkName}>
+                            {showArchived ? b.business_name : (
+                              <Link className={styles.nameLink} href={`/admin/umkm/${b.business_id}`}>{b.business_name}</Link>
+                            )}
+                          </div>
                           {b.owner_name && (
                             <div className={styles.produkDesc}>oleh {b.owner_name}</div>
                           )}

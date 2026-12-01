@@ -12,7 +12,8 @@ const db = getFirestore(app);
 vi.mock('@/lib/server/admin', () => ({ adminDb: () => db, adminAuth: () => getAuth(app), prepareAdmin: async () => {} }));
 const refreshCatalog = vi.fn();
 vi.mock('@/lib/firestore/catalog-version', () => ({ refreshCatalog }));
-const { platformMetrics, shopAggregates, deactivateCatalogItem, unlockCatalogItem } = await import('@/lib/server/admin-monitoring');
+const { platformMetrics, shopAggregates, shopDetail, deactivateCatalogItem, unlockCatalogItem } = await import('@/lib/server/admin-monitoring');
+const { GET: GET_DETAIL } = await import('@/app/api/admin/umkm/[id]/route');
 const { POST: POST_ACTION } = await import('@/app/api/admin/umkm/[id]/[action]/route');
 const { GET } = await import('@/app/api/admin/monitoring/route');
 const { GET: GET_UMKM } = await import('@/app/api/admin/umkm/route');
@@ -304,6 +305,101 @@ describe('deactivate and unlock catalog items', () => {
       expect((await call('unlock', admin, { kind: 'produk', itemId: 'p1' })).status).toBe(200);
       expect((await db.doc('produk/p1').get()).get('admin_lock')).toBeNull();
     });
+  });
+});
+
+describe('shopDetail', () => {
+  const now = () => Date.now();
+  const seed = async () => {
+    const owner = await getAuth(app).createUser({ email: `detail-owner-${crypto.randomUUID()}@example.invalid` });
+    await db.doc('bisnis/s').set({
+      business_name: 'Toko S', area_name: 'Banjarsari', owner_uid: owner.uid, is_active: true,
+      payment_cash: true, payment_qris: true, qris_image_url: 'data:image/png;base64,SECRET',
+      fulfillment_pickup: true, fulfillment_delivery: true, delivery_fee: 5000,
+    });
+    await db.doc('produk/p1').set({
+      business_id: 's', product_name: 'Kopi', product_price: 15000, is_active: true, clickCount: 7,
+      stock_available: 4, stock_reserved: 1, min_stock: 2, cost_price: 9000, thumbnail_url: 't.webp', category_id: 'c',
+    });
+    await db.doc('produk/p1/internal/finance').set({ cost_price: 9000 });
+    await db.doc('produk/p2').set({
+      business_id: 's', product_name: 'Teh', product_price: 8000, is_active: false, stock_available: 0,
+      admin_lock: { reason: 'Foto tidak sesuai', at: 5 },
+    });
+    await db.doc('produk/p-gone').set({ business_id: 's', product_name: 'Lama', is_active: true, deletedAt: 1 });
+    await db.doc('produk/p-other').set({ business_id: 'other', product_name: 'Lain', is_active: true });
+    await db.doc('jasa/j1').set({ business_id: 's', service_name: 'Servis', price_type: 'RANGE', minimum_price: 10000, maximum_price: 20000, is_active: true, clickCount: 2 });
+    const items = (qty: number, productId = 'p1') => [{ productId, name: 'x', price: 15000, quantity: qty }];
+    await db.collection('orders').add(order(now(), { businessId: 's', items: items(2) }));
+    await db.collection('orders').add(order(now(), { businessId: 's', items: [...items(1), ...items(3, 'p2')] }));
+    await db.collection('orders').add(order(now(), { businessId: 's', fulfillmentStatus: 'diproses', items: items(5) }));
+    await db.collection('orders').add(order(now(), { businessId: 's', fulfillmentStatus: 'dibatalkan', items: items(9) }));
+    await db.collection('orders').add(order(now(), { businessId: 'other', items: items(4) }));
+    await db.collection('orders').add(order(jakartaDayWindow(30, now()).start - 1, { businessId: 's', items: items(6) }));
+    return owner;
+  };
+
+  it('returns summary, stats and sold30 from completed orders of this shop only', async () => {
+    const owner = await seed();
+    const result = await shopDetail('s');
+    expect(result.shop).toMatchObject({
+      id: 's', name: 'Toko S', area: 'Banjarsari', isActive: true,
+      owner: { uid: owner.uid, email: owner.email },
+      payment: { cash: true, qris: true, qrisImage: true },
+      fulfillment: { pickup: true, delivery: true, deliveryFee: 5000 },
+      readiness: { ready: true, missing: [] },
+    });
+    expect(result.stats).toMatchObject({ orders30: 4, gmv30: 30000, cancelled30: 1 });
+    expect(result.stats.end - result.stats.start).toBe(30 * DAY);
+    const byId = Object.fromEntries(result.products.map((p) => [p.id, p]));
+    expect(Object.keys(byId).sort()).toEqual(['p1', 'p2']);
+    expect(byId.p1).toEqual({ id: 'p1', name: 'Kopi', thumbnail: 't.webp', categoryId: 'c', price: 15000, isActive: true, clickCount: 7, sold30: 3, adminLock: null });
+    expect(byId.p2).toMatchObject({ sold30: 3, isActive: false, adminLock: { reason: 'Foto tidak sesuai', at: 5 } });
+    expect(result.services).toEqual([{ id: 'j1', name: 'Servis', thumbnail: '', categoryId: '', priceType: 'RANGE', minimumPrice: 10000, maximumPrice: 20000, isActive: true, clickCount: 2, adminLock: null }]);
+  });
+
+  it('never sends stock, cost or the QRIS image', async () => {
+    await seed();
+    const result = await shopDetail('s');
+    for (const item of [...result.products, ...result.services]) {
+      for (const key of ['stock_available', 'stock_reserved', 'min_stock', 'cost_price', 'stockAvailable']) expect(item).not.toHaveProperty(key);
+    }
+    const text = JSON.stringify(result);
+    for (const forbidden of ['stock_', 'cost_price', 'min_stock', 'SECRET']) expect(text).not.toContain(forbidden);
+  });
+
+  it('reports a shop without owner and 404 for missing, deleted or bad ids', async () => {
+    await db.doc('bisnis/lama').set({ business_name: 'Lama', owner_uid: null, is_active: true });
+    await db.doc('bisnis/hapus').set({ business_name: 'Hapus', is_active: false, deletedAt: 1 });
+    const result = await shopDetail('lama');
+    expect(result.shop.owner).toBeNull();
+    expect(result.shop.readiness.missing).toContain('pemilik');
+    await expect(shopDetail('missing')).rejects.toMatchObject({ status: 404 });
+    await expect(shopDetail('hapus')).rejects.toMatchObject({ status: 404 });
+    await expect(shopDetail('a/b')).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('GET /api/admin/umkm/{id} guards the session and sends no-store', async () => {
+    await seed();
+    const signUp = async (email: string, role: string) => {
+      const res = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: 'Emulator-only-password', returnSecureToken: true }),
+      });
+      const { idToken, localId } = await res.json();
+      await db.doc('users/' + localId).set({ role });
+      return { Authorization: `Bearer ${idToken}` };
+    };
+    const get = (headers: Record<string, string>, id = 's') =>
+      GET_DETAIL(new Request(`http://localhost/api/admin/umkm/${id}`, { headers }), { params: Promise.resolve({ id }) });
+    expect((await get({})).status).toBe(401);
+    expect((await get(await signUp(`detail-seller-${crypto.randomUUID()}@example.invalid`, 'seller'))).status).toBe(403);
+    const admin = await signUp(`detail-admin-${crypto.randomUUID()}@example.invalid`, 'superadmin');
+    const ok = await get(admin);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Cache-Control')).toBe('no-store');
+    expect((await ok.json()).products).toHaveLength(2);
+    expect((await get(admin, 'missing')).status).toBe(404);
   });
 });
 

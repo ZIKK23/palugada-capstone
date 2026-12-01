@@ -1,0 +1,117 @@
+/* Detail UMKM (superadmin). Kelas tombol ditulis di bawah .detail supaya menang atas reset `.theo-theme button`. */
+
+.back {
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+.back:hover { text-decoration: underline; }
+
+.errorBox {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: rgba(192, 57, 43, 0.08);
+  color: #c0392b;
+  font-size: 14px;
+}
+
+/* ---- Ringkasan ---- */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.cardWide { grid-column: 1 / -1; }
+.cardLabel {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+.cardValue {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+.cardHint { font-size: 13px; color: var(--text-secondary); }
+.gapList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* ---- Tab ---- */
+.tabBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-x: auto;
+  max-width: 100%;
+}
+.detail .tab {
+  border: none;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.detail .tab:hover { color: var(--text-primary); }
+.detail .tab.tabActive {
+  background: var(--surface);
+  color: var(--color-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.note { font-size: 13px; color: var(--text-secondary); }
+
+/* ---- Tabel ---- */
+.statusCell { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: 260px; }
+.lockReason { font-size: 12px; color: var(--text-secondary); line-height: 1.4; word-break: break-word; }
+
+/* ---- Modal ---- */
+.modalWide { max-width: 520px; }
+.reasonInput { width: 100%; resize: vertical; min-height: 96px; font-family: inherit; }
+.counter { font-size: 12px; color: var(--text-secondary); }
+.counter[data-invalid='true'] { color: #c0392b; }
+
+@media (max-width: 768px) {
+  .tabBar { flex-direction: column; align-items: stretch; }
+  .modalWide { max-width: none; }
+}
+
+/* Tombol merah modal: `.theo-theme button` mengosongkan background satu kelas. */
+.detail .dangerSolid { background: #c0392b; color: var(--color-white); }
+.detail .dangerSolid:hover:not(:disabled) { background: #a93226; }
+.detail .dangerSolid:disabled { opacity: 0.5; cursor: not-allowed; }
