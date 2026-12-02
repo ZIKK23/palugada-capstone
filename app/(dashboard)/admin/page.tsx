@@ -4,6 +4,7 @@ import { Circle, TrendingDown, TrendingUp } from 'lucide-react';
 import Icon from '@/components/shared/Icon';
 import { useEffect, useState } from 'react';
 import { subscribeAnalytics } from '@/lib/firestore/analytics';
+import { useAuth } from '@/context/AuthContext';
 import type { DashboardStats, EventType } from '@/lib/firestore/analytics';
 import type { PopularItem } from '@/lib/marketplace/popular-items';
 import { getPlatformMetrics, type MetricRange, type PlatformMetrics } from '@/lib/account/admin-shops';
@@ -57,14 +58,13 @@ function UMKMPieChart({ data }: { data: { name: string; count: number }[] }) {
   
   const colors = ['#05472B', '#00C0A3', '#CDFF00', '#AADCAB', '#013020'];
   
-  let accumulatedPercent = 0;
-  
+  // Awal tiap segmen = jumlah porsi segmen sebelumnya (tanpa variabel yang diubah selama render).
   const segments = data.map((b, i) => {
     const percent = b.count / total;
+    const before = data.slice(0, i).reduce((sum, prev) => sum + prev.count, 0) / total;
     const strokeLength = percent * circumference;
-    const strokeOffset = -accumulatedPercent * circumference;
-    accumulatedPercent += percent;
-    
+    const strokeOffset = -before * circumference;
+
     const displayPercent = Math.round(percent * 100);
     
     return {
@@ -348,6 +348,8 @@ export default function AdminDashboardPage() {
   const [trendRange, setTrendRange] = useState<MetricRange>(30);
   const [topItemsFilter, setTopItemsFilter] = useState<'all' | 'produk' | 'jasa'>('all');
   const [topItemsFromDb, setTopItemsFromDb] = useState<PopularItem[]>([]);
+  // Layout admin baru merender halaman setelah superadmin terkonfirmasi, jadi UID sudah ada.
+  const uid = useAuth().user?.uid;
 
   // Analitik dipantau berkala; item populer dari cache katalog server (angka klik bisa tertinggal ≤15 menit).
   useEffect(() => {
@@ -355,6 +357,7 @@ export default function AdminDashboardPage() {
     const unsub = subscribeAnalytics(
       (data) => { setStats(data); setLoading(false); },
       () => { setLoading(false); },
+      uid,
     );
 
     fetch('/api/catalog/popular')
@@ -363,7 +366,7 @@ export default function AdminDashboardPage() {
       .catch((err) => console.error('[admin] item populer:', err));
 
     return () => { active = false; unsub(); };
-  }, []);
+  }, [uid]);
 
   // Hitung max untuk progress bar channel
   const channelEntries = stats

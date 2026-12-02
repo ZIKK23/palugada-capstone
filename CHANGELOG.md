@@ -4,6 +4,21 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Cache analitik `/admin` bertahan saat muat ulang (sessionStorage)
+
+Diminta pemilik setelah tinjauan keamanan. Sebelumnya cache analitik hanya di memori, jadi F5 di `/admin` membaca ulang sampai 1.000 event.
+
+- **Salinan per tab** ([lib/firestore/analytics-storage.ts](lib/firestore/analytics-storage.ts)): event, kursor, dan waktu baca terakhir disalin ke `sessionStorage` setelah tiap pembacaan. Muat ulang di tab yang sama langsung memakai salinan itu dan hanya meminta event baru sesuai jadwal 60 detik. Tab baru tetap memuat penuh sekali; salinan hilang saat tab ditutup.
+- **Pengaman:**
+  - Salinan terikat ke UID superadmin dan nomor versi; milik akun lain atau versi lama dibuang. `subscribeAnalytics` kini menerima UID dari dasbor.
+  - `clearAnalyticsCache()` dipanggil saat logout dan saat akun yang login berganti atau sesi berakhir ([context/AuthContext.tsx](context/AuthContext.tsx)). Hasil baca yang selesai setelah akun berganti tidak disimpan.
+  - Isi dianggap tidak tepercaya: bentuk tiap event diperiksa saat dimuat, dan salinan yang rusak atau diubah dibuang sehingga dasbor membaca ulang dari Firestore. Kalau penyimpanan penuh atau diblokir, dasbor tetap jalan dengan cache memori.
+- **Verifikasi:** 4 tes unit baru (muat ulang tanpa baca ulang, salinan akun lain diabaikan, salinan rusak dibuang, logout menghapus), total 42 lulus. Di browser (nonprod, superadmin): salinan 11 event sekitar 3 KB tersimpan dengan UID; setelah F5, **0** permintaan ke `analytics_events` dan kartu tetap menampilkan 11 event.
+
+**Lint donut chart:** `UMKMPieChart` di [app/(dashboard)/admin/page.tsx](app/(dashboard)/admin/page.tsx) tidak lagi mengubah variabel `accumulatedPercent` selama render (`react-hooks/immutability`); awal tiap segmen dihitung dari jumlah segmen sebelumnya. Hasil lint halaman itu tinggal 1 peringatan `<img>` (gambar Base64).
+
+---
+
 ## 2026-12-02 — Item populer `/admin` dari cache katalog
 
 Diminta pemilik (pengecualian `/admin`). Kartu "Produk / Jasa Paling Populer" sebelumnya membaca **semua** produk, jasa, dan toko (termasuk nonaktif) dari browser setiap kali dasbor dibuka.
