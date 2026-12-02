@@ -128,4 +128,75 @@ describe('langganan analitik dashboard', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(seen).toHaveLength(1);
   });
+
+  describe('salinan di sessionStorage', () => {
+    let store: Map<string, string>;
+    const sessionStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+      removeItem: (key: string) => { store.delete(key); },
+    };
+    const reload = async () => {
+      stop();
+      vi.resetModules();
+      ({ subscribeAnalytics } = await import('@/lib/firestore/analytics'));
+      seen = [];
+    };
+    const startAs = async (uid: string) => {
+      stop = subscribeAnalytics(stats=>seen.push(stats),()=>{},uid);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+
+    beforeEach(() => {
+      store = new Map();
+      vi.stubGlobal('window',{sessionStorage});
+    });
+
+    it('muat ulang halaman memakai salinan milik akun yang sama tanpa membaca ulang', async () => {
+      fetchMock.mockResolvedValueOnce(page([{id:'a',at:ago(5)},{id:'b',at:ago(9)}]));
+      await startAs('admin-1');
+      await reload();
+      await startAs('admin-1');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(seen.at(-1)?.totalEvents).toBe(2);
+      await minute();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(cursor(1)?.value).toEqual({timestampValue:ago(5)});
+    });
+
+    it('mengabaikan salinan milik akun lain', async () => {
+      fetchMock.mockResolvedValueOnce(page([{id:'a',at:ago(5)}]));
+      await startAs('admin-1');
+      await reload();
+      await startAs('admin-2');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(cursor(1)).toBeUndefined();
+    });
+
+    it('membuang salinan yang rusak atau diubah lalu membaca ulang penuh', async () => {
+      fetchMock.mockResolvedValueOnce(page([{id:'a',at:ago(5)}]));
+      await startAs('admin-1');
+      const [key, raw] = [...store.entries()][0];
+      const tampered = JSON.parse(raw);
+      tampered.events[0].session_id = { bukan: 'teks' };
+      store.set(key, JSON.stringify(tampered));
+      await reload();
+      await startAs('admin-1');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(cursor(1)).toBeUndefined();
+      store.set(key, '{rusak');
+      await reload();
+      await startAs('admin-1');
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('logout atau ganti akun menghapus salinan', async () => {
+      fetchMock.mockResolvedValueOnce(page([{id:'a',at:ago(5)}]));
+      await startAs('admin-1');
+      expect(store.size).toBe(1);
+      const { clearAnalyticsCache } = await import('@/lib/firestore/analytics');
+      clearAnalyticsCache();
+      expect(store.size).toBe(0);
+    });
+  });
 });

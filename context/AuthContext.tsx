@@ -1,7 +1,8 @@
 ﻿'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACCOUNT_EVENT, accountSession, signOutAccount, type AccountUser } from '@/lib/account/client';
+import { clearAnalyticsCache } from '@/lib/firestore/analytics';
 
 interface AuthContextType {
   user: AccountUser | null;
@@ -48,7 +49,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Data analitik superadmin di tab ini tidak boleh terbawa ke akun lain:
+  // dikosongkan begitu akun yang login berganti atau sesi berakhir.
+  const lastUid = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = user?.uid ?? null;
+    if (lastUid.current && lastUid.current !== uid) clearAnalyticsCache();
+    lastUid.current = uid;
+  }, [user]);
+
   const logout = async () => {
+    clearAnalyticsCache();
     await signOutAccount();
     setUser(null);
   };

@@ -10,6 +10,7 @@ import { db,
   serverTimestamp,
 } from '@/lib/firestore/client';
 import type { AnalyticsEvent, EventType } from './types';
+import { clearStoredAnalytics, readStoredAnalytics, writeStoredAnalytics } from './analytics-storage';
 
 export type { AnalyticsEvent, EventType };
 
@@ -280,56 +281,84 @@ function toLocalDateStr(date: Date): string {
    baru yang diambil, dan pembacaan berhenti selama tab tidak terlihat.
    Event bersifat tambah-saja di Rules, jadi data lama tidak perlu dibaca ulang.
 
-   Hasilnya disimpan di memori tab (bukan per komponen): kembali ke /admin
-   dari menu lain langsung memakai data ini dan hanya meminta event baru,
-   paling cepat POLL_MS setelah pembacaan terakhir. Muat ulang halaman
-   (F5) mengosongkannya.
+   Hasilnya disimpan di memori tab (bukan per komponen) dan disalin ke
+   sessionStorage per UID superadmin (analytics-storage.ts): kembali ke /admin
+   dari menu lain atau memuat ulang halaman (F5) langsung memakai data ini dan
+   hanya meminta event baru, paling cepat POLL_MS setelah pembacaan terakhir.
+   Tab baru tetap memuat penuh sekali.
    ============================================================ */
 const MAX_EVENTS = 1000;
 const POLL_MS = 60_000;
 
 interface AnalyticsCache {
+  /** Pemilik data (UID superadmin); data akun lain tidak pernah dipakai. */
+  uid?: string;
   events: AnalyticsEvent[];
   cursor?: Timestamp;
   loadedAt?: number;
   inflight?: Promise<void>;
 }
-const cache: AnalyticsCache = { events: [] };
+let cache: AnalyticsCache = { events: [] };
+
+/** Pastikan cache milik `uid`: ganti akun mengosongkannya, lalu coba pulihkan dari sessionStorage. */
+function adoptCache(uid: string | undefined) {
+  if (cache.uid === uid && (cache.loadedAt !== undefined || cache.inflight)) return;
+  if (cache.uid !== uid) cache = { uid, events: [] };
+  const stored = uid ? readStoredAnalytics(uid) : null;
+  if (stored) {
+    cache.events = stored.events;
+    cache.cursor = stored.cursor ? new Timestamp(stored.cursor) : undefined;
+    cache.loadedAt = stored.loadedAt;
+  }
+}
 
 /** Satu pembacaan untuk semua pelanggan; dipakai bersama bila dipanggil bersamaan (mis. Strict Mode). */
 function refreshAnalytics(): Promise<void> {
-  cache.inflight ??= (async () => {
+  const target = cache;
+  target.inflight ??= (async () => {
     try {
       const snapshot = await getDocs(query(
         collection(db, ANALYTICS_COL),
-        ...(cache.cursor ? [where('createdAt', '>=', cache.cursor)] : []),
+        ...(target.cursor ? [where('createdAt', '>=', target.cursor)] : []),
         orderBy('createdAt', 'desc'),
         limit(MAX_EVENTS),
       ));
+      // Akun berganti selama membaca: hasilnya milik akun lama, jangan disimpan.
+      if (cache !== target) return;
       const rows = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }));
       // Siapa pun boleh membuat event, jadi createdAt dari masa depan tidak boleh menahan kursor.
       const now = Date.now();
       const newest = rows.map((row) => row.data.createdAt)
         .find((value): value is Timestamp => value instanceof Timestamp && value.toDate().getTime() <= now);
-      cache.cursor = newest ?? cache.cursor;
+      target.cursor = newest ?? target.cursor;
       // ">=" ikut mengembalikan event terakhir, supaya event berwaktu sama tidak terlewat.
       const ids = new Set(rows.map((row) => row.id));
-      cache.events = [
+      target.events = [
         ...rows.map((row) => toAnalyticsEvent(row.id, row.data)),
-        ...cache.events.filter((event) => !ids.has(event.event_id)),
+        ...target.events.filter((event) => !ids.has(event.event_id)),
       ].slice(0, MAX_EVENTS);
-      cache.loadedAt = now;
+      target.loadedAt = now;
+      if (target.uid) writeStoredAnalytics(target.uid, { events: target.events, cursor: target.cursor?.value, loadedAt: now });
     } finally {
-      cache.inflight = undefined;
+      target.inflight = undefined;
     }
   })();
-  return cache.inflight;
+  return target.inflight;
+}
+
+/** Kosongkan cache analitik (memori dan sessionStorage); dipanggil saat logout atau ganti akun. */
+export function clearAnalyticsCache() {
+  cache = { events: [] };
+  clearStoredAnalytics();
 }
 
 export function subscribeAnalytics(
   callback: (stats: DashboardStats) => void,
   onError?: (err: Error) => void,
+  /** UID superadmin yang login; tanpa UID, cache hanya di memori dan tidak disimpan. */
+  uid?: string,
 ): () => void {
+  adoptCache(uid);
   let active = true;
   let due = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
