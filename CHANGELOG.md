@@ -17,6 +17,8 @@ Diminta pemilik setelah tinjauan keamanan. Sebelumnya cache analitik hanya di me
 
 **Lint donut chart:** `UMKMPieChart` di [app/(dashboard)/admin/page.tsx](app/(dashboard)/admin/page.tsx) tidak lagi mengubah variabel `accumulatedPercent` selama render (`react-hooks/immutability`); awal tiap segmen dihitung dari jumlah segmen sebelumnya. Hasil lint halaman itu tinggal 1 peringatan `<img>` (gambar Base64).
 
+**Label donut:** angka di tengah donut "UMKM Terpopuler" kini berlabel **Total Interaksi** (sebelumnya "Total Klik"), karena yang dihitung adalah lihat profil toko, klik WhatsApp, klik marketplace, dan bagikan; lihat profil bukan klik.
+
 ---
 
 ## 2026-12-02 — Item populer `/admin` dari cache katalog

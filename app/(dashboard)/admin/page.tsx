@@ -162,7 +162,7 @@ function UMKMPieChart({ data }: { data: { name: string; count: number }[] }) {
                 {total}
               </div>
               <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 700, marginTop: '2px' }}>
-                Total Klik
+                Total Interaksi
               </div>
             </>
           )}
