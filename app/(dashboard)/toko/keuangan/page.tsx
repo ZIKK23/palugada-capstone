@@ -107,7 +107,7 @@ function Finance() {
           <tbody>{data.entries.filter(item=>!account||item.account===account).map(item=><tr key={item.id}>
             <td><div><strong>{item.description}</strong><p>{item.account.replaceAll('_',' ')}</p>
               {item.source==='order' && <Link className={styles.link} href={`/toko/penjualan?id=${encodeURIComponent(item.sourceId)}`}>Pesanan #{item.sourceId.slice(0,8)}</Link>}
-              {item.source==='purchase' && <Link className={styles.link} href="/toko/inventaris">Pembelian #{item.sourceId.slice(0,8)}</Link>}
+              {item.source==='purchase' && <Link className={styles.link} href="/toko/pembelian">Pembelian #{item.sourceId.slice(0,8)}</Link>}
               {item.reversalOf && <p>Jurnal balik</p>}
               {item.reversed && <p>Dibatalkan</p>}
               {item.source==='manual' && !item.reversalOf && !item.reversed && <details><summary className={styles.summary}>Batalkan pengeluaran</summary>

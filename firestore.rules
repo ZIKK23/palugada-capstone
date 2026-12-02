@@ -89,12 +89,18 @@ service cloud.firestore {
     }
     match /produk/{id} {
       allow read: if isActive() || isSuperadmin() || ownsBusiness(resource.data.get('business_id', null));
-      // Stok produk hanya boleh ditulis server, termasuk stok awal. admin_lock hanya server.
+      // Stok, harga modal, pengaturan inventaris/replenishment, dan admin_lock hanya boleh ditulis server.
       allow create: if ((isSuperadmin() && unownedBusiness(request.resource.data.get('business_id', null)))
           || ownsBusiness(request.resource.data.get('business_id', null)))
-        && !request.resource.data.keys().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price', 'admin_lock']);
+        && !request.resource.data.keys().hasAny([
+          'stock_available', 'stock_reserved', 'min_stock', 'cost_price', 'admin_lock',
+          'unit', 'material_id', 'replenishment_enabled', 'reorder_qty', 'default_vendor_id'
+        ]);
       allow update: if (superadminCatalogUpdate() || sellerCatalogUpdate() || counterUpdate())
-        && !changed().hasAny(['stock_available', 'stock_reserved', 'min_stock', 'cost_price', 'admin_lock']);
+        && !changed().hasAny([
+          'stock_available', 'stock_reserved', 'min_stock', 'cost_price', 'admin_lock',
+          'unit', 'material_id', 'replenishment_enabled', 'reorder_qty', 'default_vendor_id'
+        ]);
       // Produk dengan saldo stok diarsipkan/nonaktifkan, tidak dihapus dari browser.
       // Item terkunci tidak dihapus (hapus lalu buat ulang akan melepas kunci).
       allow delete: if ((isSuperadmin() && unownedBusiness(resource.data.get('business_id', null)))

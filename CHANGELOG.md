@@ -4,6 +4,26 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Manajemen Rantai Pasok (ERP Odoo: Inventaris, Pembelian & Replenishment)
+
+Memperluas modul inventaris seller (`/toko`) mengikuti pola ERP Odoo tanpa mengubah `/admin` atau membuat koleksi baru di luar skema yang ada.
+
+- **Navigasi `/toko`:** menu `Inventaris` diperluas menjadi grup **Manajemen Rantai Pasok** dengan 2 submenu: **Inventaris** (`/toko/inventaris`) dan **Pembelian** (`/toko/pembelian`). Tautan pembelian di `/toko/keuangan` kini mengarah ke `/toko/pembelian`.
+- **Modul Inventaris (`/toko/inventaris`):**
+  - Mendukung 3 kategori barang: **Bahan Mentah (`raw_material`)**, **Barang Setengah Jadi (`semi_finished`)**, dan **Barang Jadi (`finished_goods`)** lewat perluasan `materials` dan `produk` ([lib/marketplace/inventory.ts](lib/marketplace/inventory.ts), [lib/server/inventory.ts](lib/server/inventory.ts)).
+  - Tambah & Edit barang lewat pop-up: Nama barang, kategori barang, satuan (dengan saran `kg`, `lembar`, `pcs`, dll.), jumlah awal opsional (dicatat sebagai mutasi `initial`), harga satuan/beli opsional, harga jual opsional, dan gambar WebP Base64 opsional (batas body `seller-inventory` dinaikkan ke 850 KB).
+  - Penyesuaian stok manual ber-alasan, arsip barang non-katalog, estimasi kebutuhan penjualan 14 hari (tetap dipertahankan), dan riwayat mutasi stok.
+- **Integrasi Barang Jadi ↔ Menu Produk (`/toko?tab=produk`):**
+  - Semua `produk` katalog otomatis tampil di Inventaris sebagai `Finished Goods`.
+  - `Finished Goods` baru dari Inventaris awalnya tersimpan internal (`product_id: null`). Di menu **Produk**, seller memilih mana yang ingin ditampilkan ke katalog (`from_material_id` di [lib/server/seller-workspace.ts](lib/server/seller-workspace.ts)); stok, satuan, harga modal privat, dan aturan replenishment berpindah atomik ke `produk` sebagai satu sumber kebenaran.
+- **Modul Pembelian & Replenishment (`/toko/pembelian`):**
+  - **Purchase Order multi-item (2 tahap):** 1 PO dari 1 vendor dapat memuat banyak baris barang (dari Inventaris dengan harga satuan otomatis terisi, atau buat barang baru langsung di baris PO yang otomatis masuk Inventaris berstok 0). Tahap `menunggu` → **Terima Barang** (menambah stok semua baris + mencatat kas keluar ke `ledger_entries`) atau **Batalkan** dengan alasan.
+  - **Replenishment semi-otomatis (semua tipe barang):** pengaturan per barang (aktif/nonaktif, batas minimum `min_stock`, jumlah pesan tetap `reorder_qty`, vendor default). Daftar rekomendasi menampilkan barang `stok <= min_stock` beserta **info tambahan estimasi penjualan 14 hari** dan tombol buat PO per item atau gabung otomatis per vendor (`create_replenishment_pos`).
+- **Firestore Rules:** field baru pada `produk` (`unit`, `material_id`, `replenishment_enabled`, `reorder_qty`, `default_vendor_id`) dikunci hanya lewat server ([firestore.rules](firestore.rules)). Tidak ada indeks komposit baru.
+- **Verifikasi:** `tsc --noEmit`, ESLint pada semua berkas yang diubah (0 error, 0 warning), `npm run build` (rute `/toko/inventaris` & `/toko/pembelian` terkompilasi), dan 35 tes unit lulus. Tes emulator (`tests/rules`, `tests/server/inventory-erp.test.ts`) dan deploy `firestore.rules` ke `palugada-nonprod` menunggu perbaikan runtime Java (`jdk-25` hang di host ini) serta `firebase login`.
+
+---
+
 ## 2026-12-01 — Perapian tampilan panel dan pop-up Ojek
 
 Diminta pemilik setelah Fase 7. Hanya tampilan; logika server, Rules, dan data tidak berubah.

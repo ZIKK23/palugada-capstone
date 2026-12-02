@@ -42,7 +42,7 @@ export function validateWorkspaceData(kind: string, input: Data, creating: boole
   const allowed = kind === 'settings'
     ? ['business_name','business_phone','business_address','area_name','email','business_logo_url','payment_cash','payment_qris','qris_image_url','fulfillment_pickup','fulfillment_delivery','delivery_fee']
     : kind === 'produk'
-      ? ['product_name','product_description','product_price','category_id','thumbnail_url','is_active','min_stock','cost_price', ...(creating ? ['stock_available'] : [])]
+      ? ['product_name','product_description','product_price','category_id','thumbnail_url','is_active','min_stock','cost_price','unit', ...(creating ? ['stock_available','from_material_id'] : [])]
       : ['service_name','service_description','minimum_price','maximum_price','price_type','availability_type','is_negotiable','category_id','thumbnail_url','is_active'];
   if (Object.keys(input).some(key => !allowed.includes(key))) throw new WorkspaceError('Ada field yang tidak diizinkan. Stok hanya dapat diatur melalui alur stok.');
   const result: Data = {};
@@ -64,6 +64,12 @@ export function validateWorkspaceData(kind: string, input: Data, creating: boole
     } else if (key === 'availability_type') {
       if (!['ALWAYS_AVAILABLE','BY_SCHEDULE','BY_REQUEST','TEMPORARILY_UNAVAILABLE'].includes(String(value))) throw new WorkspaceError('Ketersediaan tidak valid.');
       result[key] = value;
+    } else if (key === 'unit') {
+      result[key] = text(value, 'Satuan', 30, 1);
+    } else if (key === 'from_material_id') {
+      const matId = text(value, 'ID barang inventaris', 150, 1);
+      if (matId.includes('/')) throw new WorkspaceError('ID barang inventaris tidak valid.');
+      result[key] = matId;
     } else {
       result[key] = text(value,key,key.endsWith('description') ? 3000 : key === 'business_address' ? 500 : 150, key.endsWith('_name') ? 3 : key === 'business_address' ? 10 : key === 'category_id' ? 1 : 0);
       if (key === 'email' && result[key] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(result[key]))) throw new WorkspaceError('Email usaha tidak valid.');
@@ -88,20 +94,38 @@ export async function sellerWorkspace(request: Request, kind: string) {
     if (request.method === 'GET') {
       if (kind === 'settings') return Response.json({business:{id:businessId,...business.data()}});
       // Query tunggal business_id tidak memerlukan composite index. Urutkan di UI.
-      const items = await db.collection(kind).where('business_id','==',businessId).get();
-      const categories = await db.collection('kategori').where('is_active','==',true).get();
+      const [items, categories, materials] = await Promise.all([
+        db.collection(kind).where('business_id','==',businessId).get(),
+        db.collection('kategori').where('is_active','==',true).get(),
+        kind === 'produk' ? db.collection('materials').where('business_id','==',businessId).get() : Promise.resolve(null),
+      ]);
       const finance = kind === 'produk' && items.size
         ? await db.getAll(...items.docs.map(item => item.ref.collection('internal').doc('finance')))
         : [];
+      const inventoryFinishedGoods = materials
+        ? materials.docs
+            .filter(d => d.get('item_type') === 'finished_goods' && !d.get('product_id') && !d.get('archived') && !d.get('deletedAt'))
+            .map(d => ({
+              id: d.id,
+              name: String(d.get('name') ?? ''),
+              unit: String(d.get('unit') || 'pcs'),
+              stock: Number(d.get('stock') ?? 0),
+              unit_cost: typeof d.get('unit_cost') === 'number' ? Number(d.get('unit_cost')) : 0,
+              selling_price: typeof d.get('selling_price') === 'number' ? Number(d.get('selling_price')) : 0,
+              image_url: typeof d.get('image_url') === 'string' ? String(d.get('image_url')) : '',
+              min_stock: Number(d.get('min_stock') ?? 0),
+            }))
+        : undefined;
       return Response.json({
         items: items.docs.map((item, index) => ({
           ...item.data(),
-          ...(kind === 'produk' ? { cost_price: finance[index]?.get('cost_price') ?? item.get('cost_price') ?? 0 } : {}),
+          ...(kind === 'produk' ? { cost_price: finance[index]?.get('cost_price') ?? item.get('cost_price') ?? 0, unit: String(item.get('unit') || 'pcs') } : {}),
           // Kunci superadmin: seller melihat alasan dan waktunya, tanpa uid superadmin.
           admin_lock: lockView(item.get('admin_lock')),
           id: item.id,
         })),
         categories: categories.docs.filter(d=>d.get('category_type')===(kind==='produk'?'PRODUCT':'SERVICE')).map(d=>({id:d.id,name:d.get('category_name')})),
+        ...(inventoryFinishedGoods ? { inventoryFinishedGoods } : {}),
       });
     }
     if(Number(request.headers.get('content-length') ?? 0)>850000) throw new WorkspaceError('Ukuran formulir terlalu besar.',413);
@@ -117,10 +141,32 @@ export async function sellerWorkspace(request: Request, kind: string) {
     const target = kind === 'settings' ? businessRef : creating ? db.collection(kind).doc() : db.doc(`${kind}/${id}`);
     const financeRef = kind === 'produk' ? target.collection('internal').doc('finance') : null;
     await db.runTransaction(async tx=>{
-      const [currentUser,currentBusiness,current] = await Promise.all([tx.get(userRef),tx.get(businessRef),tx.get(target)]);
+      const fromMaterialId = kind === 'produk' && creating && typeof data.from_material_id === 'string' ? data.from_material_id : null;
+      const materialRef = fromMaterialId ? db.doc(`materials/${fromMaterialId}`) : null;
+      const [currentUser,currentBusiness,current,materialSnap] = await Promise.all([
+        tx.get(userRef),
+        tx.get(businessRef),
+        tx.get(target),
+        materialRef ? tx.get(materialRef) : Promise.resolve(null),
+      ]);
       if (currentUser.get('role')!=='seller' || currentUser.get('business_id')!==businessId || currentBusiness.get('owner_uid')!==session.uid) throw new WorkspaceError('Akses toko berubah. Muat ulang halaman.',403);
       if (!creating && !current.exists) throw new WorkspaceError('Data tidak ditemukan.',404);
       if (kind !== 'settings' && !creating && current.get('business_id')!==businessId) throw new WorkspaceError('Data bukan milik toko ini.',403);
+      if (materialSnap) {
+        if (!materialSnap.exists || materialSnap.get('business_id') !== businessId || materialSnap.get('deletedAt')) {
+          throw new WorkspaceError('Barang inventaris tidak ditemukan.', 404);
+        }
+        if (materialSnap.get('item_type') !== 'finished_goods') {
+          throw new WorkspaceError('Hanya Barang Jadi (Finished Goods) yang dapat ditampilkan di katalog produk.', 400);
+        }
+        if (materialSnap.get('product_id') || materialSnap.get('archived')) {
+          throw new WorkspaceError('Barang inventaris ini sudah dipublikasikan atau diarsipkan.', 409);
+        }
+        const matStock = Number(materialSnap.get('stock') ?? 0);
+        if (!Number.isSafeInteger(matStock) || matStock < 0) {
+          throw new WorkspaceError('Stok barang jadi harus bilangan bulat sebelum ditampilkan ke katalog. Sesuaikan stok dulu di Inventaris.', 400);
+        }
+      }
       const lock = kind !== 'settings' && !creating ? lockView(current.get('admin_lock')) : null;
       if (lock && data.is_active === true) throw new WorkspaceError(`Dinonaktifkan superadmin: ${lock.reason}`,409);
       const finance = financeRef ? await tx.get(financeRef) : null;
@@ -146,18 +192,46 @@ export async function sellerWorkspace(request: Request, kind: string) {
         data.slug=generateSlug(String(merged[nameKey]));
       }
       const now=FieldValue.serverTimestamp();
-      const { cost_price: requestedCost, ...catalogData } = data;
+      const { cost_price: requestedCost, from_material_id: _linkedMaterialId, ...catalogData } = data;
+      void _linkedMaterialId;
       const oldCost = finance?.get('cost_price') ?? current.get('cost_price');
       if (financeRef && (creating || requestedCost !== undefined || current.get('cost_price') !== undefined)) {
-        tx.set(financeRef, { cost_price: requestedCost ?? oldCost ?? 0, updatedAt: now });
+        const linkedCost = materialSnap && typeof materialSnap.get('unit_cost') === 'number' ? Number(materialSnap.get('unit_cost')) : 0;
+        tx.set(financeRef, { cost_price: requestedCost ?? oldCost ?? linkedCost ?? 0, updatedAt: now });
       }
       if (creating) {
-        tx.create(target,{...(kind==='produk'?{stock_available:0,stock_reserved:0,min_stock:0,inventoryStartedAt:Date.now()}:{price_type:'CONTACT_PROVIDER',availability_type:'ALWAYS_AVAILABLE',is_negotiable:false}),is_active:true,...catalogData,business_id:businessId,createdAt:now,updatedAt:now,deletedAt:null});
-        if (kind === 'produk' && Number(catalogData.stock_available) > 0) {
-          tx.create(db.collection('stock_movements').doc(),{
-            business_id:businessId,actor_uid:session.uid,target:target.path,productId:target.id,
-            action:'initial',delta:catalogData.stock_available,before:0,after:catalogData.stock_available,createdAt:Date.now(),
+        if (kind === 'produk' && materialSnap && materialRef) {
+          const matStock = Number(materialSnap.get('stock') ?? 0);
+          const matMin = Math.max(0, Math.round(Number(materialSnap.get('min_stock') ?? 0)));
+          const matReorder = Math.max(0, Math.round(Number(materialSnap.get('reorder_qty') ?? 0)));
+          const { stock_available: _ignoredStock, ...linkedCatalogData } = catalogData;
+          void _ignoredStock;
+          tx.create(target, {
+            is_active: true,
+            ...linkedCatalogData,
+            stock_available: matStock,
+            stock_reserved: 0,
+            min_stock: linkedCatalogData.min_stock ?? matMin,
+            unit: linkedCatalogData.unit ?? String(materialSnap.get('unit') || 'pcs'),
+            replenishment_enabled: materialSnap.get('replenishment_enabled') === true,
+            reorder_qty: matReorder,
+            default_vendor_id: (materialSnap.get('default_vendor_id') as string | null) ?? null,
+            material_id: materialRef.id,
+            inventoryStartedAt: Date.now(),
+            business_id: businessId,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: null,
           });
+          tx.update(materialRef, { product_id: target.id, updatedAt: Date.now() });
+        } else {
+          tx.create(target,{...(kind==='produk'?{stock_available:0,stock_reserved:0,min_stock:0,unit:'pcs',replenishment_enabled:false,reorder_qty:0,default_vendor_id:null,material_id:null,inventoryStartedAt:Date.now()}:{price_type:'CONTACT_PROVIDER',availability_type:'ALWAYS_AVAILABLE',is_negotiable:false}),is_active:true,...catalogData,business_id:businessId,createdAt:now,updatedAt:now,deletedAt:null});
+          if (kind === 'produk' && Number(catalogData.stock_available) > 0) {
+            tx.create(db.collection('stock_movements').doc(),{
+              business_id:businessId,actor_uid:session.uid,target:target.path,productId:target.id,
+              action:'initial',delta:catalogData.stock_available,before:0,after:catalogData.stock_available,createdAt:Date.now(),
+            });
+          }
         }
       } else {
         tx.update(target, {

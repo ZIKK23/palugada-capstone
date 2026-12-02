@@ -4,37 +4,124 @@ import { Suspense, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Boxes, Contact, Home, LayoutDashboard, LogOut, Menu, Package, Settings, ShoppingBag, TicketPercent, Wallet, Wrench, X } from 'lucide-react';
+import {
+  Boxes,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Contact,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  Settings,
+  ShoppingBag,
+  TicketPercent,
+  Truck,
+  Wallet,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 // Kerangka (sidebar, area isi) sengaja memakai CSS panel admin supaya keduanya selalu serupa.
 import shell from '../admin/admin.module.css';
 import styles from './toko.module.css';
 
-const navItems = [
+const topNavItems = [
   { href: '/toko', label: 'Ringkasan', Icon: LayoutDashboard },
   { href: '/toko?tab=produk', label: 'Produk', Icon: Package },
   { href: '/toko?tab=jasa', label: 'Jasa', Icon: Wrench },
   { href: '/toko/penjualan', label: 'Penjualan', Icon: ShoppingBag },
   { href: '/toko/promo', label: 'Promo', Icon: TicketPercent },
   { href: '/toko/kontak', label: 'Kontak', Icon: Contact },
+];
+
+const supplyChainItems = [
   { href: '/toko/inventaris', label: 'Inventaris', Icon: Boxes },
+  { href: '/toko/pembelian', label: 'Pembelian', Icon: ClipboardList },
+];
+
+const bottomNavItems = [
   { href: '/toko/keuangan', label: 'Keuangan', Icon: Wallet },
   { href: '/toko?tab=settings', label: 'Setting Toko', Icon: Settings },
 ];
 
-interface ShopNavProps { onNavigate: () => void }
+interface ShopNavProps {
+  onNavigate: () => void;
+}
 
 const ShopNav = ({ onNavigate }: ShopNavProps) => {
   const pathname = usePathname();
   const tab = useSearchParams().get('tab');
   const current = pathname === '/toko' && tab && tab !== 'ringkasan' ? `/toko?tab=${tab}` : pathname;
-  return <nav className={shell.nav} aria-label="Navigasi toko">
-    <span className={shell.navSection}>Menu</span>
-    {navItems.map(({ href, label, Icon }) => <Link key={href} href={href} onClick={onNavigate}
-      className={`${shell.navItem} ${current === href ? shell.active : ''}`} aria-current={current === href ? 'page' : undefined}>
-      <span className={shell.navIcon}><Icon size={18} aria-hidden /></span>{label}
-    </Link>)}
-  </nav>;
+  const inSupplyChain = supplyChainItems.some(item => pathname.startsWith(item.href));
+  const [scmOpen, setScmOpen] = useState(true);
+  const expanded = scmOpen || inSupplyChain;
+
+  return (
+    <nav className={shell.nav} aria-label="Navigasi toko">
+      <span className={shell.navSection}>Menu</span>
+      {topNavItems.map(({ href, label, Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          onClick={onNavigate}
+          className={`${shell.navItem} ${current === href ? shell.active : ''}`}
+          aria-current={current === href ? 'page' : undefined}
+        >
+          <span className={shell.navIcon}><Icon size={18} aria-hidden /></span>
+          {label}
+        </Link>
+      ))}
+
+      <div className={styles.navGroup}>
+        <button
+          type="button"
+          className={styles.navGroupBtn}
+          data-active={inSupplyChain}
+          aria-expanded={expanded}
+          onClick={() => setScmOpen(open => !open)}
+        >
+          <span className={styles.navGroupLabel}>
+            <span className={shell.navIcon}><Truck size={18} aria-hidden /></span>
+            <span>Manajemen Rantai Pasok</span>
+          </span>
+          {expanded ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
+        </button>
+        {expanded && (
+          <div className={styles.navSub}>
+            {supplyChainItems.map(({ href, label, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={onNavigate}
+                className={styles.navSubItem}
+                data-active={pathname.startsWith(href)}
+                aria-current={pathname.startsWith(href) ? 'page' : undefined}
+              >
+                <span className={shell.navIcon}><Icon size={16} aria-hidden /></span>
+                {label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {bottomNavItems.map(({ href, label, Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          onClick={onNavigate}
+          className={`${shell.navItem} ${current === href ? shell.active : ''}`}
+          aria-current={current === href ? 'page' : undefined}
+        >
+          <span className={shell.navIcon}><Icon size={18} aria-hidden /></span>
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
 };
 
 // Guard tampilan Toko Saya: hanya seller. Akses data tetap dijaga Rules

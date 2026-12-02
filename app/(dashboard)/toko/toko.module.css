@@ -135,3 +135,52 @@
 }
 @media (prefers-reduced-motion: reduce) { .workspace *, .shell .closed { transition: none; } }
 .workspace input[type=file]::file-selector-button { margin-right: 8px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--color-primary); font: 600 13px var(--font-body); cursor: pointer; }
+
+/* ---- Submenu Sidebar (Manajemen Rantai Pasok) ---- */
+.navGroup { display: flex; flex-direction: column; gap: 2px; }
+.navGroupBtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; border-radius: 8px; color: rgba(255, 255, 255, 0.72); font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+.navGroupBtn:hover { background: rgba(255, 255, 255, 0.06); color: var(--color-white); }
+.navGroupBtn[data-active=true] { color: var(--color-white); background: rgba(255, 255, 255, 0.08); }
+.navGroupLabel { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.navSub { display: flex; flex-direction: column; gap: 2px; padding-left: 16px; margin-left: 14px; border-left: 1px solid rgba(170, 220, 171, 0.2); }
+.navSubItem { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; color: rgba(255, 255, 255, 0.65); font-size: 13px; font-weight: 500; transition: background .15s, color .15s; }
+.navSubItem:hover { background: rgba(255, 255, 255, 0.06); color: var(--color-white); }
+.navSubItem[data-active=true] { background: var(--color-primary); color: var(--color-white); }
+
+/* ---- Tabs, Pills & Modal ERP ---- */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1.5px solid var(--border); padding-bottom: 12px; }
+.workspace .tabBtn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px; border: 1.5px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: 13px; font-weight: 600; transition: background .15s, border-color .15s, color .15s; }
+.workspace .tabBtn:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.workspace .tabBtn[data-active=true] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-white); }
+.pillRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.workspace .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.workspace .pill[data-active=true] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-white); }
+.workspace .dangerBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid rgba(192, 57, 43, .35); border-radius: 999px; background: rgba(192, 57, 43, .08); color: #a93226; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.workspace .dangerBtn:hover:not(:disabled) { background: #a93226; border-color: #a93226; color: var(--color-white); }
+.workspace .iconBtn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--color-primary); }
+.workspace .iconBtn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--color-primary); }
+.workspace .iconBtn[data-tone=danger] { color: #a93226; border-color: rgba(192, 57, 43, .3); }
+.workspace .iconBtn[data-tone=danger]:hover:not(:disabled) { background: rgba(192, 57, 43, .08); }
+
+.modalOverlay { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 16px; background: rgba(1, 48, 32, .55); backdrop-filter: blur(2px); }
+.modalCard { width: min(100%, 720px); max-height: calc(100vh - 32px); display: flex; flex-direction: column; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: 0 20px 48px rgba(0, 0, 0, .25); overflow: hidden; }
+.modalCardWide { width: min(100%, 920px); }
+.modalHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+.modalHead h2 { font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.modalBody { padding: 24px; overflow-y: auto; display: grid; gap: 16px; }
+.modalFoot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; padding: 16px 24px; border-top: 1px solid var(--border); background: rgba(5, 71, 43, .02); }
+
+.poLineCard { display: grid; gap: 12px; padding: 16px; border: 1.5px solid var(--border); border-radius: var(--radius); background: rgba(5, 71, 43, .02); }
+.poLineHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.poGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.inlineInput { min-height: 36px !important; padding: 6px 10px !important; font-size: 13px !important; }
+.subList { display: grid; gap: 4px; margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--color-secondary); font-size: 12px; color: var(--text-secondary); }
+.badgeRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.tag[data-tone=aqua] { background: rgba(0, 192, 163, .14); color: var(--color-dark); }
+.hintBox { padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: rgba(170, 220, 171, .14); font-size: 13px; color: var(--text-primary); }
+
+@media (max-width: 768px) {
+  .poGrid { grid-template-columns: minmax(0, 1fr); }
+  .modalHead, .modalBody, .modalFoot { padding: 16px; }
+  .modalFoot .primaryBtn, .modalFoot .ghostBtn, .modalFoot .dangerBtn { width: 100%; }
+}

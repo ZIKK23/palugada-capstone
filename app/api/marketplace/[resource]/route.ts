@@ -31,9 +31,10 @@ async function handle(request: Request, {params}: {params: Promise<{resource: st
       return Response.json({ ok: true });
     }
     if (request.method === 'POST' || request.method === 'PATCH') {
-      if (Number(request.headers.get('content-length') ?? 0) > 450000) throw new MarketplaceError('Ukuran formulir terlalu besar.',413);
+      const limit = resource === 'seller-inventory' ? 850000 : 450000;
+      if (Number(request.headers.get('content-length') ?? 0) > limit) throw new MarketplaceError('Ukuran formulir terlalu besar.',413);
       const raw = await request.text();
-      if (Buffer.byteLength(raw) > 450000) throw new MarketplaceError('Ukuran formulir terlalu besar.',413);
+      if (Buffer.byteLength(raw,'utf8') > limit) throw new MarketplaceError('Ukuran formulir terlalu besar.',413);
       let data: unknown;
       try { data = JSON.parse(raw); } catch { throw new MarketplaceError('Formulir tidak valid.'); }
       const body = asRecord(data);

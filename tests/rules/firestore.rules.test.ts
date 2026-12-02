@@ -475,5 +475,20 @@ describe('koleksi tak terdaftar', () => {
   it('ditolak untuk semua, termasuk superadmin', async () => {
     await assertFails(setDoc(doc(as.superadmin(), 'orders', 'o1'), { total: 1 }));
     await assertFails(getDoc(doc(as.guest(), 'orders', 'o1')));
+    await assertFails(setDoc(doc(as.sellerA(), 'materials', 'm1'), { name: 'Tepung' }));
+    await assertFails(setDoc(doc(as.sellerA(), 'purchases', 'po1'), { total: 1000 }));
+  });
+});
+
+describe('inventaris & replenishment di produk: hanya server', () => {
+  it('browser tidak bisa mengisi atau mengubah field replenishment dan tautan inventaris pada produk', async () => {
+    await assertFails(setDoc(doc(as.sellerA(), 'produk', 'p-repl'), {
+      product_name: 'Kopi', business_id: 'toko-a', is_active: true, replenishment_enabled: true,
+    }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a'), { replenishment_enabled: true }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a'), { reorder_qty: 10 }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a'), { default_vendor_id: 'v-1' }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a'), { material_id: 'm-1' }));
+    await assertFails(updateDoc(doc(as.sellerA(), 'produk', 'p-a'), { unit: 'kg' }));
   });
 });

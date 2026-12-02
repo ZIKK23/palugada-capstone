@@ -11,7 +11,7 @@ Tombol **WhatsApp** dan **link marketplace** tetap ada. Jasa dan Ojek hanya dihu
 | Sisi | Siapa | Isi |
 |---|---|---|
 | **Publik** | Pengunjung / pelanggan | Beranda, katalog dan filter, detail, profil UMKM, favorit, ulasan, Ojek, keranjang, pesanan |
-| **Seller** | Pemilik satu toko yang disetujui | Toko Saya: produk, jasa, setting, penjualan, promo, kontak, inventaris, keuangan |
+| **Seller** | Pemilik satu toko yang disetujui | Toko Saya: produk, jasa, setting, penjualan, promo, kontak, Manajemen Rantai Pasok (inventaris & pembelian/replenishment), keuangan |
 | **Superadmin** | Pengelola kelurahan | Monitoring transaksi, pengajuan seller, UMKM (detail toko, produk/jasa, Tetapkan penjual, import), Ojek, kategori, ulasan, SEO |
 
 ## 2. Tech stack
@@ -49,7 +49,7 @@ app/
 ├── (akun)/                 ← login/ register/ profile/ (tema .theo-theme)
 ├── (dashboard)/            ← PANEL (tema .theo-theme)
 │   ├── admin/              Superadmin: pengajuan, marketplace (Ojek), umkm (+ detail [id], Tetapkan penjual), produk/jasa (hanya tambah, edit, import), kategori, ulasan, seo
-│   └── toko/               Seller: ringkasan, produk/jasa/setting, penjualan, promo, kontak, inventaris, keuangan
+│   └── toko/               Seller: ringkasan, produk/jasa/setting, penjualan, promo, kontak, inventaris, pembelian, keuangan
 └── api/                    account, catalog, marketplace, seller, admin, maintenance
 
 components/marketplace/     BuyerNav, BuyerCatalog, BuyerDetail, BuyerOrders
@@ -83,7 +83,7 @@ Reset `a` dan `button` di `theme-dashboard.css` dibungkus `:where()` supaya kela
 | `/ojek` | Kontak Ojek lewat WhatsApp |
 | `/keranjang`, `/pesanan` | Wajib login |
 | `/login`, `/register`, `/profile` | Profil memuat **Mulai Berjualan**, Alamat pengantaran, dan undangan mengelola toko |
-| `/toko`, `/toko?tab={produk,jasa,settings}`, `/toko/{penjualan,promo,kontak,inventaris,keuangan}` | Hanya role `seller` |
+| `/toko`, `/toko?tab={produk,jasa,settings}`, `/toko/{penjualan,promo,kontak,inventaris,pembelian,keuangan}` | Hanya role `seller` |
 | `/admin` dan turunannya | Hanya role `superadmin` |
 | `/admin/umkm/[id]` | Detail toko: ringkasan, pesanan & GMV 30 hari, tab Produk dan Jasa |
 

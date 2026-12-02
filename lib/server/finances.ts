@@ -37,16 +37,19 @@ function period(params: URLSearchParams) {
 
 async function shopCounts(businessId: string) {
   const db = adminDb();
-  const [orders,newOrders,products] = await Promise.all([
+  const [orders,newOrders,products,materials] = await Promise.all([
     db.collection('orders').where('businessId','==',businessId).where('fulfillmentStatus','in',openStatuses).count().get(),
     db.collection('orders').where('businessId','==',businessId).where('fulfillmentStatus','==','menunggu').count().get(),
     db.collection('produk').where('business_id','==',businessId).where('is_active','==',true).get(),
+    db.collection('materials').where('business_id','==',businessId).get(),
   ]);
+  const lowProducts = products.docs.filter(doc=>!doc.get('deletedAt') && Number(doc.get('stock_available') ?? 0)<=Number(doc.get('min_stock') ?? 0)).length;
+  const lowMaterials = materials.docs.filter(doc=>!doc.get('product_id') && !doc.get('archived') && !doc.get('deletedAt') && doc.get('replenishment_enabled')===true && Number(doc.get('stock') ?? 0)<=Number(doc.get('min_stock') ?? 0)).length;
   return {
     activeOrders:orders.data().count,
     newOrders:newOrders.data().count,
     activeProducts:products.size,
-    lowStock:products.docs.filter(doc=>Number(doc.get('stock_available') ?? 0)<=Number(doc.get('min_stock') ?? 0)).length,
+    lowStock:lowProducts + lowMaterials,
   };
 }
 
