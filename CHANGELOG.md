@@ -4,6 +4,19 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Navigasi dan saringan katalog pembeli
+
+- **Menu:** "Belanja" dan "Makanan" digabung jadi **Produk** di navbar, kotak Beranda, dan Footer. Tombol Semua/Produk/Makanan/Jasa di bawah judul katalog dihapus.
+- **Saringan katalog** ([BuyerCatalog.tsx](components/marketplace/BuyerCatalog.tsx)) pindah dari samping ke atas halaman. Kotak "Cari nama" dihapus (pencarian lewat navbar; kata kunci tampil di jumlah hasil). Kategori diambil dari daftar `kategori` aktif sesuai jenis, bukan dari item yang ada. Dropdown Area dihapus karena di ponsel menutupi layar. Halaman katalog kini punya satu baris alat: tombol **Saring** (dengan jumlah saringan aktif), pilihan urutan, dan jumlah hasil. Saringan aktif tampil sebagai chip yang bisa dihapus satu per satu, plus "Hapus semua". Panel saringan tersembunyi sampai Saring diklik: laci dari kanan di desktop, pop-up dari bawah di ponsel. Panel berisi chip Kategori, Area, dan Pembayaran, tombol tutup, Esc menutup, scroll halaman dikunci, dan tombol **Reset** serta **Tampilkan N hasil**.
+- **Pintasan Beranda** ([page.tsx](app/(public)/page.tsx)): tetap satu baris. Kiri: Produk, Jasa, Toko warga dengan jumlah isinya (Ojek sudah ada di kartu "Butuh ojek?"). Setelah garis pemisah: 6 kategori dengan item terbanyak beserta jumlahnya. Di ponsel baris digeser ke samping.
+- **Beranda ponsel disamakan dengan desktop:** menu Beranda/Produk/Jasa/Ojek/Toko warga tetap tampil di ponsel sebagai baris geser di bawah pencarian, plus **Toko Saya** / **Panel admin** sesuai role (sebelumnya hilang di ponsel). Produk, Jasa, dan Tentang di Beranda jadi baris geser seperti Toko warga, bukan tumpukan. Footer ponsel memakai 3 kolom. Tinggi Beranda ponsel turun dari sekitar 4.845 px ke 2.467 px; desktop tidak berubah.
+- **Audit UX ponsel (375 px):** tautan menu di ponsel kini setinggi 44 px agar mudah disentuh. Urutan judul diperbaiki di katalog dan profil toko dengan judul `h2` tersembunyi untuk pembaca layar (kelas `.srOnly`). "Produk/Jasa lain untukmu" di halaman detail jadi baris geser di ponsel, tinggi halaman produk turun dari sekitar 3.153 px ke 2.526 px. Tidak ada scroll ke samping di semua halaman pembeli.
+- **Error 400 di halaman detail:** kueri ulasan ([reviews.ts](lib/firestore/reviews.ts)) memakai `orderBy('createdAt')` yang butuh indeks gabungan yang tidak ada, jadi satu permintaan selalu gagal sebelum cadangannya jalan. Kini langsung memakai kueri tanpa `orderBy` dan diurutkan di klien, jadi tidak perlu indeks baru atau deploy.
+- **Saringan Pembayaran:** QRIS dan COD (bayar di tempat, `payment_cash`), dari pengaturan toko. QRIS hanya dihitung bila gambar QRIS ada. Hanya tampil bila ada produk; jasa tidak punya checkout.
+- **Area:** Banjarsari Tengah, Utara, Barat, dan Selatan dihapus dari [areas.ts](lib/marketplace/areas.ts) dan `firestore.rules`; tersisa CIBODAS, CIJELEREUN, PALNUNJUK. Saringan Area katalog dan saringan Dusun di `/admin/umkm` (atas permintaan pemilik) hanya menawarkan area resmi. Toko lama yang memakai area itu tetap tersimpan, tetapi tidak muncul di saringan Area sampai areanya diganti.
+
+---
+
 ## 2026-12-02 — Pengecekan sesi tiap 5 menit (sebelumnya 30 detik)
 
 Bagian dari penelusuran lonjakan read. Tiap pengecekan sesi membaca 1 dokumen `users/{uid}`, jadi interval 30 detik memakan 120 read/jam per tab login yang terlihat; kini 12 read/jam.

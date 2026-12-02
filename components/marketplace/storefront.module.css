@@ -43,6 +43,7 @@
 .header .navLinks a { display: flex; align-items: center; min-height: 40px; border-bottom: 3px solid transparent; color: #e3f2e4; font-weight: 600; }
 .header .navLinks a:hover, .header .navLinks [aria-current=page] { color: #fff; border-color: var(--lime); }
 .navLinks > span { display: flex; align-items: center; gap: 4px; color: #e3f2e4; }
+.header .navLinks .roleLink { display: none; }
 .mobileBottom { display: none; }
 
 /* ---- Dasar halaman ---- */
@@ -78,10 +79,13 @@
 .page .promo h2 { font-size: 18px; font-weight: 800; }
 .promo:hover h2 { text-decoration: underline; }
 .promo p { font-size: 14px; line-height: 1.4; }
-.verticals { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 8px; margin-top: 16px; padding: 16px 8px; border-radius: 16px; background: #fff; }
-.page .verticals a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 4px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; }
-.verticals i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--tint); color: var(--green); transition: background .15s; }
+.verticals { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; padding: 16px 8px; border-radius: 16px; background: #fff; overflow-x: auto; scrollbar-width: none; }
+.verticals > * { flex: 1 0 88px; }
+.verticals hr { flex: none; align-self: stretch; width: 1px; margin: 8px 4px; border: 0; background: var(--rule); }
 .verticals [data-main] i { background: var(--mint); color: var(--dark); }
+.page .verticals a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 8px; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; }
+.verticals i { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 4px; border-radius: 50%; background: var(--tint); color: var(--green); transition: background .15s; }
+.verticals small { color: var(--soft); font-size: 12px; font-weight: 500; }
 .verticals a:hover i { background: var(--lime); color: var(--dark); }
 .verticals span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .shopRail { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; }
@@ -119,6 +123,7 @@
 .page .cardBody h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2.8em; font-size: 14px; font-weight: 500; line-height: 1.4; letter-spacing: 0; overflow-wrap: anywhere; }
 .page .cardBody h3 a { color: var(--ink); }
 .cardBody h3 a::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 8px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .price { margin-bottom: auto; color: var(--green); font-size: 16px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
 .page .seller { position: relative; z-index: 2; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: 12px; line-height: 24px; }
 .page a.seller:hover { color: var(--green); text-decoration: underline; }
@@ -132,31 +137,40 @@
 @keyframes rise { from { opacity: 0; transform: translate(-50%,16px); } }
 
 /* ---- Katalog ---- */
-.page .catalogTitle { font-size: clamp(22px,3vw,28px); font-weight: 800; }
-.kinds { display: flex; gap: 8px; margin: 8px 0 16px; overflow-x: auto; scrollbar-width: none; }
-.page .kinds a { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 24px; border: 1px solid var(--rule); border-radius: 24px; background: #fff; color: var(--soft); font-weight: 600; }
-.page .kinds a:hover { border-color: var(--green); color: var(--green); }
-.page .kinds [aria-current=page] { border-color: var(--green); background: var(--green); color: #fff; }
-.catalog { display: grid; grid-template-columns: 216px minmax(0,1fr); gap: 24px; align-items: start; }
-.filters { position: sticky; top: 136px; display: grid; gap: 16px; max-height: calc(100vh - 152px); overflow-y: auto; padding: 16px; border-radius: 8px; background: #fff; }
-.filters > label { display: grid; gap: 8px; min-width: 0; font-size: 14px; font-weight: 700; }
-.page .filters input[type=search], .page .filters select { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid #8fb39b; border-radius: 8px; background: #fff; color: var(--ink); font-size: 15px; }
+.page .catalogTitle { margin-bottom: 24px; font-size: clamp(22px,3vw,28px); font-weight: 800; }
+/* Baris alat: Saring, urutan, jumlah hasil */
+.toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px; border-radius: 8px; background: #fff; }
+.page .filterToggle { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--green); border-radius: 24px; background: #fff; color: var(--green); font-size: 14px; font-weight: 700; }
+.page .filterToggle:hover { background: var(--tint); }
+.filterToggle b { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--green); color: #fff; font-size: 12px; }
+.sorts { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.page .sorts button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 8px; color: var(--soft); font-size: 14px; font-weight: 600; }
+.page .sorts button:hover { background: var(--tint); }
+.page .sorts button[aria-pressed=true] { background: var(--tint); color: var(--green); font-weight: 800; }
+.toolbar p { margin-left: auto; padding-right: 8px; color: var(--soft); font-size: 14px; white-space: nowrap; }
+/* Saringan aktif */
+.activeFilters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.page .activeFilters button { display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 18px; background: var(--tint); color: var(--green); font-size: 13px; font-weight: 700; }
+.page .activeFilters button:hover { background: var(--secondary, #AADCAB); }
+.page .activeFilters .clearAll { background: none; text-decoration: underline; }
+/* Panel saringan: laci kanan di desktop, pop-up bawah di ponsel */
+.sheetBackdrop { position: fixed; inset: 0; z-index: 50; background: #01302080; animation: fade .2s ease-out; }
+.filters[data-open=true] { position: fixed; inset: 0 0 0 auto; z-index: 51; display: flex; flex-direction: column; width: min(420px,100vw); background: #fff; box-shadow: -8px 0 24px #01302033; animation: drawer .25s ease-out; }
+.sheetHead { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 24px; border-bottom: 1px solid var(--rule); }
+.sheetHead h2 { font-size: 18px; font-weight: 800; }
+.page .sheetHead button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--ink); }
+.page .sheetHead button:hover { background: var(--tint); }
+.sheetBody { flex: 1; min-height: 0; display: grid; align-content: start; gap: 24px; overflow-y: auto; overscroll-behavior: contain; padding: 24px; }
+.sheetFoot { display: grid; grid-template-columns: auto 1fr; gap: 8px; padding: 16px 24px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); }
 .filters fieldset { min-width: 0; border: 0; }
-.filters legend { margin-bottom: 4px; font-size: 14px; font-weight: 700; }
-.option { position: relative; display: block; }
+.filters legend { margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.option { position: relative; display: block; min-width: 0; }
 .option input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.option span { display: flex; align-items: center; min-height: 44px; padding: 4px 8px; border-radius: 8px; color: var(--soft); font-size: 14px; }
-.option:hover span { background: var(--tint); }
-.option input:checked + span { background: var(--tint); color: var(--green); font-weight: 700; box-shadow: inset 3px 0 var(--green); }
-.option input:focus-visible + span { outline: 3px solid var(--aqua); outline-offset: -3px; }
-.results { min-width: 0; }
-.sortBar { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; padding: 8px; border-radius: 8px; background: #fff; }
-.sortBar > div { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.page .sortBar button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; color: var(--soft); font-size: 14px; font-weight: 600; }
-.page .sortBar button:hover { background: var(--tint); }
-.page .sortBar button[aria-pressed=true] { background: var(--tint); color: var(--green); font-weight: 800; }
-.sortBar p { margin-left: auto; padding-right: 8px; color: var(--soft); font-size: 14px; white-space: nowrap; }
-.page .sortBar .filterToggle { display: none; }
+.option span { display: flex; align-items: center; min-height: 44px; padding: 4px 16px; border: 1px solid var(--rule); border-radius: 24px; color: var(--soft); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.option:hover span { border-color: var(--green); color: var(--green); }
+.option input:checked + span { border-color: var(--green); background: var(--green); color: #fff; }
+.option input:focus-visible + span { outline: 3px solid var(--aqua); outline-offset: 2px; }
 .page .more { display: flex; margin: 24px auto 0; }
 
 /* ---- Rincian produk dan jasa ---- */
@@ -231,12 +245,16 @@
 
 @media (max-width: 1000px) {
   .shopRail { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 136px; overflow-x: auto; padding-bottom: 8px; }
-  .catalog { grid-template-columns: 184px minmax(0,1fr); gap: 16px; }
   .shopLayout, .detailSection { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 760px) {
   .page { padding: 24px 8px 48px; }
-  .navTools, .navLinks, .header .brand span { display: none; }
+  .navTools, .navLinks > span, .header .brand span { display: none; }
+  /* Menu yang sama dengan desktop, sebagai baris geser. */
+  .navLinks { justify-content: flex-start; gap: 16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .navLinks nav { flex: none; gap: 16px; }
+  .header .navLinks a { flex: none; min-height: 44px; white-space: nowrap; }
+  .header .navLinks .roleLink { display: flex; color: var(--lime); }
   .navMain { gap: 8px; padding: 8px; }
   .header .brand { justify-content: center; min-width: 44px; }
   .header .search input { padding-left: 12px; font-size: 16px; }
@@ -254,27 +272,29 @@
   .page .promo { flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; border-radius: 8px; }
   .page .promo h2 { font-size: 16px; }
   .promo p { font-size: 13px; }
-  .verticals { grid-template-columns: none; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: 80px; margin-top: 8px; padding: 8px; border-radius: 8px; overflow-x: auto; scrollbar-width: none; }
+  .verticals { gap: 4px; margin-top: 8px; padding: 8px 4px; border-radius: 8px; }
+  .verticals > * { flex-basis: 76px; }
   .verticals i { width: 48px; height: 48px; }
   .page .verticals a { font-size: 12px; }
   .page .sectionTitle { margin: 24px 4px 4px; }
   .productGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  /* Beranda: bagian berisi banyak kartu jadi satu baris geser, bukan tumpukan. */
+  .page .rail { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -8px; padding: 0 8px 4px; scroll-padding-inline: 8px; }
+  .page .rail > * { scroll-snap-align: start; }
+  .page .aboutGrid.rail { grid-auto-columns: 80%; gap: 8px; margin-top: 16px; }
+  .aboutGrid.rail article { padding: 16px; border-radius: 8px; background: #fff; }
   .about { margin: 32px 8px 0; scroll-margin-top: 80px; }
   .page .catalogTitle, .pageHead { padding-inline: 8px; }
-  .kinds { margin-inline: -8px; padding-inline: 8px; }
-  .page .kinds a { padding: 0 16px; }
-  .catalog { grid-template-columns: minmax(0,1fr); gap: 8px; }
-  .filters { position: static; max-height: none; display: none; }
-  .filters[data-open=true] { display: grid; }
-  .filters fieldset { display: flex; flex-wrap: wrap; gap: 8px; }
-  .filters legend { float: left; width: 100%; }
-  .option span { border: 1px solid var(--rule); border-radius: 24px; padding: 4px 16px; }
-  .option input:checked + span { border-color: var(--green); box-shadow: none; }
-  .sortBar { flex-wrap: wrap; gap: 0; justify-content: space-between; }
-  .sortBar > div { flex: 1 0 100%; border-bottom: 1px solid var(--rule); }
-  .page .sortBar button { padding: 0 12px; }
-  .sortBar p { margin: 0; padding-left: 8px; }
-  .page .sortBar .filterToggle { display: flex; color: var(--green); }
+  .toolbar { flex-wrap: wrap; gap: 0; }
+  .sorts { order: -1; flex: 1 0 100%; margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+  .page .sorts button { padding: 0 12px; }
+  .toolbar p { margin: 0; padding-left: 8px; }
+  .page .filterToggle { order: 1; margin-left: auto; }
+  .filters[data-open=true] { inset: auto 0 0; width: auto; max-height: 85dvh; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px #01302033; animation-name: sheet; }
+  .filters[data-open=true]::before { content: ''; align-self: center; flex: none; width: 40px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--rule); }
+  .sheetHead { padding-left: 16px; }
+  .sheetBody { padding: 16px; }
+  .sheetFoot { padding-inline: 16px; }
   .page .breadcrumb { margin: -8px 0 0 8px; }
   .detailGrid { grid-template-columns: minmax(0,1fr); gap: 16px; padding: 0 0 16px; border-radius: 8px; overflow: hidden; }
   .detailArt { border-radius: 0; }
@@ -298,6 +318,10 @@
   .shopCard > div { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .toast { animation: none; }
+  .toast, .sheetBackdrop, .filters[data-open=true] { animation: none; }
   .verticals i { transition: none; }
 }
+
+@keyframes sheet { from { transform: translateY(100%); } }
+@keyframes drawer { from { transform: translateX(100%); } }
+@keyframes fade { from { opacity: 0; } }

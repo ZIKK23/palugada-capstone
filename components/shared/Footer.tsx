@@ -3,9 +3,9 @@ import Link from 'next/link';
 import styles from './footer.module.css';
 
 const groups = [
-  { title: 'Belanja', links: [['Produk UMKM','/katalog?type=product'],['Makanan lokal','/katalog?type=product&food=1'],['Jasa warga','/katalog?type=service'],['Ojek','/ojek']] },
+  { title: 'Belanja', links: [['Produk UMKM','/katalog?type=product'],['Jasa warga','/katalog?type=service'],['Ojek','/ojek']] },
   { title: 'Akun', links: [['Keranjang','/keranjang'],['Pesanan Saya','/pesanan'],['Profil','/profile']] },
-  { title: 'Palugada', links: [['Toko warga','/bisnis'],['Mulai berjualan','/profile'],['Tentang','/#tentang']] },
+  { title: 'Palugada', links: [['Toko warga','/bisnis'],['Mulai berjualan','/profile']] },
 ];
 
 const Footer = () => <footer className={styles.footer}>

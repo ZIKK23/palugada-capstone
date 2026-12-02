@@ -29,32 +29,15 @@ function toReviewItem(id: string, data: Record<string, unknown>): ReviewItem {
 }
 
 export async function getReviews(itemId: string, itemType: 'product' | 'service'): Promise<ReviewItem[]> {
-  try {
-    const q = query(
-      collection(db, COLLECTION),
-      where('item_id', '==', itemId),
-      where('item_type', '==', itemType),
-      orderBy('createdAt', 'desc')
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => toReviewItem(d.id, d.data() as Record<string, unknown>));
-  } catch (err) {
-    console.warn('[getReviews] Primary query error, attempting fallback without orderBy:', err);
-    try {
-      const fallbackQ = query(
-        collection(db, COLLECTION),
-        where('item_id', '==', itemId),
-        where('item_type', '==', itemType)
-      );
-      const snap = await getDocs(fallbackQ);
-      const list = snap.docs.map((d) => toReviewItem(d.id, d.data() as Record<string, unknown>));
-      list.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
-      return list;
-    } catch (fallbackErr) {
-      console.error('[getReviews] Fallback query error:', fallbackErr);
-      throw fallbackErr;
-    }
-  }
+  // Ulasan per item sedikit: urutkan di klien agar tidak butuh indeks gabungan
+  // (item_id, item_type, createdAt) yang dulu membuat satu permintaan selalu gagal 400.
+  const snap = await getDocs(query(
+    collection(db, COLLECTION),
+    where('item_id', '==', itemId),
+    where('item_type', '==', itemType)
+  ));
+  const list = snap.docs.map((d) => toReviewItem(d.id, d.data() as Record<string, unknown>));
+  return list.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
 }
 
 export async function getAllReviews(): Promise<ReviewItem[]> {

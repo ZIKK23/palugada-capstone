@@ -1,8 +1,8 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { ClipboardList, Home, LayoutDashboard, MapPin, Search, ShoppingCart, Store, UserRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { trackClickEvent } from '@/lib/firestore/analytics';
@@ -11,10 +11,24 @@ import { onCartChange } from '@/lib/marketplace/storefront';
 import styles from './storefront.module.css';
 
 const primaryLinks = [
-  { href:'/', label:'Beranda' }, { href:'/katalog?type=product', label:'Belanja' },
-  { href:'/katalog?type=product&food=1', label:'Makanan' }, { href:'/katalog?type=service', label:'Jasa' },
-  { href:'/ojek', label:'Ojek' }, { href:'/bisnis', label:'Toko warga' }, { href:'/#tentang', label:'Tentang' },
+  { href:'/', label:'Beranda', active:(path: string) => path === '/' },
+  { href:'/katalog?type=product', label:'Produk', active:(path: string, type: string | null) => path.startsWith('/produk/') || (path === '/katalog' && type === 'product') },
+  { href:'/katalog?type=service', label:'Jasa', active:(path: string, type: string | null) => path.startsWith('/layanan/') || (path === '/katalog' && type === 'service') },
+  { href:'/ojek', label:'Ojek', active:(path: string) => path === '/ojek' },
+  { href:'/bisnis', label:'Toko warga', active:(path: string) => path === '/bisnis' || path.startsWith('/bisnis/') },
 ];
+
+function PrimaryLinks({ type = null }: { type?: string | null }) {
+  const pathname = usePathname();
+  return <nav aria-label="Navigasi utama">
+    {primaryLinks.map(({href,label,active}) => <Link href={href} key={href} aria-current={active(pathname,type) ? 'page' : undefined}>{label}</Link>)}
+  </nav>;
+}
+
+// useSearchParams butuh Suspense agar halaman statis tetap bisa dirender di server.
+function PrimaryLinksWithQuery() {
+  return <PrimaryLinks type={useSearchParams().get('type')}/>;
+}
 
 export default function BuyerNav() {
   const pathname = usePathname();
@@ -67,9 +81,9 @@ export default function BuyerNav() {
         </div>
       </div>
       <div className={styles.navLinks}>
-        <nav aria-label="Navigasi utama">
-          {primaryLinks.map(({href,label}) => <Link href={href} key={href} aria-current={pathname === href ? 'page' : undefined}>{label}</Link>)}
-        </nav>
+        <Suspense fallback={<PrimaryLinks/>}><PrimaryLinksWithQuery/></Suspense>
+        {role === 'superadmin' && <Link className={styles.roleLink} href="/admin">Panel admin</Link>}
+        {role === 'seller' && <Link className={styles.roleLink} href="/toko">Toko Saya</Link>}
         <span><MapPin aria-hidden size={16}/>Banjarsari, Garut</span>
       </div>
     </header>

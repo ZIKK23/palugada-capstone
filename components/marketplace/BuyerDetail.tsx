@@ -120,7 +120,7 @@ export default function BuyerDetail({ product,service,business,related }: Detail
     </div>
     {related.length > 0 && <section>
       <header className={styles.sectionTitle}><h2>{product ? 'Produk lain untukmu' : 'Jasa lain untukmu'}</h2></header>
-      <div className={styles.productGrid}>{related.map(other => <BuyerCard key={other.id} item={other}/>)}</div>
+      <div className={`${styles.productGrid} ${styles.rail}`}>{related.map(other => <BuyerCard key={other.id} item={other}/>)}</div>
     </section>}
   </main>;
 }

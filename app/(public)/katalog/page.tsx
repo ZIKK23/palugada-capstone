@@ -7,8 +7,8 @@ interface PageProps {
 }
 
 export default async function CatalogPage({ searchParams }: PageProps) {
-  const [params, { items }] = await Promise.all([searchParams,loadBuyerCatalog()]);
+  const [params, { items, categories }] = await Promise.all([searchParams,loadBuyerCatalog()]);
   const kind = params.type === 'product' || params.type === 'service' ? params.type : undefined;
-  return <BuyerCatalog key={JSON.stringify(params)} items={items} kind={kind} food={params.food === '1'}
+  return <BuyerCatalog key={JSON.stringify(params)} items={items} categories={categories} kind={kind} food={params.food === '1'}
     initialQuery={params.search || params.q || params.keyword || ''} initialCategory={params.category || ''}/>;
 }

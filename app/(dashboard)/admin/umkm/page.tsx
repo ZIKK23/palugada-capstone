@@ -10,6 +10,7 @@ import type { Business } from '@/lib/firestore/types';
 import { cancelOwnerInvite, getOwnerOverview, type OwnerInvite } from '@/lib/account/owner-invites';
 import { getAdminShops, type ShopAggregate } from '@/lib/account/admin-shops';
 import { READINESS_SHORT_LABELS } from '@/lib/marketplace/admin-metrics';
+import { AREAS } from '@/lib/marketplace/areas';
 import { money } from '@/lib/marketplace/contracts';
 import AssignOwnerModal from './AssignOwnerModal';
 import styles from './umkm.module.css';
@@ -99,9 +100,8 @@ export default function AdminUmkmPage() {
   }, [search, filterArea, businesses, showArchived]);
 
   // Distinct areas for filter dropdown
-  const uniqueAreas = Array.from(
-    new Set(businesses.map((b) => b.area_name).filter(Boolean))
-  ) as string[];
+  // Hanya area resmi; area lama di luar daftar tidak ditawarkan sebagai saringan.
+  const uniqueAreas = AREAS.filter((area) => businesses.some((b) => b.area_name === area));
 
   const showToast = (msg: string, ok: boolean) => {
     setToast({ msg, ok });

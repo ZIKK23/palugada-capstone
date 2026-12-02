@@ -43,6 +43,7 @@ export default function BusinessDetailClient({ business, items }: BusinessDetail
             <button key={value} type="button" role="tab" id={`tab-${value}`} aria-controls="isi-toko" aria-selected={tab === value} onClick={() => setTab(value)}>{label}</button>)}
         </div>
         <div id="isi-toko" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+          <h2 className={styles.srOnly}>{tab === 'product' ? 'Produk toko' : 'Jasa toko'}</h2>
           {shown.length ? <div className={styles.productGrid}>{shown.map(item => <BuyerCard key={item.id} item={item}/>)}</div>
             : <div className={styles.empty}><PackageOpen size={40} aria-hidden/><p>{tab === 'product' ? 'Toko ini belum menampilkan produk.' : 'Toko ini belum menampilkan jasa.'}</p></div>}
         </div>
