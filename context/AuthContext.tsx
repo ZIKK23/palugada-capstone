@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const updateVisible = () => { if (document.visibilityState==='visible') void update(); };
     void update();
-    const timer = window.setInterval(updateVisible,30_000);
+    const timer = window.setInterval(updateVisible,300_000); // 5 menit; fokus tab dan aksi akun tetap langsung mengecek
     window.addEventListener(ACCOUNT_EVENT,update);
     document.addEventListener('visibilitychange',updateVisible);
     return () => {

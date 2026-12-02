@@ -48,7 +48,7 @@ Disusun 25 November 2026 untuk `palugada-nonprod`. Dijalankan manual di browser.
 | A4 | Superadmin | `/admin/pengajuan`: tolak dengan alasan, izinkan ajukan ulang | Seller melihat alasan dan tombol ajukan ulang | OK (audit) |
 | A5 | Calon seller | Ajukan ulang | Status Menunggu lagi | Dikerjakan pemilik |
 | A6 | Superadmin | Setujui dan tautkan ke Kameumeut | Disetujui; tidak ada toko baru | Berbeda: disetujui sebagai toko baru |
-| A7 | Seller | Tunggu sekitar 30 detik atau muat ulang | Menu Toko Saya muncul dan `/toko` terbuka | OK |
+| A7 | Seller | Pindah tab lalu kembali, atau muat ulang (pengecekan otomatis tiap 5 menit) | Menu Toko Saya muncul dan `/toko` terbuka | OK |
 
 ## B. Toko, stok, dan promo
 

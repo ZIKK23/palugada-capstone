@@ -119,7 +119,7 @@ Ada **tiga jalur data**:
 ## 6. Cara kerja fitur utama
 
 **Login & role** — [context/AuthContext.tsx](context/AuthContext.tsx)
-Sesi disimpan sebagai cookie HttpOnly. Browser memeriksa sesi dan role setiap 30 detik saat halaman terlihat.
+Sesi disimpan sebagai cookie HttpOnly. Browser memeriksa sesi dan role setiap 5 menit saat halaman terlihat, juga langsung saat tab kembali dibuka atau setelah aksi akun.
 Register selalu membuat role `pelanggan`; role hanya diubah server (dokumen `users` + custom claims). Setelah login: superadmin → `/admin`, lainnya → `/`.
 Penjaga halaman `/admin` dan `/toko` adalah redirect di browser; data dijaga Rules dan pemeriksaan server.
 

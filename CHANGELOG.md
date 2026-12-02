@@ -4,6 +4,15 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Pengecekan sesi tiap 5 menit (sebelumnya 30 detik)
+
+Bagian dari penelusuran lonjakan read. Tiap pengecekan sesi membaca 1 dokumen `users/{uid}`, jadi interval 30 detik memakan 120 read/jam per tab login yang terlihat; kini 12 read/jam.
+
+- [context/AuthContext.tsx](context/AuthContext.tsx): interval `30_000` → `300_000`. Pengecekan langsung saat tab kembali terlihat dan setelah login, logout, atau aksi akun (`ACCOUNT_EVENT`) tetap ada.
+- **Dampak:** keamanan tidak berubah. API server membaca role dari `users/{uid}` di tiap request, dan Rules memakai claim token yang diperbarui sendiri saat kedaluwarsa. Yang terasa: seller yang baru disetujui melihat menu Toko paling lama 5 menit kemudian, kecuali pindah tab atau muat ulang. [RINGKASAN_PROJECT.md](RINGKASAN_PROJECT.md) dan [docs/uat-nonprod.md](docs/uat-nonprod.md) (A7) disesuaikan.
+
+---
+
 ## 2026-12-02 — Cache analitik `/admin` bertahan saat muat ulang (sessionStorage)
 
 Diminta pemilik setelah tinjauan keamanan. Sebelumnya cache analitik hanya di memori, jadi F5 di `/admin` membaca ulang sampai 1.000 event.
