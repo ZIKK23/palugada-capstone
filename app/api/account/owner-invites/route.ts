@@ -1,3 +1,4 @@
+import { refreshCatalog } from '@/lib/firestore/catalog-version';
 import { requireSession } from '@/lib/server/session';
 import { DecisionError, healSellerClaims } from '@/lib/server/seller-applications';
 import { myInvites, respondInvite, validBusinessId } from '@/lib/server/owner-invites';
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   }
   try {
     const result = await respondInvite(session.uid, businessId, action === 'accept');
+    // Pemilik baru mengubah kesiapan checkout toko di /admin/umkm.
+    if (action === 'accept') refreshCatalog();
     return Response.json({ ok: true, outcome: result.outcome, business_id: businessId, already_accepted: result.alreadyAccepted });
   } catch (err) {
     if (err instanceof DecisionError) return Response.json({ error: err.message }, { status: err.status });

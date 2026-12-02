@@ -4,6 +4,7 @@ import { adminAuth, adminDb } from './admin';
 import { docId, MarketplaceError } from './marketplace';
 import type { Session } from './session';
 import { jakartaDayWindow } from '@/lib/marketplace/dates';
+import { catalogState } from '@/lib/firestore/catalog-cache';
 import { addToTrend, checkoutReadiness, emptyTrend, isCancelled, orderGmv, shopCheckoutOptions, type ReadinessGap } from '@/lib/marketplace/admin-metrics';
 
 const MAX_ORDERS = 20_000;
@@ -86,6 +87,25 @@ export async function shopAggregates() {
     if (shop) shop.readiness = checkoutReadiness(doc.data(), stocked.has(doc.id));
   }
   return { start, end, shops: result };
+}
+
+// Agregat membaca semua produk, jasa, toko aktif, dan pesanan 30 hari, jadi hasilnya
+// dipakai ulang selama AGGREGATE_MS per instance server. Perubahan katalog lewat endpoint
+// (refreshCatalog) mengganti penanda versi dan langsung membuang cache; pesanan baru
+// baru terlihat setelah batas waktu habis.
+const AGGREGATE_MS = 5 * 60_000;
+type Aggregates = Awaited<ReturnType<typeof shopAggregates>>;
+let aggregateCache: { stamp: string; until: number; value: Promise<Aggregates> } | undefined;
+
+export async function cachedShopAggregates(): Promise<Aggregates> {
+  const stamp = await Promise.resolve(catalogState.version?.()).catch(() => undefined) ?? '';
+  const now = Date.now();
+  if (aggregateCache && aggregateCache.stamp === stamp && now < aggregateCache.until) return aggregateCache.value;
+  const entry = { stamp, until: now + AGGREGATE_MS, value: shopAggregates() };
+  aggregateCache = entry;
+  // Gagal tidak disimpan: permintaan berikutnya mencoba lagi.
+  entry.value.catch(() => { if (aggregateCache === entry) aggregateCache = undefined; });
+  return entry.value;
 }
 
 // ============================================================

@@ -4,6 +4,17 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Cache agregat `/admin/umkm`
+
+Diminta pemilik (pengecualian `/admin`). Setiap kali `/admin/umkm` dibuka, `shopAggregates` membaca semua produk aktif, jasa aktif, toko aktif, dan pesanan 30 hari.
+
+- **Cache server 5 menit** (`cachedShopAggregates` di [lib/server/admin-monitoring.ts](lib/server/admin-monitoring.ts)), dipakai oleh `GET /api/admin/umkm`. Cache dibuang begitu penanda versi katalog berubah (`refreshCatalog`), yaitu saat produk/jasa/toko diubah lewat endpoint mana pun. Pesanan baru baru terlihat setelah paling lama 5 menit. Cache berlaku per instance server; permintaan yang gagal tidak disimpan.
+- **Pemilik baru membuang cache:** terima undangan pemilik (`/api/account/owner-invites`, aksi `accept`) dan setujui pengajuan seller (`/api/admin/seller-applications/[uid]/approve`) kini memanggil `refreshCatalog()`, karena kesiapan checkout memeriksa pemilik. Persetujuan pengajuan juga bisa membuat toko baru, jadi katalog publik ikut diperbarui; sebelumnya toko baru baru muncul setelah cache katalog 15 menit habis.
+- Daftar toko (`getAllBisnis`) dan ringkasan undangan pemilik tetap dibaca langsung tiap kali halaman dibuka.
+- **Verifikasi:** tes baru di [tests/server/admin-monitoring.test.ts](tests/server/admin-monitoring.test.ts) (cache dipakai ulang, dibuang saat versi berubah dan setelah 5 menit); tes server admin-monitoring, owner-invites, dan seller-applications 63/63 lulus. Di browser (nonprod, superadmin): muat ulang `/admin/umkm` menurunkan respons agregat dari sekitar 1,2 detik menjadi sekitar 0,4 detik dengan kolom transaksi dan kesiapan tetap terisi, tanpa error di console.
+
+---
+
 ## 2026-12-02 — Cache analitik `/admin` per tab
 
 Diminta pemilik (pengecualian `/admin`) untuk mengurangi baca Firestore: sebelumnya setiap kali dashboard dibuka, sampai 1.000 event `analytics_events` dibaca ulang.

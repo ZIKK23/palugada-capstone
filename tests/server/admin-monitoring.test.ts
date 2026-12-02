@@ -12,12 +12,13 @@ const db = getFirestore(app);
 vi.mock('@/lib/server/admin', () => ({ adminDb: () => db, adminAuth: () => getAuth(app), prepareAdmin: async () => {} }));
 const refreshCatalog = vi.fn();
 vi.mock('@/lib/firestore/catalog-version', () => ({ refreshCatalog }));
-const { platformMetrics, shopAggregates, shopDetail, deactivateCatalogItem, unlockCatalogItem } = await import('@/lib/server/admin-monitoring');
+const { platformMetrics, shopAggregates, cachedShopAggregates, shopDetail, deactivateCatalogItem, unlockCatalogItem } = await import('@/lib/server/admin-monitoring');
 const { GET: GET_DETAIL } = await import('@/app/api/admin/umkm/[id]/route');
 const { POST: POST_ACTION } = await import('@/app/api/admin/umkm/[id]/[action]/route');
 const { GET } = await import('@/app/api/admin/monitoring/route');
 const { GET: GET_UMKM } = await import('@/app/api/admin/umkm/route');
 const { jakartaDayWindow } = await import('@/lib/marketplace/dates');
+const { catalogState } = await import('@/lib/firestore/catalog-cache');
 
 const DAY = 86_400_000;
 const order = (createdAt: number, extra: Record<string, unknown> = {}) => ({
@@ -124,6 +125,27 @@ describe('shopAggregates', () => {
     expect(result.end - result.start).toBe(30 * DAY);
     expect(result.shops.a).toEqual({ orders30: 3, gmv30: 25000, activeProducts: 2, activeServices: 1, readiness: { ready: true, missing: [] } });
     expect(result.shops.b).toEqual({ orders30: 1, gmv30: 7000, activeProducts: 1, activeServices: 0, readiness: { ready: true, missing: [] } });
+  });
+
+  it('reuses cached aggregates until the catalog version changes or the time limit passes', async () => {
+    let stamp = 'v1';
+    catalogState.version = async () => stamp;
+    try {
+      await db.doc('bisnis/a').set(readyShop);
+      await db.collection('produk').add(product('a'));
+      expect((await cachedShopAggregates()).shops.a.activeProducts).toBe(1);
+      await db.collection('produk').add(product('a'));
+      // Pembacaan kedua memakai cache: produk baru belum terhitung.
+      expect((await cachedShopAggregates()).shops.a.activeProducts).toBe(1);
+      stamp = 'v2';
+      expect((await cachedShopAggregates()).shops.a.activeProducts).toBe(2);
+      await db.collection('produk').add(product('a'));
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5 * 60_000 + 1);
+      expect((await cachedShopAggregates()).shops.a.activeProducts).toBe(3);
+    } finally {
+      vi.restoreAllMocks();
+      catalogState.version = undefined;
+    }
   });
 
   it('reports one readiness code per gap', async () => {

@@ -1,3 +1,4 @@
+import { refreshCatalog } from '@/lib/firestore/catalog-version';
 import { requireSession } from '@/lib/server/session';
 import { approveApplication, DecisionError } from '@/lib/server/seller-applications';
 
@@ -15,6 +16,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
 
   try {
     const result = await approveApplication(uid, session.uid, link);
+    // Toko baru atau pemilik baru: katalog publik dan agregat /admin/umkm perlu dimuat ulang.
+    refreshCatalog();
     return Response.json({ ok: true, business_id: result.businessId, already_approved: result.alreadyApproved });
   } catch (err) {
     if (err instanceof DecisionError) return Response.json({ error: err.message }, { status: err.status });
