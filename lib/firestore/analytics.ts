@@ -279,9 +279,52 @@ function toLocalDateStr(date: Date): string {
    Muatan pertama membaca sampai 1.000 event; setelah itu hanya event
    baru yang diambil, dan pembacaan berhenti selama tab tidak terlihat.
    Event bersifat tambah-saja di Rules, jadi data lama tidak perlu dibaca ulang.
+
+   Hasilnya disimpan di memori tab (bukan per komponen): kembali ke /admin
+   dari menu lain langsung memakai data ini dan hanya meminta event baru,
+   paling cepat POLL_MS setelah pembacaan terakhir. Muat ulang halaman
+   (F5) mengosongkannya.
    ============================================================ */
 const MAX_EVENTS = 1000;
 const POLL_MS = 60_000;
+
+interface AnalyticsCache {
+  events: AnalyticsEvent[];
+  cursor?: Timestamp;
+  loadedAt?: number;
+  inflight?: Promise<void>;
+}
+const cache: AnalyticsCache = { events: [] };
+
+/** Satu pembacaan untuk semua pelanggan; dipakai bersama bila dipanggil bersamaan (mis. Strict Mode). */
+function refreshAnalytics(): Promise<void> {
+  cache.inflight ??= (async () => {
+    try {
+      const snapshot = await getDocs(query(
+        collection(db, ANALYTICS_COL),
+        ...(cache.cursor ? [where('createdAt', '>=', cache.cursor)] : []),
+        orderBy('createdAt', 'desc'),
+        limit(MAX_EVENTS),
+      ));
+      const rows = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }));
+      // Siapa pun boleh membuat event, jadi createdAt dari masa depan tidak boleh menahan kursor.
+      const now = Date.now();
+      const newest = rows.map((row) => row.data.createdAt)
+        .find((value): value is Timestamp => value instanceof Timestamp && value.toDate().getTime() <= now);
+      cache.cursor = newest ?? cache.cursor;
+      // ">=" ikut mengembalikan event terakhir, supaya event berwaktu sama tidak terlewat.
+      const ids = new Set(rows.map((row) => row.id));
+      cache.events = [
+        ...rows.map((row) => toAnalyticsEvent(row.id, row.data)),
+        ...cache.events.filter((event) => !ids.has(event.event_id)),
+      ].slice(0, MAX_EVENTS);
+      cache.loadedAt = now;
+    } finally {
+      cache.inflight = undefined;
+    }
+  })();
+  return cache.inflight;
+}
 
 export function subscribeAnalytics(
   callback: (stats: DashboardStats) => void,
@@ -290,31 +333,11 @@ export function subscribeAnalytics(
   let active = true;
   let due = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let events: AnalyticsEvent[] = [];
-  let cursor: Timestamp | undefined;
 
   async function poll() {
     try {
-      const snapshot = await getDocs(query(
-        collection(db, ANALYTICS_COL),
-        ...(cursor ? [where('createdAt', '>=', cursor)] : []),
-        orderBy('createdAt', 'desc'),
-        limit(MAX_EVENTS),
-      ));
-      if (!active) return;
-      const rows = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() as Record<string, unknown> }));
-      // Siapa pun boleh membuat event, jadi createdAt dari masa depan tidak boleh menahan kursor.
-      const now = Date.now();
-      const newest = rows.map((row) => row.data.createdAt)
-        .find((value): value is Timestamp => value instanceof Timestamp && value.toDate().getTime() <= now);
-      cursor = newest ?? cursor;
-      // ">=" ikut mengembalikan event terakhir, supaya event berwaktu sama tidak terlewat.
-      const ids = new Set(rows.map((row) => row.id));
-      events = [
-        ...rows.map((row) => toAnalyticsEvent(row.id, row.data)),
-        ...events.filter((event) => !ids.has(event.event_id)),
-      ].slice(0, MAX_EVENTS);
-      callback(aggregateEvents(events));
+      await refreshAnalytics();
+      if (active) callback(aggregateEvents(cache.events));
     } catch (err) {
       if (!active) return;
       console.error('[analytics_events] snapshot error:', err);
@@ -333,7 +356,13 @@ export function subscribeAnalytics(
   }
 
   document.addEventListener('visibilitychange', resume);
-  tick();
+  if (cache.loadedAt === undefined) {
+    tick();
+  } else {
+    // Data tab ini sudah ada: tampilkan langsung, baca event baru sesuai jadwal semula.
+    callback(aggregateEvents(cache.events));
+    timer = setTimeout(tick, Math.max(0, cache.loadedAt + POLL_MS - Date.now()));
+  }
   return () => {
     active = false;
     clearTimeout(timer);

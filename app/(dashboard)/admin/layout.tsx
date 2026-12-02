@@ -97,7 +97,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <nav className={styles.nav} aria-label="Admin navigation">
             <span className={styles.navSection}>Menu</span>
             {NAV_ITEMS.map((item) => (
-              <a
+              // Link (bukan <a>): pindah menu tanpa memuat ulang halaman, jadi cache analitik /admin tetap terpakai.
+              <Link
                 key={item.href}
                 href={item.href}
                 className={styles.navItem}
@@ -106,7 +107,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               >
                 <span className={styles.navIcon}>{item.icon}</span>
                 {item.label}
-              </a>
+              </Link>
             ))}
           </nav>
         </div>

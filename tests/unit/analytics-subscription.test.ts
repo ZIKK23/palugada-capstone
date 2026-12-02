@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { subscribeAnalytics, type DashboardStats } from '@/lib/firestore/analytics';
+import type { DashboardStats } from '@/lib/firestore/analytics';
+
+// Cache analitik hidup di modul; tiap tes memuat modul baru supaya tidak saling bocor.
+let subscribeAnalytics: typeof import('@/lib/firestore/analytics').subscribeAnalytics;
 
 interface Sent { clauses: { kind: string; field?: string; op?: string; value?: unknown; count?: number }[] }
 interface Row { id: string; at: string }
@@ -26,7 +29,9 @@ describe('langganan analitik dashboard', () => {
     await vi.advanceTimersByTimeAsync(0);
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ subscribeAnalytics } = await import('@/lib/firestore/analytics'));
     vi.useFakeTimers({now:NOW});
     seen = [];
     stop = () => {};
@@ -97,5 +102,30 @@ describe('langganan analitik dashboard', () => {
     await minute();
     await show('visible');
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('kembali ke dashboard memakai data tab ini tanpa membaca ulang', async () => {
+    fetchMock.mockResolvedValueOnce(page([{id:'a',at:ago(5)}]));
+    await start();
+    stop();
+    await vi.advanceTimersByTimeAsync(20_000);
+    seen = [];
+    await start();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(seen.at(-1)?.totalEvents).toBe(1);
+    // Event baru dibaca sesuai jadwal semula (60 detik sejak pembacaan terakhir), memakai kursor.
+    await vi.advanceTimersByTimeAsync(39_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(cursor(1)?.value).toEqual({timestampValue:ago(5)});
+  });
+
+  it('dua pelanggan bersamaan (Strict Mode) berbagi satu pembacaan', async () => {
+    const first = subscribeAnalytics(()=>{},()=>{});
+    first();
+    await start();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(1);
   });
 });

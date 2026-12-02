@@ -4,6 +4,16 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Cache analitik `/admin` per tab
+
+Diminta pemilik (pengecualian `/admin`) untuk mengurangi baca Firestore: sebelumnya setiap kali dashboard dibuka, sampai 1.000 event `analytics_events` dibaca ulang.
+
+- **Cache di memori tab** ([lib/firestore/analytics.ts](lib/firestore/analytics.ts)): event, kursor, dan waktu baca terakhir disimpan di modul, bukan di komponen. Kembali ke `/admin` langsung menampilkan data itu dan hanya meminta event baru sejak kursor, paling cepat 60 detik setelah pembacaan terakhir. Pembacaan yang sedang berjalan dipakai bersama, sehingga pemasangan ganda React Strict Mode di dev tidak membaca dua kali. Muat ulang halaman (F5) tetap memuat penuh.
+- **Sidebar admin memakai `Link`** ([app/(dashboard)/admin/layout.tsx](app/(dashboard)/admin/layout.tsx)): sebelumnya `<a>` biasa sejak commit awal, sehingga setiap klik menu memuat ulang seluruh halaman dan cache ikut hilang.
+- **Verifikasi:** 2 tes unit baru (kembali ke dashboard tanpa baca ulang; dua pelanggan berbagi satu pembacaan), total 37 lulus. Di browser (nonprod, superadmin): `/admin` → Kategori → Dashboard membuat **0** permintaan ke `analytics_events`, dashboard tetap menampilkan datanya, tanpa error di console.
+
+---
+
 ## 2026-12-02 — Tren aktivitas 7/30/90 hari dan TTL `analytics_events`
 
 Diminta pemilik (pengecualian `/admin`) setelah lonjakan baca Firestore sekitar 15 ribu per jam.
