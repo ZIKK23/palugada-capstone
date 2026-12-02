@@ -5,9 +5,7 @@ import Icon from '@/components/shared/Icon';
 import { useEffect, useState } from 'react';
 import { subscribeAnalytics } from '@/lib/firestore/analytics';
 import type { DashboardStats, EventType } from '@/lib/firestore/analytics';
-import { getAllProduk } from '@/lib/firestore/produk';
-import { getAllJasa } from '@/lib/firestore/jasa';
-import { getAllBisnis } from '@/lib/firestore/bisnis';
+import type { PopularItem } from '@/lib/marketplace/popular-items';
 import { getPlatformMetrics, type MetricRange, type PlatformMetrics } from '@/lib/account/admin-shops';
 import { money } from '@/lib/marketplace/contracts';
 import TrendChart, { type TrendSeries } from './TrendChart';
@@ -349,49 +347,22 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [trendRange, setTrendRange] = useState<MetricRange>(30);
   const [topItemsFilter, setTopItemsFilter] = useState<'all' | 'produk' | 'jasa'>('all');
-  const [topItemsFromDb, setTopItemsFromDb] = useState<{
-    name: string;
-    businessName?: string;
-    count: number;
-    thumb?: string | null;
-    type: 'produk' | 'jasa';
-  }[]>([]);
+  const [topItemsFromDb, setTopItemsFromDb] = useState<PopularItem[]>([]);
 
-  // Subscribe realtime ke Firestore & load produk + jasa clickCount
+  // Analitik dipantau berkala; item populer dari cache katalog server (angka klik bisa tertinggal ≤15 menit).
   useEffect(() => {
+    let active = true;
     const unsub = subscribeAnalytics(
       (data) => { setStats(data); setLoading(false); },
       () => { setLoading(false); },
     );
 
-    Promise.all([getAllProduk(), getAllJasa(), getAllBisnis()]).then(([products, services, businesses]) => {
-      const bMap = new Map(businesses.map((b) => [b.business_id, b.business_name]));
+    fetch('/api/catalog/popular')
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items: PopularItem[] }) => { if (active) setTopItemsFromDb(data.items ?? []); })
+      .catch((err) => console.error('[admin] item populer:', err));
 
-      const prodItems = products
-        .filter((p) => !p.deletedAt && p.is_active !== false)
-        .map((p) => ({
-          name: p.product_name,
-          businessName: bMap.get(p.business_id) || 'UMKM Banjarsari',
-          count: p.clickCount ?? 0,
-          thumb: p.thumbnail_url,
-          type: 'produk' as const,
-        }));
-
-      const serviceItems = services
-        .filter((s) => !s.deletedAt && s.is_active !== false)
-        .map((s) => ({
-          name: s.service_name,
-          businessName: bMap.get(s.business_id) || 'UMKM Banjarsari',
-          count: s.clickCount ?? 0,
-          thumb: s.thumbnail_url,
-          type: 'jasa' as const,
-        }));
-
-      const combined = [...prodItems, ...serviceItems].sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
-      setTopItemsFromDb(combined);
-    });
-
-    return () => unsub();
+    return () => { active = false; unsub(); };
   }, []);
 
   // Hitung max untuk progress bar channel

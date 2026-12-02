@@ -4,6 +4,16 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Item populer `/admin` dari cache katalog
+
+Diminta pemilik (pengecualian `/admin`). Kartu "Produk / Jasa Paling Populer" sebelumnya membaca **semua** produk, jasa, dan toko (termasuk nonaktif) dari browser setiap kali dasbor dibuka.
+
+- **Endpoint baru** `GET /api/catalog/popular` ([app/api/catalog/popular/route.ts](app/api/catalog/popular/route.ts)) memakai cache katalog server yang juga dipakai halaman publik, lalu menyusun maksimal 6 produk dan 6 jasa paling sering diklik ([lib/marketplace/popular-items.ts](lib/marketplace/popular-items.ts)). Hanya item aktif milik **toko aktif**; produk dari toko nonaktif tidak lagi tampil. Gambar Base64 seluruh katalog tidak lagi dikirim ke browser.
+- **Batasan yang disetujui pemilik:** angka klik bisa tertinggal sampai batas cache katalog (15 menit), karena klik sengaja tidak membuang cache. Perubahan produk/jasa/toko tetap langsung memperbarui daftar. Angka klik di `/admin/umkm/[id]` tetap dibaca langsung.
+- **Verifikasi:** tes unit baru [tests/unit/popular-items.test.ts](tests/unit/popular-items.test.ts), total 38 lulus. Di browser (nonprod, superadmin): kartu menampilkan 6 item dengan nama toko dan angka klik, filter Jasa menampilkan 4 jasa aktif, satu-satunya permintaan `/api/catalog/data` di dasbor adalah analytics, tanpa error di console.
+
+---
+
 ## 2026-12-02 — Cache agregat `/admin/umkm`
 
 Diminta pemilik (pengecualian `/admin`). Setiap kali `/admin/umkm` dibuka, `shopAggregates` membaca semua produk aktif, jasa aktif, toko aktif, dan pesanan 30 hari.
