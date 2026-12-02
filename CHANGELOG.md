@@ -10,7 +10,7 @@ Diminta pemilik (pengecualian `/admin`) setelah lonjakan baca Firestore sekitar 
 
 - **Tren Aktivitas di `/admin`:** pilihan "Harian (30 hari) / Bulanan (12 bulan)" diganti tombol **7 / 30 / 90 hari**, sama seperti Transaksi. `aggregateEvents` kini menghasilkan tren harian 90 hari (`TREND_DAYS`); `monthlyStats` dihapus ([lib/firestore/analytics.ts](lib/firestore/analytics.ts)). Tren tetap dihitung dari paling banyak 1.000 event terbaru.
 - **TTL:** setiap event baru menyimpan `expireAt` = waktu kirim + 90 hari. Kebijakan TTL pada `analytics_events.expireAt` dicatat di [firestore.indexes.json](firestore.indexes.json) (`fieldOverrides`, tanpa indeks), sehingga Firestore menghapus event setelah 90 hari, biasanya dalam 24 jam setelah lewat tanggal itu. Event lama tanpa `expireAt` tidak ikut terhapus; hapus manual bila perlu. Masa simpan tidak boleh lebih pendek dari rentang 90 hari di dasbor dan metrik Ojek.
-- **Deploy TTL belum aktif:** `firebase deploy --only firestore:indexes --project palugada-nonprod` ditolak (403, *billing disabled*); TTL Firestore butuh paket Blaze. Setelah billing aktif, jalankan ulang perintah itu (juga untuk prod). Sampai saat itu `expireAt` tetap tersimpan tetapi event tidak dihapus otomatis.
+- **Deploy TTL belum aktif:** `firebase deploy --only firestore:indexes --project palugada-nonprod` ditolak (403, *billing disabled*); TTL Firestore butuh paket Blaze. Prod akan memakai Blaze, jadi TTL dipasang saat rilis prod lewat langkah deploy indeks di [docs/release-checklist.md](docs/release-checklist.md). Sampai saat itu `expireAt` tetap tersimpan tetapi event tidak dihapus otomatis.
 - **Dicek di browser:** tombol 7/30/90 hari di Tren Aktivitas mengubah rentang grafik (7 hari: 26 Nov–2 Des), tanpa error di console.
 
 ---

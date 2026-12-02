@@ -1,6 +1,6 @@
 # Checklist rilis prod (`ecommerce-banjarsari`)
 
-Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `main`. Langkah di bawah dijalankan pemilik project, berurutan. Jangan lanjut ke langkah berikutnya kalau verifikasi langkah sebelumnya gagal.
+Disusun 29 November 2026, diperbarui 2 Desember 2026. Kode siap rilis ada di `main`. Langkah di bawah dijalankan pemilik project, berurutan. Jangan lanjut ke langkah berikutnya kalau verifikasi langkah sebelumnya gagal.
 
 ## 1. Sebelum rilis (nonprod)
 
@@ -27,6 +27,7 @@ Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `ma
 1. [ ] Pastikan tidak ada pesanan demo di prod: Console → Firestore → `orders`, filter `demo == true` harus kosong. Monitoring superadmin menghitung pesanan demo.
 2. [ ] Backup Firestore prod: `gcloud firestore export gs://<bucket-backup>/$(date +%Y%m%d) --project ecommerce-banjarsari`. Catat lokasinya untuk rollback.
 3. [ ] Deploy Rules dan indeks: `firebase deploy --only firestore:rules,firestore:indexes --project ecommerce-banjarsari`. Tunggu semua indeks selesai dibangun (Console → Firestore → Indexes). Rules dan aplikasi harus rilis bersama: halaman admin lama menulis katalog toko berpemilik, dan Rules baru menolaknya.
+   Perintah ini juga memasang **TTL 90 hari** pada `analytics_events.expireAt` (`fieldOverrides` di `firestore.indexes.json`, ditambahkan 2 Desember). TTL butuh paket **Blaze**: pastikan billing prod aktif lebih dulu, karena kalau belum, deploy berhenti dengan `403 ... billing disabled`. Di nonprod TTL belum bisa dipasang karena billing-nya mati.
 4. [ ] Migrasi role: `node scripts/migrate-fase1.mjs` dengan `FIREBASE_ENV=prod` (lihat komentar di skrip).
 5. [ ] Deploy aplikasi ke App Hosting dari `main`.
 6. [ ] Ganti password akun admin lama di prod.
@@ -38,6 +39,7 @@ Disusun 29 November 2026, diperbarui 1 Desember 2026. Kode siap rilis ada di `ma
 - [ ] Tetapkan penjual untuk UMKM lama (Fase 8a), lalu pemilik menerima.
 - [ ] `/admin` menampilkan angka transaksi, dan `/admin/umkm/{id}` toko berpemilik hanya punya tombol Nonaktifkan/Buka kunci.
 - [ ] Pantau grafik baca Firestore prod 1–2 hari pertama.
+- [ ] TTL aktif: Console → Firestore → **TTL** menampilkan kebijakan `analytics_events` / `expireAt` berstatus *Serving*. Event lama tanpa `expireAt` (termasuk data dummy) tidak ikut terhapus; hapus manual bila perlu.
 - [ ] Setelah semua lulus: cabut kunci service account prod lama (IAM → Service Accounts → Keys).
 
 ## Rollback
