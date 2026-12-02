@@ -763,11 +763,27 @@ export async function mutateInventory(session: Session, input: Record<string, un
       const itemSnaps = await Promise.all(uniquePaths.map(path => tx.get(db.doc(path))));
       const snapByPath = new Map(uniquePaths.map((path, idx) => [path, itemSnaps[idx]]));
 
+      // Barang Jadi yang dipajang ke katalog setelah PO dibuat: stoknya kini di produk tertaut,
+      // jadi barang yang diterima masuk ke sana, bukan ke dokumen materials yang sudah tidak dipakai.
+      const linkedPath = new Map<string, string>();
+      for (const path of uniquePaths) {
+        const record = snapByPath.get(path)!;
+        const productId = path.startsWith('materials/') && record.exists ? record.get('product_id') : null;
+        if (typeof productId === 'string' && productId) linkedPath.set(path, `produk/${docId(productId)}`);
+      }
+      const linkedTargets = [...new Set(linkedPath.values())].filter(path => !snapByPath.has(path));
+      const linkedSnaps = await Promise.all(linkedTargets.map(path => tx.get(db.doc(path))));
+      linkedTargets.forEach((path, idx) => snapByPath.set(path, linkedSnaps[idx]));
+      const targetOf = (line: PurchaseLineItem) => {
+        const path = `${line.itemKind}/${docId(line.itemId)}`;
+        return linkedPath.get(path) ?? path;
+      };
+
       // Lacak saldo berjalan bila barang yang sama muncul di beberapa baris PO.
       const runningStock = new Map<string, number>();
       const targetUpdates = new Map<string, { kind: InventoryRefKind; after: number; unitCost: number; needsCostFill: boolean; hadStarted: boolean }>();
 
-      for (const path of uniquePaths) {
+      for (const path of new Set(lines.map(targetOf))) {
         const record = snapByPath.get(path)!;
         if (!record.exists || record.get('business_id') !== businessId) {
           throw new MarketplaceError('Barang pada pembelian tidak ditemukan.', 409);
@@ -778,27 +794,31 @@ export async function mutateInventory(session: Session, input: Record<string, un
       }
 
       lines.forEach((line, index) => {
-        const path = `${line.itemKind}/${line.itemId}`;
+        const path = targetOf(line);
+        const kind: InventoryRefKind = path.startsWith('produk/') ? 'produk' : 'materials';
         const record = snapByPath.get(path)!;
         const before = runningStock.get(path)!;
         const delta = Number(line.quantity);
+        if (kind === 'produk' && !Number.isSafeInteger(delta)) {
+          throw new MarketplaceError(`${line.itemName} sudah tampil di katalog; jumlah terima harus bilangan bulat. Batalkan PO ini dan buat ulang.`, 409);
+        }
         const after = Math.round((before + delta) * 1000) / 1000;
         if (!Number.isFinite(after) || after > 1e12) {
           throw new MarketplaceError('Saldo stok melebihi batas.', 409);
         }
         runningStock.set(path, after);
         targetUpdates.set(path, {
-          kind: line.itemKind,
+          kind,
           after,
           unitCost: line.unitCost,
-          needsCostFill: line.itemKind === 'materials' && record.get('unit_cost') == null,
+          needsCostFill: kind === 'materials' && record.get('unit_cost') == null,
           hadStarted: typeof record.get('inventoryStartedAt') === 'number',
         });
         const moveId = lines.length === 1 ? `purchase_${purchase.id}` : `purchase_${purchase.id}_${index}`;
         tx.create(db.doc(`stock_movements/${moveId}`), {
           ...owner,
           target: path,
-          ...(line.itemKind === 'produk' ? { productId: line.itemId } : {}),
+          ...(kind === 'produk' ? { productId: path.slice('produk/'.length) } : {}),
           action: 'purchase_received',
           delta,
           before,

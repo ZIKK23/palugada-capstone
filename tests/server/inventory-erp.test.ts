@@ -199,6 +199,32 @@ describe('Manajemen Rantai Pasok: Inventaris & Pembelian ERP', () => {
     expect(dupRes.status).toBe(409);
   });
 
+  it('receives a PO into the linked catalog product when the Finished Goods item was published after ordering', async () => {
+    const seller = session('seller-a');
+    const vendor = await saveContact(seller, { kind: 'vendor', name: 'CV Keripik', phone: '081234567891', archived: false });
+    const fg = await mutateInventory(seller, {
+      key: 'erp-fg-late-publish', action: 'create_item', name: 'Keripik Singkong',
+      itemType: 'finished_goods', unit: 'bungkus', stock: 4, unitCost: 6000, sellingPrice: 10000,
+    });
+    const po = await mutateInventory(seller, {
+      key: 'erp-po-late-publish', action: 'purchase', vendorId: vendor.id, purchasedAt: jakartaDate(Date.now()),
+      items: [{ mode: 'existing', itemKind: 'materials', itemId: fg.id, quantity: 5, unitCost: 6000 }],
+    });
+    const pubRes = await workspaceReq('POST', {
+      product_name: 'Keripik Singkong', product_price: 10000, category_id: 'cat-prod', from_material_id: fg.id,
+    });
+    expect(pubRes.status).toBe(201);
+    const { id: prodId } = await pubRes.json();
+
+    await mutateInventory(seller, { key: 'erp-receive-late-pub', action: 'receive', id: po.id });
+
+    expect((await db.doc(`produk/${prodId}`).get()).get('stock_available')).toBe(9);
+    expect((await db.doc(`materials/${fg.id}`).get()).get('stock')).toBe(4);
+    expect((await db.doc(`stock_movements/purchase_${po.id}`).get()).data()).toMatchObject({
+      target: `produk/${prodId}`, productId: prodId, before: 4, after: 9,
+    });
+  });
+
   it('creates multi-item PO with inline new item, receives atomically into stock & ledger, and supports cancellation', async () => {
     const seller = session('seller-a');
     const vendor = await saveContact(seller, { kind: 'vendor', name: 'CV Sumber Pangan', phone: '081234567890', archived: false });
