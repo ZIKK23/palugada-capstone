@@ -36,5 +36,7 @@
       { "fieldPath": "is_active", "order": "ASCENDING" }, { "fieldPath": "owner_uid", "order": "ASCENDING" }
     ]}
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    { "collectionGroup": "analytics_events", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
+  ]
 }

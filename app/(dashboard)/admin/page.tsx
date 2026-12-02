@@ -347,7 +347,7 @@ function TransactionSection() {
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState<'daily' | 'monthly'>('daily');
+  const [trendRange, setTrendRange] = useState<MetricRange>(30);
   const [topItemsFilter, setTopItemsFilter] = useState<'all' | 'produk' | 'jasa'>('all');
   const [topItemsFromDb, setTopItemsFromDb] = useState<{
     name: string;
@@ -461,26 +461,21 @@ export default function AdminDashboardPage() {
         {/* Line chart — tren visual */}
         <div className={styles.card}>
           <div className={styles.cardHead} style={{ flexWrap: 'wrap', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <h4 className={styles.cardTitle}>Tren Aktivitas</h4>
-              <select
-                value={timeRange}
-                onChange={(e) => setTimeRange(e.target.value as 'daily' | 'monthly')}
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--border-strong)',
-                  background: 'var(--surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: '12.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  outline: 'none',
-                }}
-              >
-                <option value="daily">Harian (30 hari)</option>
-                <option value="monthly">Bulanan (12 bulan)</option>
-              </select>
+              <div className={styles.filterPills} role="group" aria-label="Rentang waktu tren aktivitas">
+                {RANGES.map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    aria-pressed={trendRange === days}
+                    className={`${styles.filterPill} ${trendRange === days ? styles.filterPillActive : ''}`}
+                    onClick={() => setTrendRange(days)}
+                  >
+                    {days} hari
+                  </button>
+                ))}
+              </div>
             </div>
             <div className={styles.legend}>
               <span className={styles.legendItem}>
@@ -494,7 +489,7 @@ export default function AdminDashboardPage() {
           {loading ? (
             <div className={styles.skeleton} style={{ height: 200, borderRadius: 8 }} />
           ) : (
-            <TrendChart rows={timeRange === 'daily' ? (stats?.dailyStats ?? []) : (stats?.monthlyStats ?? [])} series={VISITOR_SERIES} />
+            <TrendChart rows={(stats?.dailyStats ?? []).slice(-trendRange)} series={VISITOR_SERIES} />
           )}
         </div>
 

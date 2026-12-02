@@ -23,8 +23,7 @@ export interface DashboardStats {
   topBusinesses:    { name: string; count: number }[];
   eventTypeCounts:  Record<EventType, number>;
   recentEvents:     AnalyticsEvent[];
-  dailyStats:       { date: string; sessions: number; clicks: number }[];
-  monthlyStats:     { date: string; sessions: number; clicks: number }[];
+  dailyStats:       { date: string; sessions: number; clicks: number }[]; // TREND_DAYS hari, lama → baru
   deltas: {
     sessions: { delta: string; dir: 'up' | 'down' };
     events:   { delta: string; dir: 'up' | 'down' };
@@ -34,6 +33,13 @@ export interface DashboardStats {
 }
 
 const ANALYTICS_COL = 'analytics_events';
+/** Rentang tren terpanjang di dasbor dan metrik Ojek. */
+export const TREND_DAYS = 90;
+/**
+ * Masa simpan event. Kebijakan TTL Firestore pada `expireAt` (firestore.indexes.json)
+ * menghapus event setelah tanggal ini; jangan lebih pendek dari TREND_DAYS.
+ */
+const RETENTION_MS = TREND_DAYS * 86_400_000;
 
 /* ============================================================
    Helper: parse Firestore doc → AnalyticsEvent
@@ -101,37 +107,16 @@ function toLocalDateStr(date: Date): string {
   const totalSessions = new Set(realEvents.map((e) => e.session_id)).size;
   const totalEvents   = events.length;
 
-  // Generate the last 30 days daily tracker map
+  // Tren harian TREND_DAYS hari terakhir; dasbor memotongnya ke 7/30/90 hari.
   const dailyDataMap: Record<string, { sessions: Set<string>; clicks: number }> = {};
-  const last30Days: string[] = [];
-  
-  for (let i = 29; i >= 0; i--) {
+  const trendDays: string[] = [];
+
+  for (let i = TREND_DAYS - 1; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     const dateStr = toLocalDateStr(d);
-    last30Days.push(dateStr);
+    trendDays.push(dateStr);
     dailyDataMap[dateStr] = {
-      sessions: new Set<string>(),
-      clicks: 0
-    };
-  }
-
-  // Generate the last 12 months monthly tracker map
-  const monthlyDataMap: Record<string, { label: string; sessions: Set<string>; clicks: number }> = {};
-  const last12Months: string[] = [];
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date();
-    d.setMonth(d.getMonth() - i);
-    const year = d.getFullYear();
-    const monthIndex = d.getMonth();
-    const monthKey = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
-    const label = `${monthNames[monthIndex]} ${String(year).slice(-2)}`;
-    
-    last12Months.push(monthKey);
-    monthlyDataMap[monthKey] = {
-      label,
       sessions: new Set<string>(),
       clicks: 0
     };
@@ -206,23 +191,6 @@ function toLocalDateStr(date: Date): string {
           dailyDataMap[dateStr].clicks++;
         }
       }
-
-      // Populate monthly stats if month is in range
-      const year = eventDate.getFullYear();
-      const month = String(eventDate.getMonth() + 1).padStart(2, '0');
-      const monthKey = `${year}-${month}`;
-      if (monthKey in monthlyDataMap) {
-        if (e.session_id && e.session_id !== 'server-session') {
-          monthlyDataMap[monthKey].sessions.add(e.session_id);
-        }
-        if (
-          e.event_type === 'WHATSAPP_CLICK' ||
-          e.event_type === 'MARKETPLACE_CLICK' ||
-          e.event_type === 'SHARE_CLICK'
-        ) {
-          monthlyDataMap[monthKey].clicks++;
-        }
-      }
     }
   }
 
@@ -242,16 +210,10 @@ function toLocalDateStr(date: Date): string {
 
   const recentEvents = events.slice(0, 20);
 
-  const dailyStats = last30Days.map((date) => ({
+  const dailyStats = trendDays.map((date) => ({
     date,
     sessions: dailyDataMap[date].sessions.size,
     clicks: dailyDataMap[date].clicks,
-  }));
-
-  const monthlyStats = last12Months.map((monthKey) => ({
-    date: monthlyDataMap[monthKey].label,
-    sessions: monthlyDataMap[monthKey].sessions.size,
-    clicks: monthlyDataMap[monthKey].clicks,
   }));
 
   // Calculate Deltas: Bulan Ini (Current Month) vs Bulan Lalu (Previous Month)
@@ -309,7 +271,7 @@ function toLocalDateStr(date: Date): string {
     mpClicks: formatDelta(currMp, prevMp),
   };
 
-  return { totalSessions, totalEvents, topProducts, topBusinesses, eventTypeCounts, recentEvents, dailyStats, monthlyStats, deltas };
+  return { totalSessions, totalEvents, topProducts, topBusinesses, eventTypeCounts, recentEvents, dailyStats, deltas };
 }
 
 /* ============================================================
@@ -469,6 +431,7 @@ export async function trackClickEvent(
       ...(metadata.ojekId ? { ojek_id: metadata.ojekId } : {}),
       destination_url: destinationUrl,
       createdAt: serverTimestamp(),
+      expireAt: new Date(Date.now() + RETENTION_MS),
     });
   } catch (error) {
     console.error('[analytics] trackClickEvent error:', error);

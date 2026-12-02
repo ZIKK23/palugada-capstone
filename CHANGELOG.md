@@ -4,6 +4,17 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-02 — Tren aktivitas 7/30/90 hari dan TTL `analytics_events`
+
+Diminta pemilik (pengecualian `/admin`) setelah lonjakan baca Firestore sekitar 15 ribu per jam.
+
+- **Tren Aktivitas di `/admin`:** pilihan "Harian (30 hari) / Bulanan (12 bulan)" diganti tombol **7 / 30 / 90 hari**, sama seperti Transaksi. `aggregateEvents` kini menghasilkan tren harian 90 hari (`TREND_DAYS`); `monthlyStats` dihapus ([lib/firestore/analytics.ts](lib/firestore/analytics.ts)). Tren tetap dihitung dari paling banyak 1.000 event terbaru.
+- **TTL:** setiap event baru menyimpan `expireAt` = waktu kirim + 90 hari. Kebijakan TTL pada `analytics_events.expireAt` dicatat di [firestore.indexes.json](firestore.indexes.json) (`fieldOverrides`, tanpa indeks), sehingga Firestore menghapus event setelah 90 hari, biasanya dalam 24 jam setelah lewat tanggal itu. Event lama tanpa `expireAt` tidak ikut terhapus; hapus manual bila perlu. Masa simpan tidak boleh lebih pendek dari rentang 90 hari di dasbor dan metrik Ojek.
+- **Deploy TTL belum aktif:** `firebase deploy --only firestore:indexes --project palugada-nonprod` ditolak (403, *billing disabled*); TTL Firestore butuh paket Blaze. Setelah billing aktif, jalankan ulang perintah itu (juga untuk prod). Sampai saat itu `expireAt` tetap tersimpan tetapi event tidak dihapus otomatis.
+- **Dicek di browser:** tombol 7/30/90 hari di Tren Aktivitas mengubah rentang grafik (7 hari: 26 Nov–2 Des), tanpa error di console.
+
+---
+
 ## 2026-12-02 — Manajemen Rantai Pasok (ERP Odoo: Inventaris, Pembelian & Replenishment)
 
 Memperluas modul inventaris seller (`/toko`) mengikuti pola ERP Odoo tanpa mengubah `/admin` atau membuat koleksi baru di luar skema yang ada.
