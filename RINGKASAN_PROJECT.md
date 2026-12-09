@@ -1,6 +1,6 @@
 # Ringkasan Project — PALUGADA (Marketplace UMKM & Jasa Banjarsari)
 
-> Diperbarui 1 Desember 2026 dari kode `045c008`. Kalau kode berubah, file ini bisa ketinggalan.
+> Diperbarui 9 Desember 2026 dari kode `adb86e0`. Kalau kode berubah, file ini bisa ketinggalan.
 
 ## 1. Ini project apa?
 
@@ -49,7 +49,7 @@ app/
 ├── (akun)/                 ← login/ register/ profile/ (tema .theo-theme)
 ├── (dashboard)/            ← PANEL (tema .theo-theme)
 │   ├── admin/              Superadmin: pengajuan, marketplace (Ojek), umkm (+ detail [id], Tetapkan penjual), produk/jasa (hanya tambah, edit, import), kategori, ulasan, seo
-│   └── toko/               Seller: ringkasan, produk/jasa/setting, penjualan, promo, kontak, inventaris, pembelian, keuangan
+│   └── toko/               Seller: ringkasan, produk/jasa (`CrudModal`), setting (`ShopSettings`), penjualan (`SellerOrders`, `SalesForecast`), promo, kontak, inventaris, pembelian, keuangan
 └── api/                    account, catalog, marketplace, seller, admin, maintenance
 
 components/marketplace/     BuyerNav, BuyerCatalog, BuyerDetail, BuyerOrders
@@ -146,8 +146,8 @@ Detail produk menampilkan opsi ambil/antar, ongkir, dan pembayaran toko. Alamat 
 Harga, stok, dan promo diperiksa ulang dalam transaksi, lalu stok dicadangkan. Status bayar dan status pemenuhan terpisah. QRIS diberi 24 jam untuk mengirim bukti, lalu seller memvalidasi.
 Seller tidak bisa membeli produk tokonya sendiri.
 
-**Inventaris dan keuangan** — [lib/server/inventory.ts](lib/server/inventory.ts), [lib/server/finances.ts](lib/server/finances.ts)
-Perubahan stok dan jurnal memakai ID tetap agar tindakan berulang tidak tercatat dua kali. Pengeluaran manual yang salah dibatalkan dengan jurnal balik. Halaman Ringkasan `/toko` memakai perhitungan keuangan yang sama. Harga modal disimpan privat di `produk/{id}/internal/finance`.
+**Inventaris, penjualan, dan keuangan** — [lib/server/inventory.ts](lib/server/inventory.ts), [lib/server/finances.ts](lib/server/finances.ts)
+Perubahan stok dan jurnal memakai ID tetap agar tindakan berulang tidak tercatat dua kali. Pengeluaran manual yang salah dibatalkan dengan jurnal balik. Halaman Ringkasan `/toko` memakai perhitungan keuangan yang sama. Harga modal disimpan privat di `produk/{id}/internal/finance`. CRUD **Produk, Jasa, Promo, dan Kontak** memakai pop-up/bottom-sheet (`CrudModal`) dengan pencarian dan filter; **Setting Toko** memakai tata letak kartu bersekat bergaya Google Settings responsif (`ShopSettings`). **Estimasi Kebutuhan Penjualan (14 Hari)** berada di tab **Penjualan** (`/toko/penjualan`) dengan tombol **Buat PO** per produk yang langsung membuka dan mengisi pop-up Purchase Order di `/toko/pembelian`. **Mutasi Stok Terbaru** dan **Daftar Pesanan** ditampilkan maksimal 10 baris per halaman dengan paginasi.
 
 **Favorit** — [context/FavoritesContext.tsx](context/FavoritesContext.tsx)
 Wajib login. Daftarnya disimpan di **localStorage browser**; yang masuk Firestore hanya `like_count`. Favorit tidak ikut pindah perangkat.

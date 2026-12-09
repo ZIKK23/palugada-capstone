@@ -121,6 +121,8 @@ body, p, span, input, button {
 > **Pengecualian 1 Desember 2026:** pembekuan dibuka sekali untuk monitoring transaksi di `/admin`, kolom baru dan detail toko `/admin/umkm/[id]`, serta pemangkasan menu Produk dan Jasa ([rencana](docs/plans/admin-transaksi-umkm-detail.md)). Setelah pekerjaan itu pembekuan berlaku lagi. Katalog toko berpemilik dikelola seller; superadmin hanya menonaktifkan dengan alasan (`admin_lock`).
 >
 > **Perapian tampilan 1 Desember 2026 (atas permintaan pemilik, hanya tampilan):** emoji diganti ikon, tombol utama hijau tua, jarak dan tabel `/admin/umkm` dirapikan, kesiapan checkout ditampilkan per poin, dan tambah/edit/hapus Ojek dipindah ke pop-up. Reset `a`/`button` di `theme-dashboard.css` memakai `:where()`, jadi jangan menulis ulang reset elemen tanpa `:where()`. Kelas CSS Module akan kalah. Simpan CSS tanpa BOM.
+>
+> **Perapian tampilan `/toko` 9 Desember 2026 (atas permintaan pemilik, hanya UI seller):** CRUD Produk, Jasa, Promo, dan Kontak memakai pop-up/bottom-sheet (`app/(dashboard)/toko/CrudModal.tsx`), tabel lebar penuh di desktop, kartu terpisah (`data-cards="true"`) di ponsel, serta pencarian dan filter. Setting Toko dipisah ke `ShopSettings.tsx` bergaya Google Settings responsif (2 kolom di desktop `> 1080px`, 1 kolom di tablet/ponsel). **Estimasi Kebutuhan Penjualan (14 Hari)** dipindah ke `/toko/penjualan` (`SalesForecast.tsx`) dengan tombol `Buat PO` per produk (auto-prefill ke `/toko/pembelian?newPo=1&productId=...&qty=...`), dan **Mutasi Stok Terbaru** serta **Daftar Pesanan** dibatasi maksimal 10 baris per halaman dengan paginasi. Tidak ada perubahan API, Rules, struktur data, maupun `/admin`.
 
 ---
 
@@ -347,7 +349,7 @@ Struktur dan cara kerja tiap fitur ada di `RINGKASAN_PROJECT.md`.
 
 ---
 
-*Dokumen ini diperbarui terakhir: 2026-11-25*  
+*Dokumen ini diperbarui terakhir: 2026-12-09*  
 *Jika ada perubahan requirement atau design, update dokumen ini juga.*
 
 ## Fase 3 — Kontrak disetujui 12 November 2026

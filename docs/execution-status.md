@@ -1,5 +1,13 @@
 # Status eksekusi plan
 
+## 9 Desember 2026
+
+- **Perapian UI panel seller (`/toko`)** (hanya tampilan dan alur antarmuka; API, Rules, struktur data, dan `/admin` tidak berubah):
+  - **CRUD Produk, Jasa, Promo, dan Kontak (`ee7f453`):** form dipindah ke pop-up/bottom-sheet bersama (`app/(dashboard)/toko/CrudModal.tsx`), daftar tampil lebar penuh di desktop dan kartu terpisah di ponsel (`<= 768px`), dilengkapi pencarian cepat, filter status/jenis, dan pop-up Riwayat Pesanan pada Kontak.
+  - **Setting Toko (`2766732`):** dipisah ke `ShopSettings.tsx` dengan tata letak kartu bersekat bergaya Google Settings responsif (2 kolom di desktop `> 1080px`, 1 kolom di tablet/ponsel), toggle switch pembayaran/pengiriman, status kesiapan checkout real-time, dan bilah simpan lengket.
+  - **Penjualan & Inventaris (`adb86e0`):** **Estimasi Kebutuhan Penjualan (14 Hari)** dipindah ke `/toko/penjualan` (`SalesForecast.tsx`) dengan tombol **Buat PO** per produk yang langsung membuka dan mengisi pop-up Purchase Order di `/toko/pembelian`. **Mutasi Stok Terbaru** dan **Daftar Pesanan** dibatasi maksimal 10 baris per halaman dengan paginasi.
+- Verifikasi: `toko.module.css` tanpa BOM, `tsc --noEmit` lulus, ESLint berkas terkait 0 error/warning, 42/42 unit test lulus, dan `npx next build --webpack` lulus.
+
 ## 1 Desember 2026
 
 - **Fase 8a** lulus UAT di `palugada-nonprod`: periksa akun, kirim, batalkan, kirim ulang, dan terima undangan dicoba di browser. Tolak, kedaluwarsa, dan undangan milik akun lain hanya dicakup tes server. Modal Tetapkan penjual kini bisa di-scroll di layar pendek. Lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026).

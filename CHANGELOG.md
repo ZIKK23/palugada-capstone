@@ -4,6 +4,24 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-09 — Perapian UI seller (`/toko`): CRUD pop-up, Setting Toko ala Google, estimasi di Penjualan, dan batas 10 mutasi
+
+Diminta pemilik (hanya tampilan dan alur UI sisi seller `/toko`; API, Rules, struktur data Firestore, dan `/admin` tidak berubah).
+
+- **Tata letak CRUD Produk, Jasa, Promo, dan Kontak (`ee7f453`):**
+  - Menambahkan modal bersama [CrudModal.tsx](app/(dashboard)/toko/CrudModal.tsx) yang tampil sebagai pop-up terstruktur di desktop dan **bottom sheet** di ponsel (`<= 768px`), menutup lewat `Esc`/klik latar/tombol tutup, mengunci scroll latar, serta menampilkan error validasi di dalam pop-up.
+  - Halaman [Produk & Jasa](app/(dashboard)/toko/page.tsx), [Promo Toko](app/(dashboard)/toko/promo/page.tsx), dan [Kontak Toko](app/(dashboard)/toko/kontak/page.tsx) kini memakai tabel **lebar penuh** di desktop dan **kartu terpisah** (`data-cards="true"`) di ponsel, lengkap dengan kotak pencarian cepat, filter status/jenis, tombol **+ Tambah** di header, daftar pilih produk berbatas tinggi pada Promo, serta pop-up **Riwayat Pesanan** pada Kontak pembeli.
+- **Setting Toko bergaya Google Settings responsif (`2766732`):**
+  - Memisahkan tab Setting Toko ke [ShopSettings.tsx](app/(dashboard)/toko/ShopSettings.tsx) dalam 5 kartu bersekat (**Profil & Identitas Toko**, **Kontak Toko**, **Metode Pembayaran**, **Pengiriman & Pengambilan**, dan **Keamanan Akun**), memakai toggle switch untuk pembayaran & pengiriman, pratinjau logo/QRIS, banner **Status Kesiapan Checkout** real-time, serta bilah simpan lengket (*sticky save bar*) dengan deteksi perubahan dan tombol **Batalkan**.
+  - Responsif penuh: 2 kolom di desktop (`> 1080px`: rail navigasi kategori sticky `240px` + kartu fluid penuh) dan menyatu menjadi 1 kolom dengan pill navigasi horizontal di tablet/ponsel (`<= 1080px`).
+- **Estimasi Kebutuhan Penjualan (14 Hari) di tab Penjualan & batas 10 baris mutasi (`adb86e0`):**
+  - Memindahkan **Estimasi Kebutuhan Penjualan (14 Hari)** dari `/toko/inventaris` ke `/toko/penjualan` lewat [SalesForecast.tsx](app/(dashboard)/toko/penjualan/SalesForecast.tsx) dan [penjualan/page.tsx](app/(dashboard)/toko/penjualan/page.tsx) (termasuk filter *Hanya stok menipis* dan pemilih *Target hari stok*).
+  - Menambahkan tombol **Buat PO** di kolom Aksi per produk pada estimasi yang langsung mengarah ke `/toko/pembelian?newPo=1&productId=...&qty=...` dan otomatis membuka serta mengisi pop-up **Buat Purchase Order** di [pembelian/page.tsx](app/(dashboard)/toko/pembelian/page.tsx) (produk, jumlah saran tambah, satuan, harga satuan, vendor default, dan referensi).
+  - Membatasi tampilan **Mutasi Stok Terbaru** di [inventaris/page.tsx](app/(dashboard)/toko/inventaris/page.tsx) dan **Daftar Pesanan** di [SellerOrders.tsx](app/(dashboard)/toko/penjualan/SellerOrders.tsx) maksimal **10 baris per halaman** dengan navigasi *Sebelumnya / Berikutnya* bila data lebih dari 10.
+- **Verifikasi:** `toko.module.css` disimpan UTF-8 tanpa BOM; `tsc --noEmit` lulus; ESLint pada semua berkas yang diubah lulus (0 error, 0 warning); 42/42 tes unit lulus; `npx next build --webpack` lulus.
+
+---
+
 ## 2026-12-02 — Navigasi dan saringan katalog pembeli
 
 - **Menu:** "Belanja" dan "Makanan" digabung jadi **Produk** di navbar, kotak Beranda, dan Footer. Tombol Semua/Produk/Makanan/Jasa di bawah judul katalog dihapus.
