@@ -4,15 +4,15 @@ import { useSearchParams } from 'next/navigation';
 import { ImageIcon, Pencil, Plus, Search, Store, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { accountFetch, passwordReset } from '@/lib/account/client';
+import { accountFetch } from '@/lib/account/client';
 import { compressToWebPBase64 } from '@/lib/imageUtils';
-import { AREAS } from '@/lib/marketplace/areas';
 import { money } from '@/lib/marketplace/contracts';
 import CrudModal from './CrudModal';
+import ShopSettings from './ShopSettings';
 import ShopSummary from './ShopSummary';
 import styles from './toko.module.css';
 
-type Kind = 'produk' | 'jasa' | 'settings';
+type Kind = 'produk' | 'jasa';
 type StatusFilter = 'all' | 'active' | 'inactive';
 type Value = string | number | boolean;
 type Form = Record<string, Value>;
@@ -32,7 +32,6 @@ interface InventoryFinishedGood {
 const defaults: Record<Kind, Form> = {
   produk: { product_name: '', product_description: '', product_price: 0, category_id: '', unit: 'pcs', thumbnail_url: '', is_active: true, stock_available: 0, min_stock: 0, cost_price: 0 },
   jasa: { service_name: '', service_description: '', minimum_price: 0, maximum_price: 0, price_type: 'CONTACT_PROVIDER', availability_type: 'ALWAYS_AVAILABLE', is_negotiable: false, category_id: '', thumbnail_url: '', is_active: true },
-  settings: { business_name: '', business_phone: '', business_address: '', area_name: '', email: '', business_logo_url: '', payment_cash: true, payment_qris: false, qris_image_url: '', fulfillment_pickup: true, fulfillment_delivery: false, delivery_fee: 0 },
 };
 
 const labels: Record<string, string> = {
@@ -53,18 +52,6 @@ const labels: Record<string, string> = {
   price_type: 'Tipe harga',
   availability_type: 'Ketersediaan',
   is_negotiable: 'Dapat dinegosiasikan',
-  business_name: 'Nama usaha',
-  business_phone: 'WhatsApp usaha',
-  business_address: 'Alamat usaha',
-  area_name: 'Area usaha',
-  email: 'Email usaha',
-  business_logo_url: 'Logo usaha',
-  payment_cash: 'Pembayaran tunai',
-  payment_qris: 'Pembayaran QRIS',
-  qris_image_url: 'Gambar QRIS',
-  fulfillment_pickup: 'Ambil di toko',
-  fulfillment_delivery: 'Diantar',
-  delivery_fee: 'Ongkir tetap (Rp)',
 };
 
 const choices: Record<string, Record<string, string>> = {
@@ -72,7 +59,7 @@ const choices: Record<string, Record<string, string>> = {
   availability_type: { ALWAYS_AVAILABLE: 'Selalu tersedia', BY_SCHEDULE: 'Sesuai jadwal', BY_REQUEST: 'Sesuai permintaan', TEMPORARILY_UNAVAILABLE: 'Sementara tidak tersedia' },
 };
 
-const titles: Record<Kind, string> = { produk: 'Produk', jasa: 'Jasa', settings: 'Setting Toko' };
+const titles: Record<Kind, string> = { produk: 'Produk', jasa: 'Jasa' };
 
 function formatServicePrice(item: Item): string {
   const type = String(item.price_type ?? 'CONTACT_PROVIDER');
@@ -133,36 +120,29 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
     api(kind)
       .then(data => {
         if (!active) return;
-        if (kind === 'settings') {
-          const next = { ...defaults.settings };
-          for (const key of Object.keys(next)) if (data.business[key] != null) next[key] = data.business[key];
-          if (!AREAS.includes(String(next.area_name))) next.area_name = '';
-          setForm(next);
-        } else {
-          setItems(data.items);
-          setCategories(data.categories);
-          const goods: InventoryFinishedGood[] = Array.isArray(data.inventoryFinishedGoods) ? data.inventoryFinishedGoods : [];
-          setInventoryGoods(goods);
-          if (kind === 'produk' && publishId && autoPublished.current !== publishId) {
-            const match = goods.find(g => g.id === publishId);
-            if (match) {
-              autoPublished.current = publishId;
-              setEditing(null);
-              setPublishingFrom(match);
-              setModalError('');
-              setForm({
-                ...defaults.produk,
-                product_name: match.name,
-                product_price: match.selling_price,
-                cost_price: match.unit_cost,
-                unit: match.unit,
-                thumbnail_url: match.image_url,
-                stock_available: match.stock,
-                min_stock: Math.round(match.min_stock),
-                is_active: true,
-              });
-              setModalOpen(true);
-            }
+        setItems(data.items);
+        setCategories(data.categories);
+        const goods: InventoryFinishedGood[] = Array.isArray(data.inventoryFinishedGoods) ? data.inventoryFinishedGoods : [];
+        setInventoryGoods(goods);
+        if (kind === 'produk' && publishId && autoPublished.current !== publishId) {
+          const match = goods.find(g => g.id === publishId);
+          if (match) {
+            autoPublished.current = publishId;
+            setEditing(null);
+            setPublishingFrom(match);
+            setModalError('');
+            setForm({
+              ...defaults.produk,
+              product_name: match.name,
+              product_price: match.selling_price,
+              cost_price: match.unit_cost,
+              unit: match.unit,
+              thumbnail_url: match.image_url,
+              stock_available: match.stock,
+              min_stock: Math.round(match.min_stock),
+              is_active: true,
+            });
+            setModalOpen(true);
           }
         }
       })
@@ -229,30 +209,16 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
   async function upload(key: string, file?: File) {
     if (!file) return;
     setBusy(true);
-    if (kind === 'settings') setError('');
-    else setModalError('');
+    setModalError('');
     try {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
         throw new Error('Pilih PNG/JPEG/WebP maksimal 5 MB.');
       }
-      let value: string;
-      if (key === 'qris_image_url') {
-        if (file.size > 280000) throw new Error('QRIS maksimal 280 KB; gambar disimpan utuh agar tetap terbaca.');
-        value = await new Promise<string>((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve(String(r.result));
-          r.onerror = () => reject(new Error('Gambar gagal dibaca.'));
-          r.readAsDataURL(file);
-        });
-      } else {
-        value = await compressToWebPBase64(file, 800, 0.6);
-      }
+      const value = await compressToWebPBase64(file, 800, 0.6);
       if (value.length > 400000) throw new Error('Gambar terlalu besar setelah kompresi.');
       change(key, value);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Gagal memproses gambar.';
-      if (kind === 'settings') setError(msg);
-      else setModalError(msg);
+      setModalError(e instanceof Error ? e.message : 'Gagal memproses gambar.');
     } finally {
       setBusy(false);
     }
@@ -261,8 +227,7 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    if (kind === 'settings') setError('');
-    else setModalError('');
+    setModalError('');
     setMessage('');
     try {
       const body: Record<string, unknown> = { ...form };
@@ -273,26 +238,14 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
         body.from_material_id = publishingFrom.id;
         delete body.stock_available;
       }
-      await api(kind, kind === 'settings' || editing ? 'PATCH' : 'POST', body);
+      await api(kind, editing ? 'PATCH' : 'POST', body);
       setMessage(publishingFrom ? 'Barang jadi dari Inventaris berhasil ditampilkan di katalog.' : 'Perubahan berhasil disimpan.');
       resetForm();
       setReload(n => n + 1);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Gagal menyimpan.';
-      if (kind === 'settings') setError(msg);
-      else setModalError(msg);
+      setModalError(e instanceof Error ? e.message : 'Gagal menyimpan.');
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function resetPassword() {
-    setError('');
-    try {
-      await passwordReset();
-      setMessage('Tautan reset password dikirim ke email akun Anda.');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal mengirim tautan.');
     }
   }
 
@@ -342,11 +295,11 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
       <header className={styles.workspaceHead}>
         <div className={styles.headMeta}>
           <h1 className={styles.title}>{titles[kind]}</h1>
-          {kind !== 'settings' && !loading && (
+          {!loading && (
             <span className={styles.countBadge}>{items.length} {kind}</span>
           )}
         </div>
-        {kind !== 'settings' && !loading && (
+        {!loading && (
           <button type="button" className={styles.primaryBtn} disabled={busy} onClick={add}>
             <Plus size={16} aria-hidden />
             Tambah {titles[kind]}
@@ -365,71 +318,6 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
 
       {loading ? (
         <p role="status">Memuat toko…</p>
-      ) : kind === 'settings' ? (
-        <form className={styles.panel} onSubmit={save}>
-          <h2>Data toko</h2>
-          <fieldset className={`${styles.fields} ${styles.fieldsWide}`} disabled={busy}>
-            {Object.entries(form).map(([key, value]) => {
-              if (key === 'qris_image_url' && !form.payment_qris) return null;
-              if (key === 'delivery_fee' && !form.fulfillment_delivery) return null;
-              if (typeof value === 'boolean') {
-                return (
-                  <label key={key} className={styles.check}>
-                    <input type="checkbox" checked={value} onChange={e => change(key, e.target.checked)} />
-                    {labels[key]}
-                  </label>
-                );
-              }
-              if (['business_logo_url', 'qris_image_url'].includes(key)) {
-                return (
-                  <label key={key}>
-                    {labels[key]}
-                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => void upload(key, e.target.files?.[0])} />
-                    {value && <Image className={styles.preview} src={String(value)} width={160} height={160} unoptimized alt={labels[key]} />}
-                    <button type="button" className={styles.ghostBtn} onClick={() => change(key, '')}>Hapus gambar</button>
-                  </label>
-                );
-              }
-              if (key === 'area_name') {
-                return (
-                  <label key={key}>
-                    {labels[key]}
-                    <select required value={String(value)} onChange={e => change(key, e.target.value)}>
-                      <option value="">Pilih area</option>
-                      {AREAS.map(area => <option key={area}>{area}</option>)}
-                    </select>
-                  </label>
-                );
-              }
-              if (key === 'business_address') {
-                return (
-                  <label key={key}>
-                    {labels[key]}
-                    <textarea maxLength={500} value={String(value)} onChange={e => change(key, e.target.value)} />
-                  </label>
-                );
-              }
-              return (
-                <label key={key}>
-                  {labels[key]}
-                  <input
-                    type={typeof value === 'number' ? 'number' : key === 'email' ? 'email' : 'text'}
-                    min={typeof value === 'number' ? 0 : undefined}
-                    step={key === 'delivery_fee' ? 1 : 'any'}
-                    value={String(value)}
-                    onChange={e => change(key, typeof value === 'number' ? Number(e.target.value) : e.target.value)}
-                  />
-                </label>
-              );
-            })}
-            <div className={styles.actions}>
-              <button className={styles.primaryBtn} type="submit">{busy ? 'Memproses…' : 'Simpan'}</button>
-            </div>
-          </fieldset>
-          <button type="button" className={styles.ghostBtn} onClick={() => void resetPassword()}>
-            Kirim tautan reset password akun
-          </button>
-        </form>
       ) : (
         <div className={styles.stack}>
           {kind === 'produk' && inventoryGoods.length > 0 && (
@@ -972,8 +860,10 @@ const ShopPage = () => {
   // key membuat form tiap menu mulai bersih, termasuk saat simpan masih berjalan.
   return (
     <main className={styles.workspace}>
-      {tab === 'produk' || tab === 'jasa' || tab === 'settings' ? (
+      {tab === 'produk' || tab === 'jasa' ? (
         <Workspace key={tab} kind={tab} publishId={publishId} />
+      ) : tab === 'settings' ? (
+        <ShopSettings />
       ) : (
         <ShopSummary />
       )}

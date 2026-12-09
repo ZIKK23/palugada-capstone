@@ -256,3 +256,96 @@
   .crudModalFoot .primaryBtn, .crudModalFoot .ghostBtn { width: 100%; padding-inline: 16px; }
   .uploadBox { padding: 12px; }
 }
+
+/* ---- Setting Toko (Gaya Google Settings, Responsif Penuh) ---- */
+.settingsShell { display: flex; flex-direction: column; gap: 24px; width: 100%; }
+.settingsLayout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; }
+.settingsRail { position: sticky; top: 24px; display: grid; gap: 16px; min-width: 0; }
+.settingsMain { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
+
+.settingsNav { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.workspace .settingsNavLink { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 14px; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 600; white-space: nowrap; transition: background .15s, border-color .15s, color .15s; }
+.workspace .settingsNavLink:hover { background: var(--surface-2); color: var(--color-primary); }
+.workspace .settingsNavLink[data-active=true] { background: rgba(5, 71, 43, .08); border-color: rgba(5, 71, 43, .18); color: var(--color-primary); }
+
+.readinessBar { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: rgba(170, 220, 171, .14); color: var(--color-dark); font-size: 13px; }
+.readinessBar[data-tone=warn] { border-color: rgba(192, 57, 43, .3); background: rgba(192, 57, 43, .06); color: #a93226; }
+.readinessIcon { flex: none; margin-top: 2px; color: var(--color-primary); }
+.readinessBar[data-tone=warn] .readinessIcon { color: #a93226; }
+.readinessContent { display: grid; gap: 6px; min-width: 0; }
+.readinessContent strong { font-size: 13px; font-weight: 700; line-height: 1.4; }
+.readinessList { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.45; }
+
+.settingsCard { border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; scroll-margin-top: 24px; }
+.settingsCardHead { display: flex; align-items: flex-start; gap: 14px; padding: 20px 24px; border-bottom: 1px solid var(--border); background: rgba(5, 71, 43, .02); }
+.settingsCardIcon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--surface-2); color: var(--color-primary); }
+.settingsCardTitle { display: grid; gap: 4px; min-width: 0; }
+.workspace .settingsCardTitle h2 { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.settingsCardTitle p { font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+
+.settingsRows { display: grid; padding: 0; border: 0; margin: 0; min-width: 0; }
+.settingRow { display: grid; grid-template-columns: minmax(200px, 0.9fr) minmax(0, 1.5fr); gap: 16px 32px; align-items: center; padding: 18px 24px; border-bottom: 1px solid var(--border); }
+.settingRow:last-child { border-bottom: 0; }
+.settingRow[data-align=top] { align-items: start; }
+.settingRowToggle { grid-template-columns: minmax(0, 1fr) auto; }
+.settingRowNested { background: rgba(5, 71, 43, .025); padding-left: 40px; }
+.settingRowAction { grid-template-columns: minmax(0, 1fr) auto; }
+
+.settingInfo { display: grid; gap: 4px; min-width: 0; }
+.settingLabel { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.settingDesc { font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+.settingControl { display: grid; gap: 8px; min-width: 0; }
+
+/* Media row (Logo & QRIS) */
+.settingMedia { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.settingLogo { flex: none; width: 64px; height: 64px; border: 1.5px solid var(--border); border-radius: 50%; object-fit: cover; background: var(--surface-2); }
+.settingLogoEmpty { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border: 1.5px dashed var(--border-strong); border-radius: 50%; background: var(--surface-2); color: var(--text-secondary); }
+.settingQris { flex: none; width: 120px; height: 120px; padding: 6px; border: 1.5px solid var(--border); border-radius: var(--radius); object-fit: contain; background: var(--color-white); }
+.settingQrisEmpty { flex: none; display: grid; place-items: center; width: 120px; height: 120px; border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
+.settingMediaBtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hiddenFile { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.workspace .fileBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--color-primary); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
+.workspace .fileBtn:hover { background: var(--surface-2); border-color: var(--color-primary); }
+
+/* Prefix input (Rp) */
+.inputPrefixWrap { position: relative; display: flex; align-items: center; }
+.inputPrefix { position: absolute; left: 14px; font-family: var(--font-heading); font-size: 13px; font-weight: 600; color: var(--text-secondary); pointer-events: none; }
+.workspace .inputWithPrefix { padding-left: 44px; }
+
+/* Google-style Switch */
+.workspace .switchBtn { position: relative; flex: none; display: inline-flex; align-items: center; width: 52px; height: 32px; padding: 3px; border: 2px solid var(--border-strong); border-radius: 999px; background: var(--surface-2); transition: background .18s, border-color .18s; }
+.workspace .switchBtn::after { content: ''; width: 22px; height: 22px; border-radius: 50%; background: var(--text-secondary); transition: transform .18s, background .18s; }
+.workspace .switchBtn[aria-checked=true] { background: var(--color-primary); border-color: var(--color-primary); }
+.workspace .switchBtn[aria-checked=true]::after { transform: translateX(20px); background: var(--color-white); }
+.workspace .switchBtn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Sticky Save Bar */
+.saveBar { position: sticky; bottom: 16px; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 14px 20px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); box-shadow: 0 10px 30px rgba(1, 48, 32, .14); }
+.saveBar[data-dirty=true] { border-color: var(--color-primary); }
+.saveBarText { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.saveBar[data-dirty=true] .saveBarText { color: var(--color-primary); }
+.dirtyDot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-aqua); flex: none; }
+
+@media (max-width: 1080px) {
+  .settingsLayout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .settingsRail { position: static; }
+  .settingsNav { flex-direction: row; overflow-x: auto; padding: 0; border: 0; border-radius: 0; background: transparent; gap: 8px; scrollbar-width: none; }
+  .settingsNav::-webkit-scrollbar { display: none; }
+  .workspace .settingsNavLink { flex: none; min-height: 36px; padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); }
+  .workspace .settingsNavLink[data-active=true] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-white); }
+  .readinessList { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+}
+
+@media (max-width: 768px) {
+  .settingsShell, .settingsMain { gap: 16px; }
+  .settingsCardHead { padding: 16px; }
+  .settingRow { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; }
+  .settingRowToggle { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+  .settingRowNested { padding-left: 16px; }
+  .settingRowAction { grid-template-columns: minmax(0, 1fr); }
+  .settingRowAction .ghostBtn { width: 100%; }
+  .saveBar { bottom: 8px; padding: 12px 16px; }
+  .saveBar .actions { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  .saveBar .actions > :only-child { grid-column: 1 / -1; }
+  .saveBar .primaryBtn, .saveBar .ghostBtn { width: 100%; }
+}
