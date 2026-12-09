@@ -1,17 +1,19 @@
 'use client';
-import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ImageIcon, Plus, Store } from 'lucide-react';
+import { ImageIcon, Pencil, Plus, Search, Store, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { accountFetch, passwordReset } from '@/lib/account/client';
 import { compressToWebPBase64 } from '@/lib/imageUtils';
 import { AREAS } from '@/lib/marketplace/areas';
 import { money } from '@/lib/marketplace/contracts';
+import CrudModal from './CrudModal';
 import ShopSummary from './ShopSummary';
 import styles from './toko.module.css';
 
 type Kind = 'produk' | 'jasa' | 'settings';
+type StatusFilter = 'all' | 'active' | 'inactive';
 type Value = string | number | boolean;
 type Form = Record<string, Value>;
 interface Item { id: string; [key: string]: unknown }
@@ -72,6 +74,16 @@ const choices: Record<string, Record<string, string>> = {
 
 const titles: Record<Kind, string> = { produk: 'Produk', jasa: 'Jasa', settings: 'Setting Toko' };
 
+function formatServicePrice(item: Item): string {
+  const type = String(item.price_type ?? 'CONTACT_PROVIDER');
+  const min = Number(item.minimum_price ?? 0);
+  const max = Number(item.maximum_price ?? 0);
+  if (type === 'FIXED' && min > 0) return money(min);
+  if (type === 'STARTING_FROM' && min > 0) return `Mulai ${money(min)}`;
+  if (type === 'RANGE' && (min > 0 || max > 0)) return `${money(min)} – ${money(max)}`;
+  return choices.price_type[type] ?? 'Hubungi penyedia';
+}
+
 async function api(kind: Kind, method = 'GET', body?: Record<string, unknown>) {
   const response = await accountFetch(`/api/seller/${kind}`, {
     method,
@@ -90,15 +102,18 @@ interface WorkspaceProps {
 
 const Workspace = ({ kind, publishId }: WorkspaceProps) => {
   const [form, setForm] = useState<Form>({ ...defaults[kind] });
-  const formRef = useRef<HTMLFormElement>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [inventoryGoods, setInventoryGoods] = useState<InventoryFinishedGood[]>([]);
   const [publishingFrom, setPublishingFrom] = useState<InventoryFinishedGood | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
   const [message, setMessage] = useState('');
   const [reload, setReload] = useState(0);
   const autoPublished = useRef<string | null>(null);
@@ -106,8 +121,10 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
   const resetForm = () => {
     setLoading(true);
     setError('');
+    setModalError('');
     setEditing(null);
     setPublishingFrom(null);
+    setModalOpen(false);
     setForm({ ...defaults[kind] });
   };
 
@@ -132,6 +149,7 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
               autoPublished.current = publishId;
               setEditing(null);
               setPublishingFrom(match);
+              setModalError('');
               setForm({
                 ...defaults.produk,
                 product_name: match.name,
@@ -143,6 +161,7 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
                 min_stock: Math.round(match.min_stock),
                 is_active: true,
               });
+              setModalOpen(true);
             }
           }
         }
@@ -154,21 +173,45 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
 
   const change = (key: string, value: Value) => setForm(current => ({ ...current, [key]: value }));
 
+  const categoryMap = useMemo(
+    () => new Map(categories.map(category => [category.id, category.name])),
+    [categories],
+  );
+
+  function closeModal() {
+    if (busy) return;
+    setModalOpen(false);
+    setModalError('');
+    setEditing(null);
+    setPublishingFrom(null);
+    setForm({ ...defaults[kind] });
+  }
+
+  function add() {
+    setEditing(null);
+    setPublishingFrom(null);
+    setModalError('');
+    setMessage('');
+    setForm({ ...defaults[kind] });
+    setModalOpen(true);
+  }
+
   function edit(item: Item) {
     const next = { ...defaults[kind] };
     for (const key of Object.keys(next)) if (item[key] != null) next[key] = item[key] as Value;
     setForm(next);
     setEditing(item.id);
     setPublishingFrom(null);
+    setModalError('');
     setMessage('');
-    formRef.current?.scrollIntoView({ block: 'nearest' });
+    setModalOpen(true);
   }
 
   function startPublish(good: InventoryFinishedGood) {
     setEditing(null);
     setPublishingFrom(good);
     setMessage('');
-    setError('');
+    setModalError('');
     setForm({
       ...defaults.produk,
       product_name: good.name,
@@ -180,13 +223,14 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
       min_stock: Math.round(good.min_stock),
       is_active: true,
     });
-    formRef.current?.scrollIntoView({ block: 'nearest' });
+    setModalOpen(true);
   }
 
   async function upload(key: string, file?: File) {
     if (!file) return;
     setBusy(true);
-    setError('');
+    if (kind === 'settings') setError('');
+    else setModalError('');
     try {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
         throw new Error('Pilih PNG/JPEG/WebP maksimal 5 MB.');
@@ -206,7 +250,9 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
       if (value.length > 400000) throw new Error('Gambar terlalu besar setelah kompresi.');
       change(key, value);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal memproses gambar.');
+      const msg = e instanceof Error ? e.message : 'Gagal memproses gambar.';
+      if (kind === 'settings') setError(msg);
+      else setModalError(msg);
     } finally {
       setBusy(false);
     }
@@ -215,7 +261,8 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setError('');
+    if (kind === 'settings') setError('');
+    else setModalError('');
     setMessage('');
     try {
       const body: Record<string, unknown> = { ...form };
@@ -231,7 +278,9 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
       resetForm();
       setReload(n => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal menyimpan.');
+      const msg = e instanceof Error ? e.message : 'Gagal menyimpan.';
+      if (kind === 'settings') setError(msg);
+      else setModalError(msg);
     } finally {
       setBusy(false);
     }
@@ -247,26 +296,60 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
     }
   }
 
-  function add() {
-    setEditing(null);
-    setPublishingFrom(null);
-    setForm({ ...defaults[kind] });
-    formRef.current?.scrollIntoView({ block: 'nearest' });
-  }
-
-  const name = kind === 'produk' ? 'product_name' : 'service_name';
+  const nameKey = kind === 'produk' ? 'product_name' : 'service_name';
   // admin_lock: superadmin menonaktifkan item ini; seller tidak bisa mengaktifkannya lagi.
   const lockOf = (item: Item) => item.admin_lock as { reason: string; at: number } | null | undefined;
   const editingLock = editing ? lockOf(items.find(i => i.id === editing) ?? { id: '' }) : null;
 
+  const counts = useMemo(() => {
+    const activeCount = items.filter(item => Boolean(item.is_active) && !lockOf(item)).length;
+    return {
+      all: items.length,
+      active: activeCount,
+      inactive: items.length - activeCount,
+    };
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return items.filter(item => {
+      const isItemActive = Boolean(item.is_active) && !lockOf(item);
+      if (statusFilter === 'active' && !isItemActive) return false;
+      if (statusFilter === 'inactive' && isItemActive) return false;
+      if (!keyword) return true;
+      const itemName = String(item[nameKey] ?? '').toLowerCase();
+      const catName = (categoryMap.get(String(item.category_id ?? '')) ?? '').toLowerCase();
+      return itemName.includes(keyword) || catName.includes(keyword);
+    });
+  }, [items, search, statusFilter, nameKey, categoryMap]);
+
+  const modalTitle = publishingFrom
+    ? 'Tampilkan ke Katalog'
+    : `${editing ? 'Edit' : 'Tambah'} ${titles[kind]}`;
+
+  const modalSubtitle = publishingFrom
+    ? `Dari Inventaris · ${publishingFrom.name}`
+    : editing
+      ? String(form[nameKey] ?? '')
+      : kind === 'produk'
+        ? 'Lengkapi detail produk yang akan tampil ke pembeli.'
+        : 'Lengkapi detail jasa agar mudah ditemukan warga.';
+
+  const priceType = String(form.price_type ?? 'CONTACT_PROVIDER');
+
   return (
     <>
       <header className={styles.workspaceHead}>
-        <h1 className={styles.title}>{titles[kind]}</h1>
+        <div className={styles.headMeta}>
+          <h1 className={styles.title}>{titles[kind]}</h1>
+          {kind !== 'settings' && !loading && (
+            <span className={styles.countBadge}>{items.length} {kind}</span>
+          )}
+        </div>
         {kind !== 'settings' && !loading && (
           <button type="button" className={styles.primaryBtn} disabled={busy} onClick={add}>
             <Plus size={16} aria-hidden />
-            Tambah {kind}
+            Tambah {titles[kind]}
           </button>
         )}
       </header>
@@ -282,13 +365,78 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
 
       {loading ? (
         <p role="status">Memuat toko…</p>
+      ) : kind === 'settings' ? (
+        <form className={styles.panel} onSubmit={save}>
+          <h2>Data toko</h2>
+          <fieldset className={`${styles.fields} ${styles.fieldsWide}`} disabled={busy}>
+            {Object.entries(form).map(([key, value]) => {
+              if (key === 'qris_image_url' && !form.payment_qris) return null;
+              if (key === 'delivery_fee' && !form.fulfillment_delivery) return null;
+              if (typeof value === 'boolean') {
+                return (
+                  <label key={key} className={styles.check}>
+                    <input type="checkbox" checked={value} onChange={e => change(key, e.target.checked)} />
+                    {labels[key]}
+                  </label>
+                );
+              }
+              if (['business_logo_url', 'qris_image_url'].includes(key)) {
+                return (
+                  <label key={key}>
+                    {labels[key]}
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => void upload(key, e.target.files?.[0])} />
+                    {value && <Image className={styles.preview} src={String(value)} width={160} height={160} unoptimized alt={labels[key]} />}
+                    <button type="button" className={styles.ghostBtn} onClick={() => change(key, '')}>Hapus gambar</button>
+                  </label>
+                );
+              }
+              if (key === 'area_name') {
+                return (
+                  <label key={key}>
+                    {labels[key]}
+                    <select required value={String(value)} onChange={e => change(key, e.target.value)}>
+                      <option value="">Pilih area</option>
+                      {AREAS.map(area => <option key={area}>{area}</option>)}
+                    </select>
+                  </label>
+                );
+              }
+              if (key === 'business_address') {
+                return (
+                  <label key={key}>
+                    {labels[key]}
+                    <textarea maxLength={500} value={String(value)} onChange={e => change(key, e.target.value)} />
+                  </label>
+                );
+              }
+              return (
+                <label key={key}>
+                  {labels[key]}
+                  <input
+                    type={typeof value === 'number' ? 'number' : key === 'email' ? 'email' : 'text'}
+                    min={typeof value === 'number' ? 0 : undefined}
+                    step={key === 'delivery_fee' ? 1 : 'any'}
+                    value={String(value)}
+                    onChange={e => change(key, typeof value === 'number' ? Number(e.target.value) : e.target.value)}
+                  />
+                </label>
+              );
+            })}
+            <div className={styles.actions}>
+              <button className={styles.primaryBtn} type="submit">{busy ? 'Memproses…' : 'Simpan'}</button>
+            </div>
+          </fieldset>
+          <button type="button" className={styles.ghostBtn} onClick={() => void resetPassword()}>
+            Kirim tautan reset password akun
+          </button>
+        </form>
       ) : (
         <div className={styles.stack}>
           {kind === 'produk' && inventoryGoods.length > 0 && (
-            <section className={styles.tableWrap} aria-label="Barang jadi dari inventaris">
+            <section className={styles.tableWrap} data-cards="true" aria-label="Barang jadi dari inventaris">
               <div className={styles.tableHead}>
                 <div className={styles.cardHead}>
-                  <h2>Barang Jadi dari Inventaris (Belum Ditampilkan di Katalog)</h2>
+                  <h2>Barang Jadi dari Inventaris ({inventoryGoods.length})</h2>
                   <Link className={styles.link} href="/toko/inventaris">Kelola di Inventaris</Link>
                 </div>
                 <p>
@@ -324,15 +472,17 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
                         <td data-label="Stok" className={styles.num}>{good.stock} {good.unit}</td>
                         <td data-label="Harga Jual" className={styles.num}>{good.selling_price > 0 ? money(good.selling_price) : 'Belum diisi'}</td>
                         <td>
-                          <button
-                            type="button"
-                            className={styles.ghostBtn}
-                            disabled={busy}
-                            onClick={() => startPublish(good)}
-                          >
-                            <Store size={14} aria-hidden />
-                            Tampilkan di Katalog
-                          </button>
+                          <div className={styles.actions}>
+                            <button
+                              type="button"
+                              className={styles.ghostBtn}
+                              disabled={busy}
+                              onClick={() => startPublish(good)}
+                            >
+                              <Store size={14} aria-hidden />
+                              Tampilkan di Katalog
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -342,182 +492,473 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
             </section>
           )}
 
-          <div className={kind === 'settings' ? styles.stack : styles.split}>
-            {kind !== 'settings' && (
-              <section className={styles.tableWrap} aria-label={`Daftar ${kind}`}>
-                {!items.length ? (
-                  <p className={styles.empty}>Belum ada {kind}.</p>
-                ) : (
-                  <div className={styles.tableScroll}>
-                    <table className={styles.table}>
-                      <thead>
-                        <tr>
-                          <th>{titles[kind]}</th>
-                          {kind === 'produk' && <th>Stok</th>}
-                          <th>Status</th>
-                          <th><span aria-hidden>Aksi</span></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map(item => (
-                          <tr key={item.id} data-selected={editing === item.id}>
-                            <td>
-                              <div className={styles.cell}>
-                                {item.thumbnail_url ? (
-                                  <Image className={styles.thumb} src={String(item.thumbnail_url)} width={40} height={40} unoptimized alt="" />
-                                ) : (
-                                  <span className={styles.thumb}><ImageIcon size={18} aria-hidden /></span>
-                                )}
-                                <div>
-                                  <strong>{String(item[name])}</strong>
-                                  <p>{kind === 'produk' ? money(Number(item.product_price ?? 0)) : choices.price_type[String(item.price_type)] ?? ''}</p>
+          <section className={styles.tableWrap} data-cards="true" aria-label={`Daftar ${kind}`}>
+            <div className={styles.tableHead}>
+              <div className={styles.toolbar}>
+                <div className={styles.searchWrap}>
+                  <Search size={16} className={styles.searchIcon} aria-hidden />
+                  <input
+                    type="search"
+                    className={styles.searchInput}
+                    placeholder={`Cari nama atau kategori ${kind}…`}
+                    aria-label={`Cari ${kind}`}
+                    value={search}
+                    onChange={event => setSearch(event.target.value)}
+                  />
+                </div>
+                <div className={styles.pillRow} role="group" aria-label={`Filter status ${kind}`}>
+                  <button
+                    type="button"
+                    className={styles.pill}
+                    data-active={statusFilter === 'all'}
+                    onClick={() => setStatusFilter('all')}
+                  >
+                    Semua ({counts.all})
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.pill}
+                    data-active={statusFilter === 'active'}
+                    onClick={() => setStatusFilter('active')}
+                  >
+                    Aktif ({counts.active})
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.pill}
+                    data-active={statusFilter === 'inactive'}
+                    onClick={() => setStatusFilter('inactive')}
+                  >
+                    Nonaktif ({counts.inactive})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {!items.length ? (
+              <p className={styles.empty}>
+                Belum ada {kind}. Klik tombol <strong>Tambah {titles[kind]}</strong> di atas untuk mulai menambahkan.
+              </p>
+            ) : !filteredItems.length ? (
+              <p className={styles.empty}>Tidak ada {kind} yang cocok dengan pencarian atau filter.</p>
+            ) : (
+              <div className={styles.tableScroll}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>{titles[kind]}</th>
+                      <th>Harga</th>
+                      {kind === 'produk' ? <th>Stok</th> : <th>Ketersediaan</th>}
+                      <th>Status</th>
+                      <th><span aria-hidden>Aksi</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredItems.map(item => {
+                      const catName = categoryMap.get(String(item.category_id ?? '')) ?? '';
+                      const stockAvail = Number(item.stock_available ?? 0);
+                      const minStock = Number(item.min_stock ?? 0);
+                      const isLow = kind === 'produk' && Boolean(item.is_active) && stockAvail <= minStock;
+                      const lock = lockOf(item);
+                      return (
+                        <tr key={item.id} data-selected={editing === item.id}>
+                          <td>
+                            <div className={styles.cell}>
+                              {item.thumbnail_url ? (
+                                <Image className={styles.thumb} src={String(item.thumbnail_url)} width={40} height={40} unoptimized alt="" />
+                              ) : (
+                                <span className={styles.thumb}><ImageIcon size={18} aria-hidden /></span>
+                              )}
+                              <div>
+                                <strong>{String(item[nameKey])}</strong>
+                                <div className={styles.metaStack}>
+                                  {catName && <span className={styles.metaInline}>{catName}</span>}
+                                  {kind === 'jasa' && Boolean(item.is_negotiable) && (
+                                    <span className={styles.tag} data-tone="aqua">Nego</span>
+                                  )}
                                 </div>
                               </div>
-                            </td>
-                            {kind === 'produk' && (
-                              <td data-label="Stok" className={styles.num}>
-                                {Number(item.stock_available ?? 0)} {String(item.unit || 'pcs')}
-                              </td>
-                            )}
-                            <td data-label="Status">
-                              {lockOf(item) ? (
-                                <>
-                                  <span className={styles.tag} data-tone="off" title={lockOf(item)!.reason}>Dinonaktifkan superadmin</span>
-                                  <p>{lockOf(item)!.reason}</p>
-                                </>
-                              ) : (
-                                <span className={styles.tag} data-tone={item.is_active ? undefined : 'off'}>
-                                  {item.is_active ? 'Aktif' : 'Nonaktif'}
-                                </span>
+                            </div>
+                          </td>
+                          <td data-label="Harga" className={styles.num}>
+                            <div>
+                              <span className={styles.priceText}>
+                                {kind === 'produk'
+                                  ? money(Number(item.product_price ?? 0))
+                                  : formatServicePrice(item)}
+                              </span>
+                              {kind === 'produk' && Number(item.cost_price ?? 0) > 0 && (
+                                <p>Modal {money(Number(item.cost_price ?? 0))}</p>
                               )}
+                            </div>
+                          </td>
+                          {kind === 'produk' ? (
+                            <td data-label="Stok" className={styles.num}>
+                              <div>
+                                <span>{stockAvail} {String(item.unit || 'pcs')}</span>
+                                {isLow && (
+                                  <div className={styles.badgeRow}>
+                                    <span className={styles.tag} data-tone="warn">Menipis</span>
+                                  </div>
+                                )}
+                              </div>
                             </td>
-                            <td>
-                              <button type="button" className={styles.ghostBtn} disabled={busy} aria-label={`Edit ${String(item[name])}`} onClick={() => edit(item)}>
+                          ) : (
+                            <td data-label="Ketersediaan">
+                              <span className={styles.metaInline}>
+                                {choices.availability_type[String(item.availability_type)] ?? '-'}
+                              </span>
+                            </td>
+                          )}
+                          <td data-label="Status">
+                            {lock ? (
+                              <div>
+                                <span className={styles.tag} data-tone="off" title={lock.reason}>Dinonaktifkan superadmin</span>
+                                <p>{lock.reason}</p>
+                              </div>
+                            ) : (
+                              <span className={styles.tag} data-tone={item.is_active ? undefined : 'off'}>
+                                {item.is_active ? 'Aktif' : 'Nonaktif'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            <div className={styles.actions}>
+                              <button
+                                type="button"
+                                className={styles.ghostBtn}
+                                disabled={busy}
+                                aria-label={`Edit ${String(item[nameKey])}`}
+                                onClick={() => edit(item)}
+                              >
+                                <Pencil size={14} aria-hidden />
                                 Edit
                               </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
+          </section>
 
-            <form ref={formRef} className={styles.panel} onSubmit={save}>
-              <h2>
-                {kind === 'settings'
-                  ? 'Data toko'
-                  : publishingFrom
-                    ? `Tampilkan ke Katalog · ${publishingFrom.name}`
-                    : `${editing ? 'Edit' : 'Tambah'} ${kind}`}
-              </h2>
-              {publishingFrom && (
-                <p className={styles.hintBox}>
-                  Mengambil stok dari Inventaris ({publishingFrom.stock} {publishingFrom.unit}). Lengkapi kategori katalog & deskripsi, lalu klik Simpan.
-                </p>
-              )}
-              <fieldset className={`${styles.fields} ${kind === 'settings' ? styles.fieldsWide : ''}`} disabled={busy}>
-                {Object.entries(form).map(([key, value]) => {
-                  if (key === 'qris_image_url' && !form.payment_qris) return null;
-                  if (key === 'delivery_fee' && !form.fulfillment_delivery) return null;
-                  if (key === 'stock_available' && (editing || publishingFrom)) {
-                    return (
-                      <p key={key}>
-                        Stok tersedia: {Number(value)} {String(form.unit || 'pcs')}. Penyesuaian melalui modul Inventaris / Pembelian.
-                      </p>
-                    );
-                  }
-                  if (key === 'is_active' && editingLock) {
-                    return (
-                      <label key={key} className={styles.check}>
-                        <input type="checkbox" checked={false} disabled />
-                        {labels[key]} — dinonaktifkan superadmin: {editingLock.reason}
-                      </label>
-                    );
-                  }
-                  if (typeof value === 'boolean') {
-                    return (
-                      <label key={key} className={styles.check}>
-                        <input type="checkbox" checked={value} onChange={e => change(key, e.target.checked)} />
-                        {labels[key]}
-                      </label>
-                    );
-                  }
-                  if (['thumbnail_url', 'business_logo_url', 'qris_image_url'].includes(key)) {
-                    return (
-                      <label key={key}>
-                        {labels[key]}
-                        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => void upload(key, e.target.files?.[0])} />
-                        {value && <Image className={styles.preview} src={String(value)} width={160} height={160} unoptimized alt={labels[key]} />}
-                        <button type="button" className={styles.ghostBtn} onClick={() => change(key, '')}>Hapus gambar</button>
-                      </label>
-                    );
-                  }
-                  if (key === 'area_name') {
-                    return (
-                      <label key={key}>
-                        {labels[key]}
-                        <select required value={String(value)} onChange={e => change(key, e.target.value)}>
-                          <option value="">Pilih area</option>
-                          {AREAS.map(area => <option key={area}>{area}</option>)}
-                        </select>
-                      </label>
-                    );
-                  }
-                  if (key === 'category_id' || choices[key]) {
-                    return (
-                      <label key={key}>
-                        {labels[key]}
-                        <select required value={String(value)} onChange={e => change(key, e.target.value)}>
-                          {key === 'category_id' ? (
-                            <>
-                              <option value="">Pilih kategori</option>
-                              {categories.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}
-                            </>
-                          ) : (
-                            Object.entries(choices[key]).map(([v, label]) => <option value={v} key={v}>{label}</option>)
-                          )}
-                        </select>
-                      </label>
-                    );
-                  }
-                  if (key.endsWith('description') || key === 'business_address') {
-                    return (
-                      <label key={key}>
-                        {labels[key]}
-                        <textarea maxLength={key === 'business_address' ? 500 : 3000} value={String(value)} onChange={e => change(key, e.target.value)} />
-                      </label>
-                    );
-                  }
-                  return (
-                    <label key={key}>
-                      {labels[key]}
+          <CrudModal
+            open={modalOpen}
+            title={modalTitle}
+            subtitle={modalSubtitle}
+            busy={busy}
+            error={modalError}
+            onClose={closeModal}
+            onSubmit={save}
+            footer={
+              <>
+                <button type="button" className={styles.ghostBtn} disabled={busy} onClick={closeModal}>
+                  Batal
+                </button>
+                <button type="submit" className={styles.primaryBtn} disabled={busy}>
+                  {busy ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : `Simpan ${titles[kind]}`}
+                </button>
+              </>
+            }
+          >
+            {publishingFrom && (
+              <p className={styles.hintBox}>
+                Mengambil stok dari Inventaris ({publishingFrom.stock} {publishingFrom.unit}). Lengkapi kategori katalog dan deskripsi, lalu klik Simpan.
+              </p>
+            )}
+            <fieldset className={styles.fields} disabled={busy}>
+              {kind === 'produk' ? (
+                <>
+                  <div className={styles.formSection}>
+                    <span className={styles.formSectionTitle}>Informasi Produk</span>
+                    <label>
+                      {labels.product_name} *
                       <input
-                        type={typeof value === 'number' ? 'number' : key === 'email' ? 'email' : 'text'}
-                        min={typeof value === 'number' ? 0 : undefined}
-                        step={['stock_available', 'min_stock', 'product_price', 'delivery_fee'].includes(key) ? 1 : 'any'}
-                        value={String(value)}
-                        onChange={e => change(key, typeof value === 'number' ? Number(e.target.value) : e.target.value)}
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={150}
+                        placeholder="Contoh: Kopi Arabika 250g"
+                        value={String(form.product_name ?? '')}
+                        onChange={e => change('product_name', e.target.value)}
                       />
                     </label>
-                  );
-                })}
-                <div className={styles.actions}>
-                  <button className={styles.primaryBtn} type="submit">{busy ? 'Memproses…' : 'Simpan'}</button>
-                  {publishingFrom && (
-                    <button type="button" className={styles.ghostBtn} onClick={add}>Batal pilih inventaris</button>
-                  )}
-                </div>
-              </fieldset>
-              {kind === 'settings' && (
-                <button type="button" className={styles.ghostBtn} onClick={() => void resetPassword()}>
-                  Kirim tautan reset password akun
-                </button>
+                    <div className={styles.columns}>
+                      <label>
+                        {labels.category_id} *
+                        <select
+                          required
+                          value={String(form.category_id ?? '')}
+                          onChange={e => change('category_id', e.target.value)}
+                        >
+                          <option value="">Pilih kategori</option>
+                          {categories.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        {labels.unit} *
+                        <input
+                          type="text"
+                          required
+                          minLength={1}
+                          maxLength={30}
+                          placeholder="pcs, bungkus, kg…"
+                          value={String(form.unit ?? 'pcs')}
+                          onChange={e => change('unit', e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    <label>
+                      {labels.product_description}
+                      <textarea
+                        maxLength={3000}
+                        placeholder="Jelaskan keunggulan, berat, atau cara penyajian produk…"
+                        value={String(form.product_description ?? '')}
+                        onChange={e => change('product_description', e.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  <div className={styles.formSection}>
+                    <span className={styles.formSectionTitle}>Harga &amp; Stok</span>
+                    <div className={styles.columns}>
+                      <label>
+                        {labels.product_price} *
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          required
+                          value={Number(form.product_price ?? 0)}
+                          onChange={e => change('product_price', Number(e.target.value))}
+                        />
+                      </label>
+                      <label>
+                        {labels.cost_price}
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={Number(form.cost_price ?? 0)}
+                          onChange={e => change('cost_price', Number(e.target.value))}
+                        />
+                      </label>
+                    </div>
+                    {editing || publishingFrom ? (
+                      <>
+                        <p className={styles.hintBox}>
+                          Stok tersedia saat ini: <strong>{Number(form.stock_available ?? 0)} {String(form.unit || 'pcs')}</strong>. Penyesuaian stok dilakukan melalui modul Inventaris / Pembelian.
+                        </p>
+                        <label>
+                          {labels.min_stock}
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={Number(form.min_stock ?? 0)}
+                            onChange={e => change('min_stock', Number(e.target.value))}
+                          />
+                        </label>
+                      </>
+                    ) : (
+                      <div className={styles.columns}>
+                        <label>
+                          {labels.stock_available}
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={Number(form.stock_available ?? 0)}
+                            onChange={e => change('stock_available', Number(e.target.value))}
+                          />
+                        </label>
+                        <label>
+                          {labels.min_stock}
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={Number(form.min_stock ?? 0)}
+                            onChange={e => change('min_stock', Number(e.target.value))}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className={styles.formSection}>
+                    <span className={styles.formSectionTitle}>Informasi Jasa</span>
+                    <label>
+                      {labels.service_name} *
+                      <input
+                        type="text"
+                        required
+                        minLength={3}
+                        maxLength={150}
+                        placeholder="Contoh: Servis AC Rumah"
+                        value={String(form.service_name ?? '')}
+                        onChange={e => change('service_name', e.target.value)}
+                      />
+                    </label>
+                    <div className={styles.columns}>
+                      <label>
+                        {labels.category_id} *
+                        <select
+                          required
+                          value={String(form.category_id ?? '')}
+                          onChange={e => change('category_id', e.target.value)}
+                        >
+                          <option value="">Pilih kategori</option>
+                          {categories.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        {labels.availability_type} *
+                        <select
+                          required
+                          value={String(form.availability_type ?? 'ALWAYS_AVAILABLE')}
+                          onChange={e => change('availability_type', e.target.value)}
+                        >
+                          {Object.entries(choices.availability_type).map(([v, label]) => (
+                            <option value={v} key={v}>{label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <label>
+                      {labels.service_description}
+                      <textarea
+                        maxLength={3000}
+                        placeholder="Jelaskan cakupan layanan, estimasi pengerjaan, atau area layanan…"
+                        value={String(form.service_description ?? '')}
+                        onChange={e => change('service_description', e.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  <div className={styles.formSection}>
+                    <span className={styles.formSectionTitle}>Pengaturan Harga</span>
+                    <div className={styles.columns}>
+                      <label>
+                        {labels.price_type} *
+                        <select
+                          required
+                          value={priceType}
+                          onChange={e => change('price_type', e.target.value)}
+                        >
+                          {Object.entries(choices.price_type).map(([v, label]) => (
+                            <option value={v} key={v}>{label}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className={styles.check} style={{ alignSelf: 'end' }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form.is_negotiable)}
+                          onChange={e => change('is_negotiable', e.target.checked)}
+                        />
+                        {labels.is_negotiable}
+                      </label>
+                    </div>
+                    {priceType !== 'CONTACT_PROVIDER' && (
+                      <div className={priceType === 'RANGE' ? styles.columns : styles.fields}>
+                        <label>
+                          {priceType === 'FIXED'
+                            ? 'Harga tetap (Rp)'
+                            : priceType === 'STARTING_FROM'
+                              ? 'Harga mulai dari (Rp)'
+                              : 'Harga minimum (Rp)'}
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={Number(form.minimum_price ?? 0)}
+                            onChange={e => change('minimum_price', Number(e.target.value))}
+                          />
+                        </label>
+                        {priceType === 'RANGE' && (
+                          <label>
+                            {labels.maximum_price}
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              value={Number(form.maximum_price ?? 0)}
+                              onChange={e => change('maximum_price', Number(e.target.value))}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
               )}
-            </form>
-          </div>
+
+              <div className={styles.formSection}>
+                <span className={styles.formSectionTitle}>Foto &amp; Status</span>
+                <div className={styles.uploadBox}>
+                  {form.thumbnail_url ? (
+                    <Image
+                      className={styles.uploadPreview}
+                      src={String(form.thumbnail_url)}
+                      width={88}
+                      height={88}
+                      unoptimized
+                      alt={labels.thumbnail_url}
+                    />
+                  ) : (
+                    <span className={styles.uploadPlaceholder}>
+                      <ImageIcon size={24} aria-hidden />
+                    </span>
+                  )}
+                  <div className={styles.uploadControls}>
+                    <label>
+                      {labels.thumbnail_url}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={e => void upload('thumbnail_url', e.target.files?.[0])}
+                      />
+                    </label>
+                    <span className={styles.uploadHint}>Format PNG/JPEG/WebP maks. 5 MB (otomatis dikompres).</span>
+                    {Boolean(form.thumbnail_url) && (
+                      <div>
+                        <button
+                          type="button"
+                          className={styles.ghostBtn}
+                          onClick={() => change('thumbnail_url', '')}
+                        >
+                          <Trash2 size={14} aria-hidden />
+                          Hapus foto
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {editingLock ? (
+                  <label className={styles.check}>
+                    <input type="checkbox" checked={false} disabled />
+                    {labels.is_active} — dinonaktifkan superadmin: {editingLock.reason}
+                  </label>
+                ) : (
+                  <label className={styles.check}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.is_active)}
+                      onChange={e => change('is_active', e.target.checked)}
+                    />
+                    {labels.is_active}
+                  </label>
+                )}
+              </div>
+            </fieldset>
+          </CrudModal>
         </div>
       )}
     </>

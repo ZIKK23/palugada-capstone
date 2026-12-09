@@ -184,3 +184,75 @@
   .modalHead, .modalBody, .modalFoot { padding: 16px; }
   .modalFoot .primaryBtn, .modalFoot .ghostBtn, .modalFoot .dangerBtn { width: 100%; }
 }
+
+/* ---- Perapian CRUD & Mobile Experience (Produk, Jasa, Promo, Kontak) ---- */
+.headMeta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.countBadge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--color-primary); font-family: var(--font-heading); font-size: 12px; font-weight: 600; }
+
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.searchWrap { position: relative; flex: 1 1 240px; max-width: 380px; min-width: 0; }
+.searchIcon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; }
+.workspace .searchInput { padding-left: 40px; }
+
+.metaInline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.metaStack { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 2px; }
+.priceText { font-family: var(--font-heading); font-size: 13px; font-weight: 700; color: var(--color-primary); }
+.avatarIcon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--color-primary); }
+.avatarIcon[data-kind=vendor] { background: rgba(0, 192, 163, .14); color: var(--color-dark); border-color: rgba(0, 192, 163, .3); }
+
+/* ---- Modal & Bottom Sheet CRUD ---- */
+.sheetHandle { display: none; }
+.modalTitleGroup { display: grid; gap: 2px; min-width: 0; }
+.modalSubtitle { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+
+.formSection { display: grid; gap: 16px; }
+.formSection + .formSection { padding-top: 16px; border-top: 1px solid var(--border); }
+.formSectionTitle { font-family: var(--font-heading); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--color-primary); }
+
+.uploadBox { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px; border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: rgba(5, 71, 43, .02); }
+.uploadPreview { flex: none; width: 88px; height: 88px; border: 1px solid var(--border); border-radius: var(--radius-sm); object-fit: cover; background: var(--surface); }
+.uploadPlaceholder { flex: none; display: grid; place-items: center; width: 88px; height: 88px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-secondary); }
+.uploadControls { flex: 1 1 200px; display: grid; gap: 8px; min-width: 0; }
+.uploadHint { font-size: 12px; color: var(--text-secondary); }
+
+.checkListBox { display: grid; gap: 8px; border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.checkListHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--border); background: rgba(5, 71, 43, .03); font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.workspace .textBtn { padding: 4px 8px; border-radius: 6px; color: var(--color-primary); font-size: 12px; font-weight: 600; }
+.workspace .textBtn:hover:not(:disabled) { background: var(--surface-2); }
+.checkListScroll { max-height: 224px; overflow-y: auto; display: grid; }
+.workspace .checkListItem { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 500; color: var(--text-primary); cursor: pointer; }
+.workspace .checkListItem:last-child { border-bottom: 0; }
+.workspace .checkListItem:hover { background: rgba(5, 71, 43, .03); }
+
+.orderList { display: grid; gap: 12px; }
+.orderCard { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border: 1.5px solid var(--border); border-radius: var(--radius); background: rgba(5, 71, 43, .02); }
+.orderCard strong { font-family: var(--font-heading); font-size: 13px; color: var(--text-primary); }
+.orderCard p { font-size: 12px; color: var(--text-secondary); }
+
+@media (max-width: 768px) {
+  .searchWrap { flex-basis: 100%; max-width: none; }
+  .pillRow { width: 100%; }
+
+  /* Kartu terpisah per item di mobile agar mudah dipindai dan nyaman disentuh */
+  .tableWrap[data-cards=true] { background: transparent; border: 0; border-radius: 0; overflow: visible; }
+  .tableWrap[data-cards=true] .tableHead { margin-bottom: 12px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+  .tableWrap[data-cards=true] .empty { border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+  .tableWrap[data-cards=true] .tableScroll { overflow: visible; }
+  .tableWrap[data-cards=true] .table tbody { display: grid; gap: 12px; }
+  .tableWrap[data-cards=true] .table tbody tr { padding: 14px 16px; border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+  .tableWrap[data-cards=true] .table tbody tr:last-child { border-bottom: 1.5px solid var(--border); }
+  .tableWrap[data-cards=true] .table td { padding: 6px 0; }
+  .tableWrap[data-cards=true] .table td:first-child { padding-top: 0; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  .tableWrap[data-cards=true] .table td:last-child { padding-top: 10px; padding-bottom: 0; margin-top: 4px; border-top: 1px solid var(--border); }
+
+  /* Bottom sheet untuk modal CRUD di ponsel */
+  .crudModalOverlay { align-items: end; padding: 0; }
+  .crudModalCard { width: 100%; max-height: 92dvh; border-radius: 20px 20px 0 0; border-bottom: 0; }
+  .sheetHandle { display: block; width: 40px; height: 4px; margin: 10px auto 0; border-radius: 999px; background: var(--border-strong); flex: none; }
+  .crudModalCard .modalHead { padding: 12px 16px 14px; }
+  .crudModalCard .modalBody { padding: 16px; }
+  .crudModalFoot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; padding: 12px 16px; }
+  .crudModalFoot > :only-child { grid-column: 1 / -1; }
+  .crudModalFoot .primaryBtn, .crudModalFoot .ghostBtn { width: 100%; padding-inline: 16px; }
+  .uploadBox { padding: 12px; }
+}
