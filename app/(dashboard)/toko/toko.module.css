@@ -103,6 +103,11 @@
 .tag[data-tone=off] { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text-secondary); }
 .tag[data-tone=warn] { background: rgba(192, 57, 43, .08); color: #a93226; }
 .empty { padding: 48px 24px; text-align: center; font-size: 14px; color: var(--text-secondary); }
+.tableFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 12px 24px; border-top: 1px solid var(--border); background: rgba(5, 71, 43, .02); font-size: 13px; color: var(--text-secondary); }
+.pager { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.workspace .pagerBtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--color-primary); font-size: 13px; font-weight: 600; transition: background .15s, border-color .15s; }
+.workspace .pagerBtn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--color-primary); }
+.pagerInfo { font-family: var(--font-heading); font-size: 12px; font-weight: 600; color: var(--text-primary); }
 .history { display: grid; gap: 8px; list-style: none; font-size: 13px; color: var(--text-secondary); }
 .history li { padding-left: 16px; border-left: 3px solid var(--color-secondary); }
 .lines { display: grid; gap: 8px; }
@@ -120,6 +125,7 @@
   .workspace .period { display: grid; }
   .statGrid { gap: 8px; }
   .panel, .tableHead, .workspace .statCard { padding: 16px; }
+  .tableFoot { padding: 12px 16px; }
   .scValue { font-size: 28px; }
   .trendScale { min-width: 40px; }
   /* Baris tabel menjadi tumpukan label–isi supaya tidak perlu digeser. */

@@ -111,6 +111,10 @@ const PurchasingWorkspace = () => {
   const [replEdits, setReplEdits] = useState<Record<string, ReplOverride>>({});
 
   const pending = useRef<{ key: string; body: string } | null>(null);
+  const autoOpenedPo = useRef(false);
+  const wantNewPo = searchParams.get('newPo') === '1';
+  const prefillProductId = searchParams.get('productId') ?? '';
+  const prefillQtyParam = searchParams.get('qty') ?? '';
 
   useEffect(() => {
     let active = true;
@@ -132,12 +136,36 @@ const PurchasingWorkspace = () => {
           }
           return next;
         });
+        if (wantNewPo && !autoOpenedPo.current && result.vendors.length > 0) {
+          autoOpenedPo.current = true;
+          const matched = prefillProductId
+            ? result.items.find(item => !item.archived && item.refKind === 'produk' && item.id === prefillProductId)
+            : undefined;
+          const parsedQty = Number(prefillQtyParam);
+          const safeQty = Number.isFinite(parsedQty) && parsedQty > 0 ? String(Math.ceil(parsedQty)) : '1';
+          setTab('po');
+          setPoVendorId(matched?.defaultVendorId ?? result.vendors[0].id);
+          setPoDate(jakartaDate(result.salesWindow.end));
+          setPoRef(matched ? 'Estimasi kebutuhan penjualan 14 hari' : '');
+          setPoLines([
+            matched
+              ? {
+                  ...createEmptyLine(),
+                  itemKey: `produk:${matched.id}`,
+                  unit: matched.unit,
+                  quantity: safeQty,
+                  unitCost: matched.unitCost !== null ? String(matched.unitCost) : '',
+                }
+              : createEmptyLine(),
+          ]);
+          setPoModalOpen(true);
+        }
       })
       .catch(err => {
         if (active) setError(err instanceof Error ? err.message : 'Gagal memuat data pembelian.');
       });
     return () => { active = false; };
-  }, [days, revision]);
+  }, [days, revision, wantNewPo, prefillProductId, prefillQtyParam]);
 
   useEffect(() => {
     const anyModal = poModalOpen || Boolean(receiveTarget) || Boolean(cancelTarget) || Boolean(ruleModal);

@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { money, type Order } from '@/lib/marketplace/contracts';
@@ -44,9 +45,15 @@ const needsReason = ['batal','refund','tolak_qris'];
 const tone = (status: string) => status === 'menunggu' || status === 'bukti_dikirim' || status === 'refund_pending' ? 'act'
   : status === 'dibatalkan' || status === 'kedaluwarsa' || status === 'dikembalikan' ? 'off' : status === 'ditolak' ? 'warn' : undefined;
 
-interface SellerOrdersProps { selectedId?: string; initialStatus?: string }
+const MAX_ORDERS_DISPLAY = 10;
 
-const SellerOrders = ({ selectedId, initialStatus }: SellerOrdersProps) => {
+interface SellerOrdersProps {
+  selectedId?: string;
+  initialStatus?: string;
+  onUpdated?: () => void;
+}
+
+const SellerOrders = ({ selectedId, initialStatus, onUpdated }: SellerOrdersProps) => {
   const { user } = useAuth();
   const panel = useRef<HTMLElement>(null);
   const [orders,setOrders] = useState<Order[]>([]);
@@ -60,6 +67,7 @@ const SellerOrders = ({ selectedId, initialStatus }: SellerOrdersProps) => {
   const [start,setStart] = useState('');
   const [end,setEnd] = useState('');
   const [reason,setReason] = useState('');
+  const [page,setPage] = useState(1);
   const [revision,setRevision] = useState(0);
   const detailUrl = `seller-orders?id=${encodeURIComponent(selected)}`;
   // Status terbuka diambil lengkap dari server; selain itu 50 pesanan terbaru.
@@ -87,6 +95,10 @@ const SellerOrders = ({ selectedId, initialStatus }: SellerOrdersProps) => {
     return (!filter || (filter==='aktif' ? !closedStatuses.includes(order.fulfillmentStatus) : order.fulfillmentStatus===filter)) && (!start || date>=start) && (!end || date<=end)
       && (!term || [order.id,order.buyerName,order.address?.recipient,...order.items.map(item=>item.name)].some(text=>text?.toLowerCase().includes(term)));
   });
+  const totalPages = Math.max(1, Math.ceil(filtered.length / MAX_ORDERS_DISPLAY));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * MAX_ORDERS_DISPLAY;
+  const visibleOrders = filtered.slice(startIndex, startIndex + MAX_ORDERS_DISPLAY);
   async function perform(action: string) {
     const question = confirmations[action];
     if (question && !window.confirm(question)) return;
@@ -96,6 +108,7 @@ const SellerOrders = ({ selectedId, initialStatus }: SellerOrdersProps) => {
       await marketplaceRequest(detailUrl,'PATCH',{ action, reason });
       setReason('');
       setRevision(value => value + 1);
+      onUpdated?.();
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Status gagal diperbarui.');
     } finally { setBusy(false); }
@@ -108,22 +121,38 @@ const SellerOrders = ({ selectedId, initialStatus }: SellerOrdersProps) => {
     <div className={shown ? styles.split : styles.stack}>
       {loaded && <section className={styles.tableWrap} aria-label="Daftar pesanan">
         <div className={styles.tableHead}><div className={styles.filters}>
-          <label>Status pemenuhan<select value={filter} onChange={event => { setError(''); setFilter(event.target.value); }}>
+          <label>Status pemenuhan<select value={filter} onChange={event => { setError(''); setFilter(event.target.value); setPage(1); }}>
             <option value="">Semua status</option><option value="aktif">Semua yang aktif</option>{Object.entries(fulfillmentLabels).map(([value,label]) => <option value={value} key={value}>{label}</option>)}
           </select></label>
-          <label>{complete ? 'Cari di semua pesanan dengan status ini' : 'Cari di 50 pesanan terbaru'}<input value={search} placeholder="Nomor, pembeli, atau produk" onChange={event=>setSearch(event.target.value)}/></label>
-          <label>Mulai (WIB)<input type="date" value={start} onChange={event=>setStart(event.target.value)}/></label>
-          <label>Sampai (WIB)<input type="date" value={end} onChange={event=>setEnd(event.target.value)}/></label>
+          <label>{complete ? 'Cari di semua pesanan dengan status ini' : 'Cari di 50 pesanan terbaru'}<input value={search} placeholder="Nomor, pembeli, atau produk" onChange={event=>{ setSearch(event.target.value); setPage(1); }}/></label>
+          <label>Mulai (WIB)<input type="date" value={start} onChange={event=>{ setStart(event.target.value); setPage(1); }}/></label>
+          <label>Sampai (WIB)<input type="date" value={end} onChange={event=>{ setEnd(event.target.value); setPage(1); }}/></label>
         </div></div>
-        {filtered.length > 0 && <div className={styles.tableScroll}><table className={styles.table}>
+        {visibleOrders.length > 0 && <div className={styles.tableScroll}><table className={styles.table}>
           <thead><tr><th>Pesanan</th><th>Status</th><th>Total</th><th><span aria-hidden>Aksi</span></th></tr></thead>
-          <tbody>{filtered.map(order => <tr key={order.id} data-selected={order.id === selected}>
+          <tbody>{visibleOrders.map(order => <tr key={order.id} data-selected={order.id === selected}>
             <td><div><strong>{order.buyerName} · #{order.id.slice(0,8)}</strong><p>{date(order.createdAt)}</p></div></td>
             <td data-label="Status"><span className={styles.actions}><span className={styles.tag} data-tone={tone(order.fulfillmentStatus)}>{fulfillmentLabels[order.fulfillmentStatus]}</span><span className={styles.tag} data-tone={order.paymentStatus === 'menunggu' ? 'off' : tone(order.paymentStatus)}>{paymentLabels[order.paymentStatus]}</span></span></td>
             <td data-label="Total" className={styles.num}>{money(order.total)}</td>
             <td><button type="button" className={styles.ghostBtn} aria-label={`Detail pesanan #${order.id.slice(0,8)}`} onClick={() => { setError(''); setSelected(order.id); setReason(''); }}>Detail</button></td>
           </tr>)}</tbody>
         </table></div>}
+        {filtered.length > MAX_ORDERS_DISPLAY && (
+          <div className={styles.tableFoot}>
+            <span>Menampilkan {startIndex + 1}–{Math.min(startIndex + MAX_ORDERS_DISPLAY, filtered.length)} dari {filtered.length} pesanan</span>
+            <div className={styles.pager}>
+              <button type="button" className={styles.pagerBtn} disabled={currentPage <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
+                <ChevronLeft size={14} aria-hidden />
+                Sebelumnya
+              </button>
+              <span className={styles.pagerInfo}>{currentPage} / {totalPages}</span>
+              <button type="button" className={styles.pagerBtn} disabled={currentPage >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+                Berikutnya
+                <ChevronRight size={14} aria-hidden />
+              </button>
+            </div>
+          </div>
+        )}
         {!filtered.length && (loadedUrl === listUrl ? <p className={styles.empty}>Tidak ada pesanan.</p> : !error && <p role="status" className={styles.empty}>Memuat pesanan…</p>)}
       </section>}
       {shown && <section className={styles.panel} key={shown.order.id} ref={panel} aria-label={`Pesanan #${shown.order.id.slice(0,8)}`}>

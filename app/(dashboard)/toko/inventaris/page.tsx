@@ -6,6 +6,8 @@ import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   ArrowRightLeft,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   ImageIcon,
   Pencil,
@@ -36,13 +38,7 @@ const movementLabels: Record<string, string> = {
   purchase_received: 'Pembelian diterima',
 };
 
-const day = (time: number) =>
-  new Date(time).toLocaleDateString('id-ID', {
-    timeZone: 'Asia/Jakarta',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+const MAX_MOVEMENTS_DISPLAY = 10;
 
 const decimal = (value: number) =>
   value.toLocaleString('id-ID', { maximumFractionDigits: 3 });
@@ -89,7 +85,7 @@ const InventoryWorkspace = () => {
   const [showArchived, setShowArchived] = useState(false);
   const [typeFilter, setTypeFilter] = useState<'all' | InventoryItemType>('all');
   const [search, setSearch] = useState('');
-  const [days, setDays] = useState(7);
+  const [movementPage, setMovementPage] = useState(1);
   const [data, setData] = useState<InventoryOverviewData | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -101,7 +97,7 @@ const InventoryWorkspace = () => {
 
   useEffect(() => {
     let active = true;
-    marketplaceRequest<InventoryOverviewData>(`seller-inventory?days=${days}`)
+    marketplaceRequest<InventoryOverviewData>('seller-inventory')
       .then(result => {
         if (active) {
           setData(result);
@@ -112,7 +108,7 @@ const InventoryWorkspace = () => {
         if (active) setError(err instanceof Error ? err.message : 'Gagal memuat inventaris.');
       });
     return () => { active = false; };
-  }, [days, revision]);
+  }, [revision]);
 
   useEffect(() => {
     if (!itemModal && !adjustModal) return;
@@ -272,7 +268,11 @@ const InventoryWorkspace = () => {
     return true;
   });
 
-  const forecastProducts = (data?.products ?? []).filter(p => !lowOnly || (p.active && p.low));
+  const allMovements = data?.movements ?? [];
+  const movementTotalPages = Math.max(1, Math.ceil(allMovements.length / MAX_MOVEMENTS_DISPLAY));
+  const currentMovementPage = Math.min(movementPage, movementTotalPages);
+  const movementStartIndex = (currentMovementPage - 1) * MAX_MOVEMENTS_DISPLAY;
+  const visibleMovements = allMovements.slice(movementStartIndex, movementStartIndex + MAX_MOVEMENTS_DISPLAY);
 
   return (
     <main className={styles.workspace}>
@@ -469,119 +469,85 @@ const InventoryWorkspace = () => {
             )}
           </section>
 
-          <section className={styles.tableWrap} aria-label="Estimasi kebutuhan 14 hari">
-            <div className={styles.tableHead}>
-              <div className={styles.cardHead}>
-                <h2>Estimasi Kebutuhan Penjualan (14 Hari)</h2>
-                <label className={styles.period}>
-                  Target hari stok
-                  <select value={days} onChange={event => setDays(Number(event.target.value))}>
-                    {[3, 7, 14, 21, 30].map(value => (
-                      <option key={value} value={value}>{value} hari</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <p>
-                Dasar estimasi: penjualan selesai {day(data.salesWindow.start)} – {day(data.salesWindow.end - 1)} (14 hari kalender terakhir, WIB, tanpa hari ini).
-                Rata-rata = terjual ÷ hari histori. Target = rata-rata × {data.targetDays} hari. Tambah = target − stok tersedia. Angka ini perkiraan tambahan untuk membantu keputusan pembelian.
-              </p>
-            </div>
-            {forecastProducts.length > 0 ? (
-              <div className={styles.tableScroll}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>Produk Katalog</th>
-                      <th>Tersedia</th>
-                      <th>Dicadangkan</th>
-                      <th>Minimum</th>
-                      <th>Target</th>
-                      <th>Saran Tambah</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {forecastProducts.map(product => (
-                      <tr key={product.id}>
-                        <td>
-                          <div>
-                            <strong>{product.name}</strong>{' '}
-                            {product.low && <span className={styles.tag} data-tone="warn">Stok menipis</span>}
-                            <p>
-                              Terjual {product.sold} {product.unit} · rata-rata {decimal(product.average)} {product.unit}/hari
-                              {product.averageDays > 0 && ` (dibagi ${product.averageDays} hari)`}
-                            </p>
-                            {product.coveredDays < 14 && (
-                              <p>
-                                Estimasi awal:{' '}
-                                {!product.historyKnown
-                                  ? 'awal pencatatan stok tidak diketahui'
-                                  : product.coveredDays
-                                    ? `histori baru ${product.coveredDays} dari 14 hari`
-                                    : 'stok baru mulai dicatat hari ini'}.
-                              </p>
-                            )}
-                          </div>
-                        </td>
-                        <td data-label="Tersedia" className={styles.num}>{product.available} {product.unit}</td>
-                        <td data-label="Dicadangkan" className={styles.num}>{product.reserved}</td>
-                        <td data-label="Minimum" className={styles.num}>{product.minimum}</td>
-                        <td data-label="Target" className={styles.num}>{product.target} {product.unit}</td>
-                        <td data-label="Saran Tambah" className={styles.num}>{product.recommendation} {product.unit}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className={styles.empty}>Belum ada produk katalog untuk estimasi penjualan.</p>
-            )}
-          </section>
-
           <section className={styles.tableWrap} aria-label="Mutasi stok terbaru">
             <div className={styles.tableHead}>
-              <h2>Mutasi Stok Terbaru</h2>
-            </div>
-            {data.movements.length > 0 ? (
-              <div className={styles.tableScroll}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>Barang</th>
-                      <th>Jenis</th>
-                      <th>Perubahan</th>
-                      <th>Cadangan</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.movements.map(item => (
-                      <tr key={item.id}>
-                        <td>
-                          <div>
-                            <strong>{item.name}</strong>
-                            <p>{new Date(item.createdAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}</p>
-                            {item.reason && <p>{item.reason}</p>}
-                            {item.source_id && (item.action.startsWith('order_') ? (
-                              <Link className={styles.link} href={`/toko/penjualan?id=${encodeURIComponent(item.source_id)}`}>
-                                Pesanan #{item.source_id.slice(0, 8)}
-                              </Link>
-                            ) : (
-                              <Link className={styles.link} href="/toko/pembelian">
-                                Pembelian #{item.source_id.slice(0, 8)}
-                              </Link>
-                            ))}
-                          </div>
-                        </td>
-                        <td data-label="Jenis">
-                          <span className={styles.tag}>{movementLabels[item.action] ?? item.action.replaceAll('_', ' ')}</span>
-                        </td>
-                        <td data-label="Perubahan" className={styles.num}>{item.delta > 0 ? `+${item.delta}` : item.delta}</td>
-                        <td data-label="Cadangan" className={styles.num}>{item.reservedDelta || '–'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className={styles.cardHead}>
+                <h2>Mutasi Stok Terbaru</h2>
+                {allMovements.length > 0 && (
+                  <span>Maks. {MAX_MOVEMENTS_DISPLAY} baris per halaman</span>
+                )}
               </div>
+            </div>
+            {visibleMovements.length > 0 ? (
+              <>
+                <div className={styles.tableScroll}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>Barang</th>
+                        <th>Jenis</th>
+                        <th>Perubahan</th>
+                        <th>Cadangan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleMovements.map(item => (
+                        <tr key={item.id}>
+                          <td>
+                            <div>
+                              <strong>{item.name}</strong>
+                              <p>{new Date(item.createdAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' })}</p>
+                              {item.reason && <p>{item.reason}</p>}
+                              {item.source_id && (item.action.startsWith('order_') ? (
+                                <Link className={styles.link} href={`/toko/penjualan?id=${encodeURIComponent(item.source_id)}`}>
+                                  Pesanan #{item.source_id.slice(0, 8)}
+                                </Link>
+                              ) : (
+                                <Link className={styles.link} href="/toko/pembelian">
+                                  Pembelian #{item.source_id.slice(0, 8)}
+                                </Link>
+                              ))}
+                            </div>
+                          </td>
+                          <td data-label="Jenis">
+                            <span className={styles.tag}>{movementLabels[item.action] ?? item.action.replaceAll('_', ' ')}</span>
+                          </td>
+                          <td data-label="Perubahan" className={styles.num}>{item.delta > 0 ? `+${item.delta}` : item.delta}</td>
+                          <td data-label="Cadangan" className={styles.num}>{item.reservedDelta || '–'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {allMovements.length > MAX_MOVEMENTS_DISPLAY && (
+                  <div className={styles.tableFoot}>
+                    <span>
+                      Menampilkan {movementStartIndex + 1}–{Math.min(movementStartIndex + MAX_MOVEMENTS_DISPLAY, allMovements.length)} dari {allMovements.length} mutasi
+                    </span>
+                    <div className={styles.pager}>
+                      <button
+                        type="button"
+                        className={styles.pagerBtn}
+                        disabled={currentMovementPage <= 1}
+                        onClick={() => setMovementPage(p => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft size={14} aria-hidden />
+                        Sebelumnya
+                      </button>
+                      <span className={styles.pagerInfo}>{currentMovementPage} / {movementTotalPages}</span>
+                      <button
+                        type="button"
+                        className={styles.pagerBtn}
+                        disabled={currentMovementPage >= movementTotalPages}
+                        onClick={() => setMovementPage(p => Math.min(movementTotalPages, p + 1))}
+                      >
+                        Berikutnya
+                        <ChevronRight size={14} aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
               <p className={styles.empty}>Belum ada mutasi stok.</p>
             )}
