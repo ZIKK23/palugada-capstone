@@ -4,6 +4,17 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-10 — Perbaikan temuan UAT `/toko`
+
+Hasil UAT menyimpan data lewat tampilan baru `/toko` di nonprod ([catatan](docs/uat-nonprod.md#tampilan-baru-toko-10-desember-2026)). Perbaikan ada di `a22207d`; API, Rules, dan CSS `/admin` tidak berubah.
+
+- **Bilah simpan Setting Toko menempel lagi:** area isi `/toko` memakai `.main` milik panel admin yang ber-`overflow-x: auto`, sehingga `position: sticky` tidak berfungsi. [layout.tsx](app/(dashboard)/toko/layout.tsx) menambah kelas `shellMain` dengan `overflow-x: clip` di [toko.module.css](app/(dashboard)/toko/toko.module.css). Menu samping Setting Toko di desktop ikut menempel.
+- **Buat PO tidak membuka form ganda:** [pembelian/page.tsx](app/(dashboard)/toko/pembelian/page.tsx) menghapus `newPo`, `productId`, dan `qty` dari alamat setelah form PO terbuka, jadi muat ulang atau tombol Kembali tidak membuka form yang sama lagi.
+- **Status promo:** [promo/page.tsx](app/(dashboard)/toko/promo/page.tsx) menampilkan Berlaku, Terjadwal, Berakhir, atau Nonaktif sesuai aturan potongan di server. Promo yang sudah berakhir tidak lagi dihitung di filter Aktif.
+- **Verifikasi:** TypeScript, lint berkas terkait, 42 tes unit, dan build lulus. Dicek di nonprod pada 375/440 px dan 1280 px.
+
+---
+
 ## 2026-12-10 — Setting Toko tidak lagi melebar ke samping di desktop
 
 - **Perbaikan (`d20a5a4`):** di layar desktop (1280px), halaman Setting Toko bisa digeser ke samping (lebar 1599px untuk layar 1265px). Penyebabnya dua input file tersembunyi untuk upload logo dan QRIS: aturan `.workspace :is(input, select, textarea) { width: 100% }` mengalahkan `.hiddenFile { width: 1px }`, sehingga input itu selebar layar. Selektornya diubah jadi `.workspace .hiddenFile` di [toko.module.css](app/(dashboard)/toko/toko.module.css).

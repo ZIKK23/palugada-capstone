@@ -299,11 +299,11 @@ Data ditulis ke nonprod. Semua data uji diberi nama berakhiran "Pop-up 10Des".
 
 Temuan:
 
-| # | Yang terjadi | Dampak |
-|---|---|---|
-| 1 | Bilah simpan Setting Toko tidak menempel saat halaman di-scroll, baik di 440 px maupun 1280 px. Pembungkus panel (`admin-module` main) memakai `overflow: auto` tetapi tidak ikut di-scroll, sehingga `position: sticky` tidak berpengaruh. Setelah mengganti logo di bagian atas, tombol Simpan baru terlihat setelah scroll ke bawah | Sedang |
-| 2 | Setelah PO dari Buat PO tersimpan, alamat masih berisi `newPo=1&productId=…`. Memuat ulang halaman membuka lagi form PO yang sudah terisi, sehingga PO ganda bisa terbuat tanpa sengaja | Kecil |
-| 3 | Promo yang periodenya sudah lewat ("UAT Diskon 10%", berakhir 28 November) masih berlabel "Aktif sesuai periode" dan dihitung di filter Aktif | Kecil |
+| # | Yang terjadi | Dampak | Perbaikan (`a22207d`) |
+|---|---|---|---|
+| 1 | Bilah simpan Setting Toko tidak menempel saat halaman di-scroll, baik di 440 px maupun 1280 px. Pembungkus panel (`admin-module` main) memakai `overflow: auto` tetapi tidak ikut di-scroll, sehingga `position: sticky` tidak berpengaruh. Setelah mengganti logo di bagian atas, tombol Simpan baru terlihat setelah scroll ke bawah | Sedang | Area isi `/toko` memakai `overflow-x: clip`; CSS `/admin` tidak diubah. Bilah simpan menempel di 440 px dan 1280 px, dan menu samping Setting Toko di desktop ikut menempel. Sepuluh halaman `/toko` dicek di 375 px dan 1280 px: tidak ada isi yang terpotong |
+| 2 | Setelah PO dari Buat PO tersimpan, alamat masih berisi `newPo=1&productId=…`. Memuat ulang halaman membuka lagi form PO yang sudah terisi, sehingga PO ganda bisa terbuat tanpa sengaja | Kecil | Parameter dihapus dari alamat begitu form PO terbuka. Dicek: form tetap terbuka dan terisi, alamat jadi `/toko/pembelian`, dan muat ulang tidak membuka form lagi |
+| 3 | Promo yang periodenya sudah lewat ("UAT Diskon 10%", berakhir 28 November) masih berlabel "Aktif sesuai periode" dan dihitung di filter Aktif | Kecil | Label mengikuti aturan potongan di server: Berlaku, Terjadwal, Berakhir, atau Nonaktif. Promo yang berakhir masuk filter Nonaktif. Dicek: "UAT Diskon 10%" berlabel Berakhir. Label Berlaku dan Terjadwal belum terlihat di layar karena tidak ada promo uji yang aktif |
 
 Belum dicoba:
 - Menyimpan logo dan QRIS baru sampai tersimpan di server, supaya gambar toko uji tidak berubah. Jalur simpannya sama dengan isian lain yang sudah lulus.

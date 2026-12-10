@@ -5,7 +5,7 @@
 - **Pengecekan tampilan baru `/toko`** di dev server lokal yang terhubung ke `palugada-nonprod`, memakai akun seller:
   - Semua halaman `/toko` terbuka tanpa error console, dan tidak ada yang melebar ke samping pada 440 px.
   - Lanjutan UAT menyimpan data lulus: pop-up Produk, Jasa, Promo, dan Kontak; simpan Setting Toko; Buat PO sampai barang diterima (stok dan buku besar ikut tercatat); estimasi 14 hari cocok dengan penjualan (H6); dan paginasi Mutasi Stok.
-  - Tiga temuan belum diperbaiki: bilah simpan Setting Toko tidak menempel (sedang), `newPo=1` tertinggal di alamat setelah PO tersimpan (kecil), dan promo kedaluwarsa masih berlabel aktif (kecil). Detail, data uji, dan yang belum dicoba ada di [hasil UAT](uat-nonprod.md#tampilan-baru-toko-10-desember-2026).
+  - Tiga temuan diperbaiki di `a22207d` dan dicek di nonprod: bilah simpan Setting Toko kini menempel (area isi `/toko` memakai `overflow-x: clip`, CSS `/admin` tidak diubah), `newPo=1` dihapus dari alamat setelah form PO terbuka, dan promo yang berakhir berlabel Berakhir serta masuk filter Nonaktif. TypeScript, lint berkas terkait, 42 tes unit, dan build lulus. Detail, data uji, dan yang belum dicoba ada di [hasil UAT](uat-nonprod.md#tampilan-baru-toko-10-desember-2026).
 - **Perbaikan (`d20a5a4`):** Setting Toko tidak lagi melebar ke samping di desktop. Input file tersembunyi untuk logo dan QRIS sebelumnya selebar layar.
 - **Tes:** 213 tes lulus (59 rules, 112 server, 42 unit). TypeScript dan build juga lulus. Dengan ini Rules dan endpoint sudah diuji ulang untuk kode terbaru (Fase 9).
 - **Lint** `app components lib tests context`: 25 error dan 12 warning, semuanya di berkas lama. Tidak ada di `/toko`.

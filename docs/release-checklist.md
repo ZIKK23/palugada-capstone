@@ -10,7 +10,7 @@ Disusun 29 November 2026, diperbarui 10 Desember 2026. Kode siap rilis ada di `m
 - [ ] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran.
 - [ ] Sisa UAT: login Google, CRUD jasa seller, reset password, kategori, dan SEO.
 - [x] Tampilan baru `/toko` (9 Desember: CRUD pop-up, Setting Toko, estimasi 14 hari dan Buat PO di Penjualan, paginasi 10 baris). Lulus UAT nonprod 10 Desember: simpan lewat pop-up Produk, Jasa, Promo, dan Kontak; simpan Setting Toko; Buat PO sampai barang diterima; dan estimasi cocok dengan penjualan ([catatan](uat-nonprod.md#tampilan-baru-toko-10-desember-2026)).
-- [ ] Putuskan tiga temuan UAT `/toko` 10 Desember: bilah simpan Setting Toko tidak menempel (sedang), `newPo=1` tertinggal di alamat setelah PO tersimpan (kecil), dan promo kedaluwarsa masih berlabel aktif (kecil).
+- [x] Tiga temuan UAT `/toko` 10 Desember diperbaiki di `a22207d` dan dicek di nonprod: bilah simpan Setting Toko kini menempel, `newPo=1` dihapus dari alamat, dan promo yang berakhir berlabel Berakhir.
 - [ ] Perapian tampilan 1 Desember: simpan dan hapus Ojek lewat pop-up, daftar kesiapan checkout per poin di `/admin/umkm`, dan tombol utama hijau tua di `/toko` ([catatan](uat-nonprod.md#perapian-tampilan-panel-dan-pop-up-ojek-1-desember-2026)).
 - [ ] Gladi rilis dengan salinan data prod terbaru, termasuk `scripts/migrate-fase1.mjs`.
 
