@@ -309,7 +309,7 @@
 .settingQris { flex: none; width: 120px; height: 120px; padding: 6px; border: 1.5px solid var(--border); border-radius: var(--radius); object-fit: contain; background: var(--color-white); }
 .settingQrisEmpty { flex: none; display: grid; place-items: center; width: 120px; height: 120px; border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
 .settingMediaBtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.hiddenFile { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.workspace .hiddenFile { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 .workspace .fileBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--color-primary); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s; }
 .workspace .fileBtn:hover { background: var(--surface-2); border-color: var(--color-primary); }
 
