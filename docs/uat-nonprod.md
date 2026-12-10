@@ -311,3 +311,18 @@ Belum dicoba:
 - Estimasi dengan penjualan yang tidak nol, karena tidak ada pesanan selesai di 14 hari terakhir.
 
 **Data uji yang ditambahkan:** produk "UAT Pop-up 10Des" (nonaktif, stok 4), jasa "UAT Jasa Pop-up 10Des" (nonaktif), promo "UAT Promo Pop-up 10Des" (nonaktif), kontak vendor "UAT Vendor Pop-up 10Des" (diarsipkan), dan PO #0d1b6249 yang sudah diterima beserta jurnal kas keluar Rp 1.000.
+
+## Profil dan detail produk, 10 Desember 2026
+
+Dicek di browser (`localhost:3000`) terhadap `palugada-nonprod` dengan akun seller.
+
+| Langkah | Hasil |
+|---|---|
+| Profil → Alamat pengantaran → Tambah alamat "UAT Rumah 10Des" | Lulus: form muncul di kartu, alamat tampil dengan label, penerima, nomor, dan alamat lengkap |
+| Ubah nama penerima, lalu muat ulang | Lulus: form terisi data lama; perubahan tetap ada setelah muat ulang |
+| Hapus, lalu Batal di konfirmasi | Lulus: muncul konfirmasi `Hapus alamat "UAT Rumah 10Des"?`; alamat tetap ada |
+| Hapus, lalu OK | Lulus: kartu kembali ke "Belum ada alamat tersimpan." Alamat uji sudah tidak ada |
+| Detail produk UAT Kopi | Lulus: "Pengiriman: Ambil di toko · Diantar (ongkir Rp 5.000)" dan "Pembayaran: Tunai · QRIS", sama dengan Setting Toko; tidak ada geser horizontal pada 440 px |
+| Detail produk nonaktif "UAT Pop-up 10Des" | Lulus: 404, nama produk tidak muncul |
+
+Konfirmasi hapus memakai `confirm()` bawaan browser. Panel browser yang dipakai untuk uji otomatis menjawab Batal, jadi jalur OK dicoba dengan `confirm` yang diganti sementara agar menjawab ya. Tidak ada data uji yang tertinggal dari bagian ini.

@@ -7,11 +7,11 @@ Disusun 29 November 2026, diperbarui 10 Desember 2026. Kode siap rilis ada di `m
 - [ ] Deploy Rules dan indeks terbaru ke nonprod (indeks baru: `owner_invites` uid + status, `analytics_events` event_type + createdAt; Rules 1 Desember: katalog toko berpemilik hanya ditulis seller, `admin_lock` hanya server; Rules ini sudah aktif di nonprod sejak 1 Desember, indeks belum dicek ulang):
   `firebase deploy --only firestore:rules,firestore:indexes --project palugada-nonprod`
 - [x] Gladi Fase 8a di nonprod (lulus 1 Desember; Tolak hanya dicakup tes server, lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026)): superadmin buka `/admin/umkm` → **Tetapkan penjual** pada UMKM tanpa pemilik → periksa email → ketik ulang nama toko → kirim. Akun email/password harus memverifikasi email dulu (Profil → Kirim email verifikasi); akun Google sudah terverifikasi. Login sebagai akun tujuan → Profil → **Terima** → menu Toko Saya muncul. Coba juga Batalkan undangan dan Tolak.
-- [ ] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran.
-- [ ] Sisa UAT: login Google, CRUD jasa seller, reset password, kategori, dan SEO.
+- [x] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran. Lulus 10 Desember ([catatan](uat-nonprod.md#profil-dan-detail-produk-10-desember-2026)).
+- [ ] Sisa UAT: login Google, reset password, kategori, dan SEO. CRUD jasa seller lulus 10 Desember.
 - [x] Tampilan baru `/toko` (9 Desember: CRUD pop-up, Setting Toko, estimasi 14 hari dan Buat PO di Penjualan, paginasi 10 baris). Lulus UAT nonprod 10 Desember: simpan lewat pop-up Produk, Jasa, Promo, dan Kontak; simpan Setting Toko; Buat PO sampai barang diterima; dan estimasi cocok dengan penjualan ([catatan](uat-nonprod.md#tampilan-baru-toko-10-desember-2026)).
 - [x] Tiga temuan UAT `/toko` 10 Desember diperbaiki di `a22207d` dan dicek di nonprod: bilah simpan Setting Toko kini menempel, `newPo=1` dihapus dari alamat, dan promo yang berakhir berlabel Berakhir.
-- [ ] Perapian tampilan 1 Desember: simpan dan hapus Ojek lewat pop-up, daftar kesiapan checkout per poin di `/admin/umkm`, dan tombol utama hijau tua di `/toko` ([catatan](uat-nonprod.md#perapian-tampilan-panel-dan-pop-up-ojek-1-desember-2026)).
+- [ ] Perapian tampilan 1 Desember: simpan dan hapus Ojek lewat pop-up, dan daftar kesiapan checkout per poin di `/admin/umkm`. Tombol utama hijau tua di `/toko` sudah terlihat pada 10 Desember ([catatan](uat-nonprod.md#perapian-tampilan-panel-dan-pop-up-ojek-1-desember-2026)).
 - [ ] Gladi rilis dengan salinan data prod terbaru, termasuk `scripts/migrate-fase1.mjs`.
 
 ## 2. Admin SDK tanpa kunci (sekali, sebelum deploy aplikasi)
