@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
@@ -85,6 +85,64 @@ describe('GET /api/admin/monitoring', () => {
     expect((await GET(new Request(url))).status).toBe(401);
     const customer = await signUp('monitor-customer@example.invalid', 'pelanggan');
     expect((await GET(new Request(url, { headers: customer }))).status).toBe(403);
+  });
+
+  it('filters decision data from the emulator, keeps cache scopes correct, and excludes private values', async () => {
+    const admin = await signUp('decision-admin@example.invalid', 'superadmin');
+    const seller = await signUp('decision-seller@example.invalid', 'seller');
+    const now = Date.now();
+    const { start: today } = jakartaDayWindow(1, now);
+    const shop = { business_name: 'Warung Uji', is_active: true, owner_uid: 'private-owner', area_name: 'CIBODAS',
+      payment_qris: true, qris_image_url: 'PRIVATE-QRIS-IMAGE', fulfillment_pickup: true };
+    const purchase = order(today - DAY + 30_000, { subtotal: 30_000, discount: 3_001, buyerName: 'PRIVATE-BUYER',
+      address: { phone: 'PRIVATE-ADDRESS' }, items: [{ productId: 'kopi', price: 10_000, quantity: 1 },
+        { productId: 'kain', price: 10_000, quantity: 2 }] });
+    const fixture = {
+      'bisnis/shop-a': shop,
+      'bisnis/hidden-demo': { ...shop, demo: true, business_name: 'Toko demo' },
+      'bisnis/shop-other': { ...shop, area_name: 'PALNUNJUK' },
+      'kategori/food': { category_name: 'Makanan', is_active: true },
+      'kategori/craft': { category_name: 'Kerajinan', is_active: true },
+      'produk/kopi': { product_name: 'Kopi', category_id: 'food', business_id: 'shop-a', is_active: true,
+        stock_available: 2, min_stock: 2, cost_price: 114471 },
+      'produk/kain': { product_name: 'Kain', category_id: 'craft', business_id: 'shop-a', is_active: true,
+        stock_available: 10, min_stock: 2 },
+      'orders/purchase-a': purchase,
+      'orders/demo-order': { ...purchase, demo: true },
+      'orders/demo-shop-order': { ...purchase, businessId: 'hidden-demo' },
+      'orders/today': { ...purchase, createdAt: today + 1000 },
+      'analytics_events/visit': { event_type: 'PAGE_VIEW', session_id: 'raw-visit', createdAt: Timestamp.fromMillis(today - 9000) },
+      'analytics_events/view': { event_type: 'PRODUCT_VIEW', session_id: 'raw-visit',
+        product_id: 'kopi', business_id: 'shop-a', createdAt: Timestamp.fromMillis(today - 8000) },
+      'ulasan/review-a': { item_id: 'kopi', rating: 2, createdAt: Timestamp.fromMillis(now - 10_000), comment: 'PRIVATE-REVIEW' },
+      'seller_applications/customer-a': { business_name: 'Usaha Baru', status: 'menunggu', area_name: 'CIBODAS',
+        phone: 'PRIVATE-PHONE', submittedAt: Timestamp.fromMillis(now - 200_000) },
+    };
+    await Promise.all(Object.entries(fixture).map(([path, value]) => db.doc(path).set(value)));
+    const path = url + '?view=decision';
+    expect((await GET(new Request(path))).status).toBe(401);
+    expect((await GET(new Request(path, { headers: seller }))).status).toBe(403);
+    const food = await GET(new Request(path + '&area=CIBODAS&category=food', { headers: admin }));
+    expect(food.status).toBe(200);
+    expect(food.headers.get('Cache-Control')).toBe('private, no-store');
+    const scoped = await food.json();
+    expect(scoped).toMatchObject({
+      catalog: { active: 1, ready: 1, low: 1 },
+      commerce: { data: { current: { orders: 1, gmv: 9000 }, excludedDemo: 2 } },
+      traffic: { data: { sessions: 1, channels: { product: 1 } } },
+      operations: { data: { pending: 1, lowReviews: 1, oldestName: 'Usaha Baru' } },
+    });
+    expect(JSON.stringify(scoped)).not.toMatch(/PRIVATE|private-owner|raw-visit|114471/);
+    const other = await GET(new Request(path + '&area=PALNUNJUK&category=craft', { headers: admin }));
+    expect(await other.json()).toMatchObject({
+      catalog: { active: 0 },
+      commerce: { data: { current: { orders: 0, gmv: 0 } } },
+      traffic: { data: { sessions: 1, channels: { product: 0 } } },
+      operations: { data: { pending: 0 } },
+    });
+    const unscoped = await GET(new Request(path, { headers: admin }));
+    expect(await unscoped.json()).toMatchObject({ commerce: { data: { current: { orders: 1, gmv: 26999 } } } });
+    expect((await GET(new Request(path + '&from=2026-02-31', { headers: admin }))).status).toBe(400);
   });
 
   it('serves metrics to a superadmin with no-store and rejects a bad range', async () => {

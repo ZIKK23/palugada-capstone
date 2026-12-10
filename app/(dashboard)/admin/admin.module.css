@@ -327,3 +327,29 @@
     transform: scale(1);
   }
 }
+.navGroup {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.navItem[aria-current="page"] {
+  color: var(--color-white);
+  background: rgba(170,220,171,.18);
+}
+
+.decisionMain {
+  padding: 20px 17px 28px;
+}
+
+@media (min-width: 1025px) {
+  .decisionShell { grid-template-columns: 205px minmax(0, 1fr); }
+}
+
+@media (max-width: 768px) {
+  .decisionMain { padding: 64px 12px 24px; }
+}
+
+@media (max-width: 768px) {
+  .sidebar:not(.open) { visibility: hidden; }
+}

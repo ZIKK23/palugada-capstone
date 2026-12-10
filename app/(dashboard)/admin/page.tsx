@@ -1,674 +1,442 @@
 'use client';
 
-import { Circle, TrendingDown, TrendingUp } from 'lucide-react';
-import Icon from '@/components/shared/Icon';
-import { useEffect, useState } from 'react';
-import { subscribeAnalytics } from '@/lib/firestore/analytics';
-import { useAuth } from '@/context/AuthContext';
-import type { DashboardStats, EventType } from '@/lib/firestore/analytics';
-import type { PopularItem } from '@/lib/marketplace/popular-items';
-import { getPlatformMetrics, type MetricRange, type PlatformMetrics } from '@/lib/account/admin-shops';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import {
+  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, Coins, Download, FileClock,
+  Info, Layers, MapPin, Search, ShoppingBag, Store, Target, type LucideIcon,
+} from 'lucide-react';
+import { getDecisionDashboard } from '@/lib/account/admin-shops';
+import { decisionWindow, percentChange, standardDecisionDates, type DecisionDashboard, type DecisionFilters, type DecisionRank } from '@/lib/marketplace/admin-decision';
 import { money } from '@/lib/marketplace/contracts';
+import TrendChart from './TrendChart';
 import OperationsOverview from './OperationsOverview';
-import TrendChart, { type TrendSeries } from './TrendChart';
-import styles from './dashboard.module.css';
+import { downloadDecisionReport } from './decision-report';
+import styles from './decision.module.css';
 
-/* ============================================================
-   Admin Dashboard
-   Transaksi  → GET /api/admin/monitoring (pesanan, GMV, batal, seller aktif)
-   Minat pengunjung → koleksi `analytics_events`
-   PBI-18: Awareness Tracking   → totalSessions
-   PBI-19: Analytics Top Access → topProducts, topBusinesses
-   PBI-20: Channel Analytics    → eventTypeCounts
-   ============================================================ */
+const GREEN = 'var(--color-primary)';
+const TEAL = 'var(--color-aqua)';
+const ID = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
+const number = (value: number) => ID.format(value);
+const day = (date: string) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  .format(new Date(date + 'T00:00:00Z'));
+const dayRange = ({ from, to }: { from: string; to: string }) => day(from) + ' – ' + day(to);
+const datetimeWib = (stamp: number) => Intl.DateTimeFormat('id-ID', {
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta',
+}).format(stamp);
+type Mode = 'gmv' | 'orders';
 
-// Label display untuk EventType enum
-const EVENT_LABELS: Record<EventType, string> = {
-  WHATSAPP_CLICK:    'Tombol WhatsApp',
-  MARKETPLACE_CLICK: 'Tombol Marketplace',
-  SHARE_CLICK:       'Bagikan / Salin Link',
-  PRODUCT_VIEW:      'Lihat Detail Produk',
-  SERVICE_VIEW:      'Lihat Detail Jasa',
-  BUSINESS_VIEW:     'Lihat Profil UMKM',
-  PAGE_VIEW:         'Kunjungan Halaman',
-};
-
-// Warna bar per event type
-const EVENT_COLORS: Record<EventType, string> = {
-  WHATSAPP_CLICK:    'aqua',
-  MARKETPLACE_CLICK: 'green',
-  SHARE_CLICK:       'accent',
-  PRODUCT_VIEW:      'muted',
-  SERVICE_VIEW:      'muted',
-  BUSINESS_VIEW:     'muted',
-  PAGE_VIEW:         'muted',
-};
-
-function UMKMPieChart({ data }: { data: { name: string; count: number }[] }) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  
-  const total = data.reduce((sum, b) => sum + b.count, 0);
-  if (total === 0) {
-    return <div style={{ height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>Belum ada data</div>;
-  }
-
-  const radius = 50;
-  const normalStroke = 18;
-  const hoverStroke = 24;
-  const circumference = 2 * Math.PI * radius; // ~314.159
-  
-  const colors = ['#05472B', '#00C0A3', '#CDFF00', '#AADCAB', '#013020'];
-  
-  // Awal tiap segmen = jumlah porsi segmen sebelumnya (tanpa variabel yang diubah selama render).
-  const segments = data.map((b, i) => {
-    const percent = b.count / total;
-    const before = data.slice(0, i).reduce((sum, prev) => sum + prev.count, 0) / total;
-    const strokeLength = percent * circumference;
-    const strokeOffset = -before * circumference;
-
-    const displayPercent = Math.round(percent * 100);
-    
-    return {
-      name: b.name,
-      count: b.count,
-      percent: displayPercent,
-      color: colors[i % colors.length],
-      strokeLength,
-      strokeOffset,
-    };
-  });
-
-  const activeSegment = hoveredIdx !== null ? segments[hoveredIdx] : null;
-
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 32, padding: '16px 0', flexWrap: 'wrap', justifyContent: 'space-around' }}>
-      {/* SVG Donut Chart */}
-      <div style={{ position: 'relative', width: 180, height: 180, flexShrink: 0 }}>
-        <svg width="100%" height="100%" viewBox="0 0 140 140" style={{ transform: 'rotate(-90deg)', overflow: 'visible' }}>
-          {/* Background circle */}
-          <circle
-            cx="70"
-            cy="70"
-            r={radius}
-            fill="transparent"
-            stroke="var(--surface-2)"
-            strokeWidth={normalStroke}
-          />
-          {/* Segments */}
-          {segments.map((seg, idx) => {
-            const isHovered = hoveredIdx === idx;
-            return (
-              <circle
-                key={idx}
-                cx="70"
-                cy="70"
-                r={radius}
-                fill="transparent"
-                stroke={seg.color}
-                strokeWidth={isHovered ? hoverStroke : normalStroke}
-                strokeDasharray={`${seg.strokeLength} ${circumference}`}
-                strokeDashoffset={seg.strokeOffset}
-                style={{
-                  transition: 'stroke-width 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease',
-                  cursor: 'pointer',
-                  opacity: hoveredIdx === null || isHovered ? 1 : 0.6,
-                }}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-              />
-            );
-          })}
-        </svg>
-        
-        {/* Center Text inside Donut - Dynamic on Hover */}
-        <div style={{
-          position: 'absolute',
-          top: '50%',
-          left: '50%',
-          transform: 'translate(-50%, -50%)',
-          textAlign: 'center',
-          pointerEvents: 'none',
-          width: '70%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-          {activeSegment ? (
-            <>
-              <div 
-                style={{ 
-                  fontSize: '11px', 
-                  fontWeight: 700, 
-                  color: 'var(--text-muted)', 
-                  textTransform: 'uppercase', 
-                  whiteSpace: 'nowrap', 
-                  overflow: 'hidden', 
-                  textOverflow: 'ellipsis',
-                  maxWidth: '110px' 
-                }}
-              >
-                {activeSegment.name}
-              </div>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: activeSegment.color, lineHeight: 1.1, margin: '2px 0' }}>
-                {activeSegment.count}
-              </div>
-              <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
-                {activeSegment.percent}% dari total
-              </div>
-            </>
-          ) : (
-            <>
-              <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-                {total}
-              </div>
-              <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.08em', fontWeight: 700, marginTop: '2px' }}>
-                Total Interaksi
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Legend with percentages */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 180 }}>
-        {segments.map((seg, idx) => {
-          const isHovered = hoveredIdx === idx;
-          return (
-            <div
-              key={idx}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: 13.5,
-                padding: '6px 10px',
-                borderRadius: 'var(--radius-sm)',
-                background: isHovered ? 'var(--surface-2)' : 'transparent',
-                transition: 'background 0.15s ease',
-                cursor: 'pointer',
-                border: isHovered ? '1px solid var(--border-strong)' : '1px solid transparent',
-              }}
-              onMouseEnter={() => setHoveredIdx(idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 170 }}>
-                <span style={{ width: 12, height: 12, borderRadius: '50%', background: seg.color, flexShrink: 0, border: '1px solid #fff', boxShadow: '0 0 0 1px rgba(0,0,0,0.1)' }} />
-                <span style={{ color: isHovered ? 'var(--color-primary)' : 'var(--text-primary)', fontWeight: isHovered ? 700 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={seg.name}>
-                  {seg.name}
-                </span>
-              </div>
-              <span style={{ color: isHovered ? 'var(--color-primary)' : 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontWeight: 600, flexShrink: 0 }}>
-                {seg.percent}% ({seg.count})
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+function Delta({ value }: { value: number | null }) {
+  if (value === null) return <span className={styles.muted}>Pembanding belum cukup</span>;
+  return <span className={value < 0 ? styles.loss : styles.gain}>
+    {value < 0 ? <ArrowDownRight size={13} aria-hidden /> : value > 0 ? <ArrowUpRight size={13} aria-hidden /> : null}
+    {value > 0 ? '+' : ''}{number(value)}%
+  </span>;
 }
 
-/* ---- StatCard ---- */
-function StatCard({ label, value, delta, dir, loading }: {
-  label: string; value: string | number; delta?: string;
-  dir?: 'up' | 'down'; loading?: boolean;
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2 || values.every(value => value === 0)) return null;
+  const max = Math.max(...values, 1);
+  const points = values.map((value, index) => (index * 100 / (values.length - 1)) + ',' + (34 - value / max * 29)).join(' ');
+  return <svg viewBox="0 0 100 36" className={styles.spark} aria-hidden>
+    <polygon points={'0,36 ' + points + ' 100,36'} fill={GREEN} fillOpacity=".10" />
+    <polyline points={points} fill="none" stroke={GREEN} strokeWidth="2.3" />
+  </svg>;
+}
+
+function Kpi({ icon: Icon, title, value, hint, children, trend, href, priority }: {
+  icon: LucideIcon; title: string; value: ReactNode; hint: string; children: ReactNode;
+  trend?: number[]; href: string; priority?: boolean;
 }) {
-  return (
-    <div className={styles.statCard}>
-      <div className={styles.scLabel}>{label}</div>
-      <div className={`${styles.scValue} ${loading ? styles.skeleton : ''}`}>
-        {loading ? '—' : value}
-      </div>
-      {delta && (
-        <div className={`${styles.scDelta} ${dir === 'up' ? styles.deltaUp : styles.deltaDown}`}>
-          {dir === 'up' ? <Icon icon={TrendingUp} size={13} /> : <Icon icon={TrendingDown} size={13} />} {delta}
-        </div>
-      )}
+  return <article className={styles.kpi}>
+    <div className={styles.kpiTop}>
+      <span className={priority ? styles.priorityIcon : styles.kpiIcon}><Icon size={18} aria-hidden /></span>
+      <h2><Link href={href}>{title}</Link></h2>
+      <span data-hint={hint} tabIndex={0} className={styles.info} aria-label={hint}><Info size={13} aria-hidden /></span>
     </div>
-  );
+    <strong className={styles.kpiValue}>{value}</strong>
+    <div className={styles.kpiFoot}>{children}{trend && <Spark values={trend} />}</div>
+  </article>;
 }
 
-const VISITOR_SERIES: TrendSeries[] = [
-  { key: 'sessions', label: 'Pengunjung', color: '#05472B' },
-  { key: 'clicks', label: 'Klik Item', color: '#00C0A3' },
-];
-const ORDER_SERIES: TrendSeries[] = [
-  { key: 'orders', label: 'Pesanan', color: '#05472B' },
-  { key: 'cancelled', label: 'Batal/kedaluwarsa', color: '#00C0A3' },
-];
-const GMV_SERIES: TrendSeries[] = [{ key: 'gmv', label: 'GMV', color: '#05472B' }];
-const RANGES: MetricRange[] = [7, 30, 90];
+function Heading({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
+  return <header className={styles.panelHead}><div><h2>{title}</h2>{hint && <p>{hint}</p>}</div>{children}</header>;
+}
 
-/* ---- Transaksi: angka dari pesanan checkout ---- */
-function TransactionSection() {
-  const [range, setRange] = useState<MetricRange>(30);
-  const [chartMode, setChartMode] = useState<'orders' | 'gmv'>('orders');
-  // Hasil disimpan bersama rentangnya; selama rentang berbeda, kartu menampilkan status memuat.
-  const [result, setResult] = useState<{ range: MetricRange; metrics?: PlatformMetrics; error?: string } | null>(null);
+function Failure({ text, retry }: { text: string; retry: () => void }) {
+  return <div className={styles.error} role="alert"><span>{text}</span><button type="button" onClick={retry}>Coba lagi</button></div>;
+}
 
-  useEffect(() => {
-    let active = true;
-    getPlatformMetrics(range)
-      .then((metrics) => { if (active) setResult({ range, metrics }); })
-      .catch((err: Error) => { if (active) setResult({ range, error: err.message || 'Data transaksi belum dapat dimuat.' }); });
-    return () => { active = false; };
-  }, [range]);
-
-  const current = result?.range === range ? result : null;
-  const metrics = current?.metrics ?? null;
-  const error = current?.error ?? '';
-  const busy = !metrics;
-
-  return (
-    <section id="transaksi" className={styles.section} aria-labelledby="section-transaksi">
-      <div className={styles.sectionHead}>
-        <div>
-          <h2 id="section-transaksi" className={styles.sectionTitle}>Transaksi</h2>
-          <p className={styles.sectionNote}>
-            Pesanan dari keranjang dan checkout. GMV adalah nilai produk pesanan lunas setelah diskon, tanpa ongkir dan pesanan batal.
-          </p>
-        </div>
-        <div className={styles.filterPills} role="group" aria-label="Rentang waktu transaksi">
-          {RANGES.map((days) => (
-            <button
-              key={days}
-              type="button"
-              aria-pressed={range === days}
-              className={`${styles.filterPill} ${range === days ? styles.filterPillActive : ''}`}
-              onClick={() => setRange(days)}
-            >
-              {days} hari
-            </button>
-          ))}
-        </div>
+function SalesPanel({ data, selected, previous, retry }: {
+  data: DecisionDashboard['commerce']; selected: DecisionFilters; previous: DecisionDashboard['previous']; retry: () => void;
+}) {
+  const [mode, setMode] = useState<Mode>('gmv');
+  const totals = data.data;
+  const isGmv = mode === 'gmv';
+  const format = isGmv ? money : number;
+  return <article id="tren-penjualan" className={styles.panel}>
+    <Heading title="Tren Penjualan dan Pesanan" hint="Bandingkan kinerja dua periode setara.">
+      <div className={styles.segment} role="group" aria-label="Metrik tren penjualan">
+        <button type="button" aria-pressed={isGmv} onClick={() => setMode('gmv')}>GMV</button>
+        <button type="button" aria-pressed={!isGmv} onClick={() => setMode('orders')}>Pesanan</button>
       </div>
-
-      {error ? (
-        <p className={styles.errorBox} role="alert">{error}</p>
-      ) : (
-        <>
-          <div className={styles.statGrid}>
-            <StatCard label="Pesanan" value={metrics?.orders.toLocaleString('id-ID') ?? '—'} loading={busy} />
-            <StatCard label="GMV" value={metrics ? money(metrics.gmv) : '—'} loading={busy} />
-            <StatCard label="Batal / kedaluwarsa" value={metrics?.cancelled.toLocaleString('id-ID') ?? '—'} loading={busy} />
-            <StatCard label="Penjual aktif" value={metrics?.activeSellers.toLocaleString('id-ID') ?? '—'} loading={busy} />
-          </div>
-
-          {metrics && <dl className={styles.transactionDetails}>
-            <div><dt>Pesanan selesai</dt><dd>{metrics.completed.toLocaleString('id-ID')}</dd></div>
-            <div><dt>Rata-rata nilai barang per pesanan lunas</dt><dd>{metrics.paidOrders ? money(Math.round(metrics.gmv / metrics.paidOrders)) : '—'}</dd></div>
-            <div><dt>Bukti QRIS menunggu pemeriksaan</dt><dd>{metrics.pendingProof.toLocaleString('id-ID')}</dd></div>
-            <div><dt>Pengembalian dana menunggu</dt><dd>{metrics.pendingRefund.toLocaleString('id-ID')}</dd></div>
-          </dl>}
-          <div className={styles.card}>
-            <div className={styles.cardHead} style={{ flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <h4 className={styles.cardTitle}>Tren Transaksi Harian</h4>
-                <div className={styles.filterPills} role="group" aria-label="Isi grafik transaksi">
-                  <button
-                    type="button"
-                    aria-pressed={chartMode === 'orders'}
-                    className={`${styles.filterPill} ${chartMode === 'orders' ? styles.filterPillActive : ''}`}
-                    onClick={() => setChartMode('orders')}
-                  >
-                    Pesanan
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={chartMode === 'gmv'}
-                    className={`${styles.filterPill} ${chartMode === 'gmv' ? styles.filterPillActive : ''}`}
-                    onClick={() => setChartMode('gmv')}
-                  >
-                    GMV
-                  </button>
-                </div>
-              </div>
-              <div className={styles.legend}>
-                {(chartMode === 'orders' ? ORDER_SERIES : GMV_SERIES).map((item) => (
-                  <span key={item.key} className={styles.legendItem}>
-                    <span className={styles.dot} style={{ background: item.color }} /> {item.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-            {busy ? (
-              <div className={styles.skeleton} style={{ height: 200, borderRadius: 8 }} />
-            ) : chartMode === 'orders' ? (
-              <TrendChart rows={metrics.trend} series={ORDER_SERIES} />
-            ) : (
-              <TrendChart rows={metrics.trend} series={GMV_SERIES} format={money} />
-            )}
-          </div>
-        </>
-      )}
-    </section>
-  );
+    </Heading>
+    {!totals ? <Failure text={data.error} retry={retry} /> : <>
+      <TrendChart key={mode} rows={totals.trend} format={format}
+        axisFormat={value => compact.format(value)} series={[
+          { key: isGmv ? 'currentGmv' : 'currentOrders', label: 'Periode ini', color: GREEN },
+          { key: isGmv ? 'previousGmv' : 'previousOrders', label: 'Pembanding', color: TEAL, dashed: true, dateKey: 'priorDate' },
+        ]} />
+      <div className={styles.chartLegend}>
+        <span><i />{dayRange(selected)} <strong>{format(totals.current[mode])}</strong></span>
+        <span><i data-prior />{dayRange(previous)} <strong>{format(totals.previous[mode])}</strong></span>
+        <Delta value={percentChange(totals.current[mode], totals.previous[mode])} />
+      </div>
+      {!totals.current.orders && <p className={styles.muted}>Belum ada pesanan pada periode ini.</p>}
+      {!!totals.current.orders && <p className={styles.scope}>{number(totals.current.open)} terbuka · {number(totals.current.completed)} selesai · {number(totals.current.cancelled)} batal/kedaluwarsa</p>}
+    </>}
+  </article>;
 }
 
-/* ============================================================
-   Main Page
-   ============================================================ */
+function TrafficPanel({ data, filters, retry }: {
+  data: DecisionDashboard['traffic']; filters: DecisionFilters; retry: () => void;
+}) {
+  const [mode, setMode] = useState<'sessions' | 'interactions'>('sessions');
+  const traffic = data.data;
+  const bars = traffic?.trend ?? [];
+  const max = Math.max(1, ...bars.map(row => row[mode]));
+  const chartMode = mode === 'sessions' ? 'Sesi' : 'Interaksi';
+  const covered = traffic && traffic.coverageFrom !== filters.from;
+  return <article id="kunjungan" className={styles.panel}>
+    <Heading title="Kunjungan dan Interaksi" hint="Sesi platform dan aktivitas katalog tercatat.">
+      <div className={styles.segment} role="group" aria-label="Metrik kunjungan">
+        <button type="button" aria-pressed={mode === 'sessions'} onClick={() => setMode('sessions')}>Sesi</button>
+        <button type="button" aria-pressed={mode === 'interactions'} onClick={() => setMode('interactions')}>Interaksi</button>
+      </div>
+    </Heading>
+    {!traffic ? <Failure text={data.error} retry={retry} /> : <>
+      {bars.length ? <div className={styles.barChart} role="img" aria-label={chartMode + ' per interval WIB'}>
+        <div className={styles.barScale} aria-hidden><span>{compact.format(max)}</span><span>{compact.format(Math.round(max / 2))}</span><span>0</span></div>
+        <div className={styles.bars}>
+          {bars.map((row, index) => <div key={row.date} className={styles.barSlot}
+            title={day(row.date) + ': ' + number(row[mode]) + ' ' + chartMode.toLowerCase()}>
+            <i style={{ height: row[mode] / max * 100 + '%' }} />
+            {(index === 0 || index === bars.length - 1 || index % Math.max(1, Math.ceil(bars.length / 4)) === 0)
+              && (bars.length - index > 2 || index === bars.length - 1) && <small>{day(row.date)}</small>}
+          </div>)}
+        </div>
+      </div> : <p className={styles.empty}>Aktivitas tersedia di ringkasan, dengan interval grafik penuh belum tersedia.</p>}
+      <div className={styles.trafficTotals}>
+        <div><span>Sesi platform</span><strong>{number(traffic.sessions)}</strong>
+          <Delta value={traffic.previousSessions === null ? null : percentChange(traffic.sessions, traffic.previousSessions)} /></div>
+        <div><span>Lihat detail item</span><strong>{number(traffic.channels.product + traffic.channels.service)}</strong>
+          <span className={styles.muted}>Produk dan jasa</span></div>
+      </div>
+      {covered && <p className={styles.scope}>Cakupan trafik mulai {day(traffic.coverageFrom)} karena retensi data.</p>}
+      {(filters.area || filters.category) && <p className={styles.scope}>Sesi tetap seluruh platform. Filter berlaku untuk interaksi yang memiliki tautan katalog.</p>}
+    </>}
+  </article>;
+}
+
+function Alerts({ dashboard, onForecast }: { dashboard: DecisionDashboard; onForecast: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const hidden = Math.max(0, dashboard.alerts.length - 4);
+  const alerts = expanded ? dashboard.alerts : dashboard.alerts.slice(0, 4);
+  return <article id="tindak-lanjut" className={styles.panel}>
+    <Heading title="Insight dan Tindak Lanjut" hint="Prioritas berdasarkan stok, pengajuan, dan penjualan." />
+    {dashboard.alerts.length ? <ul id="daftar-tindak-lanjut" className={styles.alerts}>
+      {alerts.map(alert => <li key={alert.label}>
+        <Link href={alert.href} data-tone={alert.tone} onClick={alert.href === '#prakiraan' ? onForecast : undefined}>
+          <span className={styles.alertIcon}>{alert.tone === 'growth' ? <ArrowUpRight size={16} /> : alert.tone === 'urgent' ? <FileClock size={16} /> : <Activity size={16} />}</span>
+          <span><strong>{alert.label}</strong><small>{alert.detail}</small></span><ChevronRight size={15} className={styles.alertArrow} aria-hidden />
+        </Link>
+      </li>)}
+    </ul> : <p className={styles.empty}>{dashboard.operations.error || dashboard.commerce.error
+      ? 'Belum ada tindak lanjut dari sumber yang tersedia.' : 'Tidak ada indikator pada cakupan ini yang memerlukan tindak lanjut.'}</p>}
+    {hidden > 0 && <button type="button" className={styles.panelLink} aria-controls="daftar-tindak-lanjut"
+      aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? 'Tampilkan prioritas utama' : 'Lihat ' + hidden + ' temuan lainnya'} <ChevronRight size={14} aria-hidden />
+    </button>}
+  </article>;
+}
+
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+
+function RankedList({ items, format, empty }: { items: DecisionRank[]; format: (value: number) => string; empty: string }) {
+  if (!items.length) return <p className={styles.empty}>{empty}</p>;
+  return <ol className={styles.rankList}>{items.slice(0, 5).map((item, index) => <li key={item.id}>
+    <Link href={item.href}><span className={styles.rankNo}>{index + 1}</span>
+      <span className={styles.avatar} aria-hidden>{initials(item.name)}</span>
+      <span className={styles.rankName}><strong>{item.name}</strong><small>{item.context}</small></span>
+      <span className={styles.rankValue}><strong>{format(item.value)}</strong>
+        {item.change !== null && <Delta value={item.change} />}
+      </span>
+    </Link>
+  </li>)}</ol>;
+}
+
+function ShopRanks({ data, retry }: { data: DecisionDashboard['commerce']; retry: () => void }) {
+  const [mode, setMode] = useState<'gmv' | 'completed' | 'growth'>('gmv');
+  const rows = data.data;
+  return <article id="peringkat" className={styles.panel}>
+    <Heading title="Top UMKM" hint="Kinerja usaha dalam periode terpilih." />
+    <div className={styles.segment} role="group" aria-label="Urutan UMKM">
+      <button type="button" aria-pressed={mode === 'gmv'} onClick={() => setMode('gmv')}>GMV</button>
+      <button type="button" aria-pressed={mode === 'completed'} onClick={() => setMode('completed')}>Selesai</button>
+      <button type="button" aria-pressed={mode === 'growth'} onClick={() => setMode('growth')}>Pertumbuhan</button>
+    </div>
+    {rows ? <RankedList items={mode === 'gmv' ? rows.shopGmv : mode === 'completed' ? rows.shopCompleted : rows.shopGrowth}
+      format={mode === 'gmv' ? money : mode === 'growth' ? value => '+' + number(value) + '%' : number}
+      empty={mode === 'growth' ? 'Belum ada pertumbuhan dengan pembanding yang mencukupi.' : 'Belum ada UMKM pada peringkat ini.'} />
+      : <Failure text={data.error} retry={retry} />}
+    <Link href="/admin/umkm" className={styles.panelLink}>Lihat semua UMKM <ArrowRight size={14} /></Link>
+  </article>;
+}
+
+function ItemRanks({ commerce, traffic, retry }: {
+  commerce: DecisionDashboard['commerce']; traffic: DecisionDashboard['traffic']; retry: () => void;
+}) {
+  const [mode, setMode] = useState<'units' | 'products' | 'services'>('units');
+  const selected = mode === 'units' ? commerce.data?.topUnits : traffic.data?.[mode];
+  const notes = { units: 'Unit dari pesanan produk selesai dan lunas.', products: 'Tampilan dan klik terkait produk.', services: 'Tampilan dan klik jasa, termasuk kontak.' };
+  return <article className={styles.panel}>
+    <Heading title="Top Produk dan Jasa" hint={notes[mode]} />
+    <div className={styles.segment} role="group" aria-label="Urutan produk dan jasa">
+      <button type="button" aria-pressed={mode === 'units'} onClick={() => setMode('units')}>Unit produk</button>
+      <button type="button" aria-pressed={mode === 'products'} onClick={() => setMode('products')}>Minat produk</button>
+      <button type="button" aria-pressed={mode === 'services'} onClick={() => setMode('services')}>Minat jasa</button>
+    </div>
+    {selected ? <RankedList items={selected} format={value => number(value) + (mode === 'units' ? ' unit' : '')}
+      empty="Belum ada item yang tercatat pada peringkat ini." />
+      : <Failure text={(mode === 'units' ? commerce.error : traffic.error) ?? 'Peringkat belum tersedia.'} retry={retry} />}
+    <Link href="/admin/umkm" className={styles.panelLink}>Buka katalog UMKM <ArrowRight size={14} /></Link>
+  </article>;
+}
+
+const hues = ['var(--color-dark)', 'var(--color-primary)', 'var(--color-aqua)', 'var(--color-secondary)', '#d7e6dd'];
+
+function CategoryPanel({ data, retry }: { data: DecisionDashboard['commerce']; retry: () => void }) {
+  const categories = data.data?.categories.filter(item => item.value > 0) ?? [];
+  const value = data.data?.current.gmv ?? 0;
+  const visible = categories.slice(0, 4);
+  const rest = categories.slice(4).reduce((sum, item) => sum + item.value, 0);
+  const entries = rest ? [...visible, { name: 'Lainnya', value: rest }] : visible;
+  const ends = [0, ...entries.map((_, i) =>
+    entries.slice(0, i + 1).reduce((sum, item) => sum + item.value, 0) / (value || 1) * 100)];
+  const gradient = entries.map((_, i) => hues[i] + ' ' + ends[i] + '% ' + ends[i + 1] + '%');
+  return <article id="kategori" className={styles.panel}>
+    <Heading title="Performa Kategori" hint="Kontribusi nilai barang setelah diskon." />
+    {data.error ? <Failure text={data.error} retry={retry} /> : value > 0 && entries.length ? <>
+      <div className={styles.categoryContent}>
+        <div className={styles.donut} aria-hidden style={{ background: 'conic-gradient(' + gradient.join(',') + ')' }}>
+          <span><strong>{compact.format(value)}</strong><small>rupiah</small></span>
+        </div>
+        <ul className={styles.categoryList}>{entries.map((item, i) => <li key={item.name + i}>
+          <i style={{ backgroundColor: hues[i] }} /><span>{item.name}<small>{money(item.value)}</small></span>
+          <strong>{number(item.value / value * 100)}%</strong>
+        </li>)}</ul>
+      </div>
+      {data.data?.unattributed ? <p className={styles.scope}>{money(data.data.unattributed)} belum dapat dikaitkan ke kategori.</p> : null}
+    </> : <p className={styles.empty}>Belum ada nilai transaksi untuk kategori ini.</p>}
+  </article>;
+}
+
+function JourneyPanel({ traffic, retry }: { traffic: DecisionDashboard['traffic']; retry: () => void }) {
+  const data = traffic.data;
+  const rows = data ? [
+    { label: 'Sesi platform', value: data.sessions }, { label: 'Lihat produk', value: data.channels.product },
+    { label: 'Lihat jasa', value: data.channels.service }, { label: 'Lihat profil UMKM', value: data.channels.business },
+    { label: 'Kontak dan bagikan', value: data.channels.contact }, { label: 'Klik chat Ojek', value: data.channels.ojek },
+  ] : [];
+  const max = Math.max(1, ...rows.map(row => row.value));
+  return <article className={styles.panel}>
+    <Heading title="Aktivitas Perjalanan Pengguna" hint="Volume aktivitas tercatat per jenis." />
+    {data ? <ul className={styles.journey}>{rows.map(row => <li key={row.label}>
+      <span>{row.label}</span><strong>{number(row.value)}</strong>
+      <i aria-hidden><b style={{ width: row.value / max * 100 + '%' }} /></i>
+    </li>)}</ul> : <Failure text={traffic.error} retry={retry} />}
+    <p className={styles.scope}>Sesi checkout belum dapat ditautkan ke sesi kunjungan.</p>
+  </article>;
+}
+
+function ActivityPanel({ data, retry }: { data: DecisionDashboard['operations']; retry: () => void }) {
+  return <article id="aktivitas" className={styles.panel}>
+    <Heading title="Aktivitas Operasional Terbaru" hint="Cuplikan terakhir di seluruh platform." />
+    {data.data ? data.data.activity.length ? <ul className={styles.activityList}>
+      {data.data.activity.slice(0, 5).map((event, i) => <li key={event.label + event.at + i}>
+        <Link href={event.href}>
+          <span className={styles.activityIcon}><Activity size={15} aria-hidden /></span>
+          <span><strong>{event.label} · {event.entity}</strong><small>{event.status} · {datetimeWib(event.at)}</small></span>
+        </Link>
+      </li>)}
+    </ul> : <p className={styles.empty}>Belum ada aktivitas yang dapat ditampilkan.</p>
+      : <Failure text={data.error} retry={retry} />}
+    <Link href="/admin/pengajuan" className={styles.panelLink}>Tinjau pengajuan <ArrowRight size={14} /></Link>
+  </article>;
+}
+
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [trendRange, setTrendRange] = useState<MetricRange>(30);
-  const [topItemsFilter, setTopItemsFilter] = useState<'all' | 'produk' | 'jasa'>('all');
-  const [topItemsFromDb, setTopItemsFromDb] = useState<PopularItem[]>([]);
-  // Layout admin baru merender halaman setelah superadmin terkonfirmasi, jadi UID sudah ada.
-  const uid = useAuth().user?.uid;
+  const router = useRouter();
+  const [filters, setFilters] = useState<DecisionFilters>(() => ({ ...standardDecisionDates(30), area: '', category: '' }));
+  const [preset, setPreset] = useState('30');
+  const [draft, setDraft] = useState(() => standardDecisionDates(30));
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<{ key: string; dashboard?: DecisionDashboard; error?: string } | null>(null);
+  const [keyword, setKeyword] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
+  const [showForecast, setShowForecast] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
+  const dates = useRef<HTMLDetailsElement>(null);
+  const forecastPanel = useRef<HTMLDetailsElement>(null);
+  const key = JSON.stringify([filters, attempt]);
 
-  // Analitik dipantau berkala; item populer dari cache katalog server (angka klik bisa tertinggal ≤15 menit).
   useEffect(() => {
     let active = true;
-    const unsub = subscribeAnalytics(
-      (data) => { setStats(data); setLoading(false); },
-      () => { setLoading(false); },
-      uid,
-    );
+    getDecisionDashboard(filters).then(dashboard => {
+      if (active) setState({ key, dashboard });
+    }).catch((error: Error) => {
+      if (active) setState({ key, error: error.message });
+    });
+    return () => { active = false; };
+  }, [filters, key]);
 
-    fetch('/api/catalog/popular')
-      .then((res) => (res.ok ? res.json() : { items: [] }))
-      .then((data: { items: PopularItem[] }) => { if (active) setTopItemsFromDb(data.items ?? []); })
-      .catch((err) => console.error('[admin] item populer:', err));
+  useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      search.current?.focus();
+    };
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
 
-    return () => { active = false; unsub(); };
-  }, [uid]);
-
-  // Hitung max untuk progress bar channel
-  const channelEntries = stats
-    ? (Object.entries(stats.eventTypeCounts) as [EventType, number][])
-      .filter(([, v]) => v > 0)
-      .sort((a, b) => b[1] - a[1])
-    : [];
-  const maxChannel = channelEntries[0]?.[1] ?? 1;
-
-  return (
-    <div className={styles.wrapper}>
-
-      {/* ===== HEADER ===== */}
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Analitik PALUGADA</h1>
-          <p className={styles.sectionNote}>Pantau transaksi dan aktivitas toko untuk menentukan prioritas hari ini.</p>
-        </div>
-      </div>
-
-      <nav className={styles.dashboardSections} aria-label="Bagian analitik">
-        <a href="#transaksi">Transaksi</a>
-        <a href="#operasional">Operasional</a>
-        <a href="#prakiraan">Prakiraan besok</a>
-        <a href="#minat-pengunjung">Minat pengunjung</a>
-      </nav>
-      <TransactionSection />
-      <OperationsOverview />
-
-      <section id="minat-pengunjung" className={styles.section} aria-labelledby="section-minat">
-      <div className={styles.sectionHead}>
-        <div>
-          <h2 id="section-minat" className={styles.sectionTitle}>Minat pengunjung</h2>
-          <p className={styles.sectionNote}>
-            Kunjungan dan klik di katalog. Jasa dan Ojek masih dihubungi lewat WhatsApp, jadi klik WhatsApp tetap dihitung di sini.
-          </p>
-        </div>
-      </div>
-
-      {/* ===== PBI-18: STAT CARDS ===== */}
-      <div className={styles.statGrid}>
-        <StatCard
-          label="Total Sesi Pengunjung"
-          value={stats?.totalSessions.toLocaleString('id-ID') ?? '—'}
-          loading={loading}
-          delta={stats?.deltas.sessions.delta ?? '0%'}
-          dir={stats?.deltas.sessions.dir ?? 'up'}
-        />
-        <StatCard
-          label="Total Event Tercatat"
-          value={stats?.totalEvents.toLocaleString('id-ID') ?? '—'}
-          loading={loading}
-          delta={stats?.deltas.events.delta ?? '0%'}
-          dir={stats?.deltas.events.dir ?? 'up'}
-        />
-        <StatCard
-          label="Klik WhatsApp"
-          value={stats?.eventTypeCounts.WHATSAPP_CLICK.toLocaleString('id-ID') ?? '—'}
-          loading={loading}
-          delta={stats?.deltas.waClicks.delta ?? '0%'}
-          dir={stats?.deltas.waClicks.dir ?? 'up'}
-        />
-        <StatCard
-          label="Klik Marketplace"
-          value={stats?.eventTypeCounts.MARKETPLACE_CLICK.toLocaleString('id-ID') ?? '—'}
-          loading={loading}
-          delta={stats?.deltas.mpClicks.delta ?? '0%'}
-          dir={stats?.deltas.mpClicks.dir ?? 'down'}
-        />
-      </div>
-
-      {/* ===== CHART ROW ===== */}
-      <div className={styles.chartRow}>
-        {/* Line chart — tren visual */}
-        <div className={styles.card}>
-          <div className={styles.cardHead} style={{ flexWrap: 'wrap', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <h4 className={styles.cardTitle}>Tren Aktivitas</h4>
-              <div className={styles.filterPills} role="group" aria-label="Rentang waktu tren aktivitas">
-                {RANGES.map((days) => (
-                  <button
-                    key={days}
-                    type="button"
-                    aria-pressed={trendRange === days}
-                    className={`${styles.filterPill} ${trendRange === days ? styles.filterPillActive : ''}`}
-                    onClick={() => setTrendRange(days)}
-                  >
-                    {days} hari
-                  </button>
-                ))}
-              </div>
+  const current = state?.key === key ? state : null;
+  const dashboard = current?.dashboard;
+  const retry = () => setAttempt(count => count + 1);
+  const input = keyword.trim().toLocaleLowerCase('id');
+  const results = input && dashboard ? dashboard.search.filter(item =>
+    (item.name + ' ' + item.context).toLocaleLowerCase('id').includes(input)).slice(0, 7) : [];
+  const commerce = dashboard?.commerce.data;
+  const previousSessions = dashboard?.traffic.data?.previousSessions;
+  const sessions = dashboard?.traffic.data?.sessions;
+  const pending = dashboard?.operations.data;
+  const latest = standardDecisionDates(1).to;
+  function applyDays(days: number) {
+    const next = standardDecisionDates(days);
+    setPreset(String(days));
+    setDraft(next);
+    setFilters(before => ({ ...before, ...next }));
+    if (dates.current) dates.current.open = false;
+  }
+  return <div className={styles.dashboard}>
+    <header className={styles.header}>
+      <div className={styles.title}><h1>Dashboard Admin</h1><p>Performa marketplace dan prioritas operasional PALUGADA.</p></div>
+      <div className={styles.controls}>
+        <form className={styles.search} role="search" onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setShowSearch(false);
+        }} onSubmit={event => {
+          event.preventDefault();
+          if (results[0]) { router.push(results[0].href); setShowSearch(false); }
+        }}>
+          <Search size={16} aria-hidden />
+          <input ref={search} type="search" aria-label="Cari UMKM, produk, atau jasa" placeholder="Cari UMKM, produk, atau jasa"
+            value={keyword} onFocus={() => setShowSearch(true)} onKeyDown={event => { if (event.key === 'Escape') setShowSearch(false); }}
+            onChange={event => { setKeyword(event.target.value); setShowSearch(true); }} />
+          <kbd>Ctrl K</kbd>
+          {input && showSearch && <ul className={styles.searchResults}>
+            {results.length ? results.map(item => <li key={item.href}><Link href={item.href}><strong>{item.name}</strong><small>{item.context}</small></Link></li>)
+              : <li className={styles.searchEmpty}>{dashboard ? 'Tidak ada hasil pada cakupan ini.' : 'Pencarian sedang dimuat.'}</li>}
+          </ul>}
+        </form>
+        <details className={styles.dateSelect} ref={dates}>
+          <summary><CalendarDays size={16} aria-hidden />{dayRange(filters)}</summary>
+          <div className={styles.dateMenu}>
+            <div className={styles.segment} role="group" aria-label="Periode cepat">
+              {[7, 30, 90].map(days => <button type="button" key={days} aria-pressed={preset === String(days)} onClick={() => applyDays(days)}>{days} hari</button>)}
             </div>
-            <div className={styles.legend}>
-              <span className={styles.legendItem}>
-                <span className={styles.dot} style={{ background: '#05472B' }} /> Pengunjung
-              </span>
-              <span className={styles.legendItem}>
-                <span className={styles.dot} style={{ background: '#00C0A3' }} /> Klik Item
-              </span>
-            </div>
+            <form onSubmit={event => {
+              event.preventDefault();
+              if (!decisionWindow(draft.from, draft.to)) return;
+              setPreset('custom');
+              setFilters(before => ({ ...before, ...draft }));
+              if (dates.current) dates.current.open = false;
+            }}>
+              <label>Dari<input type="date" max={draft.to || latest} required value={draft.from}
+                onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
+              <label>Sampai<input type="date" min={draft.from || undefined} max={latest} required value={draft.to}
+                onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
+              <p className={styles.scope}>Maksimal 90 hari, hingga kemarin WIB.</p>
+              <button type="submit" className={styles.primary} disabled={!decisionWindow(draft.from, draft.to)}>Terapkan</button>
+            </form>
           </div>
-          {loading ? (
-            <div className={styles.skeleton} style={{ height: 200, borderRadius: 8 }} />
-          ) : (
-            <TrendChart rows={(stats?.dailyStats ?? []).slice(-trendRange)} series={VISITOR_SERIES} />
-          )}
-        </div>
-
-        {/* PBI-20: Channel Analytics bar chart */}
-        <div className={styles.card}>
-          <h4 className={styles.cardTitle}>Aktivitas paling sering</h4>
-          <div className={styles.barList}>
-            {loading ? (
-              [1, 2, 3, 4].map((i) => <div key={i} className={`${styles.barRow} ${styles.skeleton}`} style={{ height: 36 }} />)
-            ) : channelEntries.length === 0 ? (
-              <p className={styles.emptyText}>Belum ada data.</p>
-            ) : (
-              channelEntries.map(([ch, val]) => (
-                <div key={ch} className={styles.barRow}>
-                  <span className={styles.barName}>{EVENT_LABELS[ch]}</span>
-                  <div className={styles.barTrack}>
-                    <div
-                      className={`${styles.barFill} ${styles[`fill_${EVENT_COLORS[ch]}`]}`}
-                      style={{ width: `${(val / maxChannel) * 100}%` }}
-                    />
-                  </div>
-                  <span className={styles.barVal}>{val}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        </details>
+        <label className={styles.selectControl}><MapPin size={16} aria-hidden />
+          <select aria-label="Filter wilayah" value={filters.area} onChange={event => setFilters({ ...filters, area: event.target.value })}>
+            <option value="">Semua wilayah</option>
+            {state?.dashboard?.areas.map(area => <option key={area}>{area}</option>)}
+          </select>
+        </label>
+        <label className={styles.selectControl}><Layers size={16} aria-hidden />
+          <select aria-label="Filter kategori" value={filters.category} onChange={event => setFilters({ ...filters, category: event.target.value })}>
+            <option value="">Semua kategori</option>
+            {state?.dashboard?.categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <button type="button" className={styles.primary} disabled={!dashboard} onClick={() => dashboard && downloadDecisionReport(dashboard)}>
+          <Download size={16} aria-hidden /> Unduh laporan
+        </button>
       </div>
+    </header>
 
-      {/* ===== PBI-19: TOP ITEMS ROW ===== */}
-      <div className={styles.topRow}>
-        {/* Top Products & Services */}
-        <div className={styles.card}>
-          <div className={styles.cardHead} style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <h4 className={styles.cardTitle}>Produk / Jasa Paling Populer</h4>
-            <div className={styles.filterPills}>
-              <button
-                type="button"
-                className={`${styles.filterPill} ${topItemsFilter === 'all' ? styles.filterPillActive : ''}`}
-                onClick={() => setTopItemsFilter('all')}
-              >
-                Semua
-              </button>
-              <button
-                type="button"
-                className={`${styles.filterPill} ${topItemsFilter === 'produk' ? styles.filterPillActive : ''}`}
-                onClick={() => setTopItemsFilter('produk')}
-              >
-                Produk
-              </button>
-              <button
-                type="button"
-                className={`${styles.filterPill} ${topItemsFilter === 'jasa' ? styles.filterPillActive : ''}`}
-                onClick={() => setTopItemsFilter('jasa')}
-              >
-                Jasa
-              </button>
-            </div>
-          </div>
-          <div className={styles.itemList}>
-            {loading ? (
-              [1, 2, 3, 4, 5, 6].map((i) => <div key={i} className={`${styles.itemRow} ${styles.skeleton}`} style={{ height: 44 }} />)
-            ) : (() => {
-              const rawList: { name: string; businessName?: string; count: number; thumb?: string | null; type: 'produk' | 'jasa' }[] =
-                topItemsFromDb.length > 0
-                  ? topItemsFromDb
-                  : (stats?.topProducts ?? []).map((p) => ({
-                      name: p.name,
-                      businessName: 'UMKM Banjarsari',
-                      count: p.count,
-                      thumb: null,
-                      type: p.type || 'produk',
-                    }));
-
-              const displayList = rawList
-                .filter((it) => (topItemsFilter === 'all' ? true : it.type === topItemsFilter))
-                .slice(0, 6);
-
-              if (displayList.length === 0) {
-                return <p className={styles.emptyText}>Belum ada data.</p>;
-              }
-
-              return displayList.map((it, i) => (
-                <div key={i} className={`${styles.itemRow} ${i > 0 ? styles.itemRowBorder : ''}`}>
-                  <span className={styles.rank}>#{i + 1}</span>
-                  {it.thumb ? (
-                    <img
-                      src={it.thumb}
-                      alt={it.name}
-                      style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
-                    />
-                  ) : (
-                    <div
-                      className={styles.itemThumb}
-                      style={{ background: ['#AADCAB', '#05472B', '#00C0A3', '#013020', '#CDFF00', '#AADCAB'][i % 6] }}
-                    />
-                  )}
-                  <div className={styles.itemMeta}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                      <span className={styles.itemName} title={it.name}>{it.name}</span>
-                      <span className={it.type === 'jasa' ? styles.badgeJasa : styles.badgeProduk}>
-                        {it.type === 'jasa' ? 'Jasa' : 'Produk'}
-                      </span>
-                    </div>
-                    <div className={styles.itemSub}>{it.businessName || 'UMKM Banjarsari'}</div>
-                  </div>
-                  <span className={styles.itemClicks}>{it.count}</span>
-                </div>
-              ));
-            })()}
-          </div>
-        </div>
-
-        {/* Top Businesses */}
-        <div className={styles.card}>
-          <h4 className={styles.cardTitle}>UMKM Terpopuler</h4>
-          {loading ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '10px 0' }}>
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className={styles.skeleton} style={{ height: 28, borderRadius: 4 }} />
-              ))}
-            </div>
-          ) : (
-            <UMKMPieChart data={stats?.topBusinesses ?? []} />
-          )}
-        </div>
+    {current?.error ? <Failure text={current.error} retry={retry} /> : !dashboard ? <div className={styles.loading} role="status">
+      <span className={styles.visuallyHidden}>Memuat dasbor admin</span>
+      <div className={styles.kpiGrid} aria-hidden>{Array.from({ length: 5 }, (_, i) => <div key={i} className={styles.skeletonKpi} />)}</div>
+      <div className={styles.primaryGrid} aria-hidden>{Array.from({ length: 3 }, (_, i) => <div key={i} className={styles.skeletonPanel} />)}</div>
+    </div> : <>
+      <div className={styles.caption}>Data diperiksa {datetimeWib(dashboard.capturedAt)} WIB · {dayRange(filters)} · Hari penuh</div>
+      <div className={styles.kpiGrid}>
+        <Kpi icon={Coins} title="Nilai Transaksi (GMV)" href="#tren-penjualan" value={commerce ? money(commerce.current.gmv) : '—'}
+          hint="Subtotal barang lunas setelah diskon. Ongkir, pesanan batal, dan pengembalian dana dikecualikan."
+          trend={commerce?.trend.map(row => row.currentGmv)}>
+          <Delta value={commerce ? percentChange(commerce.current.gmv, commerce.previous.gmv) : null} />
+        </Kpi>
+        <Kpi icon={ShoppingBag} title="Total Pesanan" href="#tren-penjualan" value={commerce ? number(commerce.current.orders) : '—'}
+          hint="Jumlah pesanan unik yang dibuat pada periode terpilih, termasuk pesanan batal."
+          trend={commerce?.trend.map(row => row.currentOrders)}>
+          <Delta value={commerce ? percentChange(commerce.current.orders, commerce.previous.orders) : null} />
+        </Kpi>
+        <Kpi icon={Store} title="UMKM Aktif" href="/admin/umkm" value={number(dashboard.catalog.active)}
+          hint="UMKM dengan publikasi aktif saat ini, sesuai filter area dan katalog.">
+          <span>{number(dashboard.catalog.ready)} siap checkout{commerce ? ' · ' + number(commerce.current.tradingShops) + ' bertransaksi' : ''}</span>
+        </Kpi>
+        <Kpi icon={Target} title="Tingkat Konversi" href="#kunjungan" value={<span className={styles.unavailable}>Data belum cukup</span>}
+          hint="Konversi membutuhkan hubungan antara sesi dan pesanan. Checkout saat ini belum menyimpan hubungan tersebut.">
+          <span>{sessions === undefined ? 'Sesi belum tersedia' : number(sessions) + ' sesi platform'}
+            {sessions !== undefined && typeof previousSessions === 'number' ? ' · ' + number(previousSessions) + ' sebelumnya' : ''}</span>
+        </Kpi>
+        <Kpi icon={FileClock} title="Pengajuan Menunggu" href="/admin/pengajuan" value={pending ? number(pending.pending) : '—'}
+          priority={!!pending?.pending} hint="Antrean sekarang. Filter area berlaku, tanpa filter kategori atau waktu.">
+          <span>{pending?.oldest ? 'Tertua ' + datetimeWib(pending.oldest) : 'Antrean saat ini'}</span>
+        </Kpi>
       </div>
-
-      {/* ===== EVENT LOG TABLE ===== */}
-      <div className={styles.tableWrap}>
-        <div className={styles.tableHead}>
-          <div>
-            <h4 className={styles.tableTitle}>Aktivitas Pengunjung Terkini</h4>
-          </div>
-          <span className={styles.liveChip}><Icon icon={Circle} size={8} fill /> Live</span>
-        </div>
-        <div className={styles.tableScroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Waktu</th>
-                <th>Tipe Event</th>
-                <th>Produk / Layanan</th>
-                <th>UMKM</th>
-                <th>Detail / Tujuan</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={5} className={styles.tdCenter}>Memuat data...</td></tr>
-              ) : stats?.recentEvents.filter(r => r.event_type !== 'PAGE_VIEW').length === 0 ? (
-                <tr><td colSpan={5} className={styles.tdCenter}>
-                  Belum ada aktivitas pengunjung tercatat.
-                </td></tr>
-              ) : (
-                stats?.recentEvents
-                  .filter(r => r.event_type !== 'PAGE_VIEW')
-                  .map((r) => (
-                    <tr key={r.event_id}>
-                      <td className={styles.tdMono} style={{ whiteSpace: 'nowrap' }}>
-                        {r.createdAt
-                          ? new Date(r.createdAt).toLocaleString('id-ID', {
-                              day: '2-digit',
-                              month: 'short',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })
-                          : '—'}
-                      </td>
-                      <td><span className={styles.tag}>{EVENT_LABELS[r.event_type] || r.event_type}</span></td>
-                      <td className={styles.tdBold}>
-                        {r.itemName || r.product_id || r.service_id || '—'}
-                      </td>
-                      <td>{r.businessName || r.business_id || '—'}</td>
-                      <td className={styles.tdMono} style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {r.destination_url
-                          ? <a href={r.destination_url} target="_blank" rel="noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>
-                              {r.destination_url}
-                            </a>
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))
-              )}
-            </tbody>
-          </table>
-        </div>
+      <div className={styles.primaryGrid}>
+        <SalesPanel data={dashboard.commerce} selected={filters} previous={dashboard.previous} retry={retry} />
+        <TrafficPanel data={dashboard.traffic} filters={filters} retry={retry} />
+        <Alerts dashboard={dashboard} onForecast={() => { if (forecastPanel.current) forecastPanel.current.open = true; }} />
       </div>
-      </section>
-
-    </div>
-  );
+      <div className={styles.detailGrid}>
+        <ShopRanks data={dashboard.commerce} retry={retry} />
+        <ItemRanks commerce={dashboard.commerce} traffic={dashboard.traffic} retry={retry} />
+        <CategoryPanel data={dashboard.commerce} retry={retry} />
+        <JourneyPanel traffic={dashboard.traffic} retry={retry} />
+        <ActivityPanel data={dashboard.operations} retry={retry} />
+      </div>
+      <details id="prakiraan" ref={forecastPanel} className={styles.forecast} onToggle={event => setShowForecast(event.currentTarget.open)}>
+        <summary><span>Prakiraan Penjualan Besok</span><span className={styles.muted}>Seluruh platform <ChevronRight size={15} aria-hidden /></span></summary>
+        {showForecast && <OperationsOverview />}
+      </details>
+    </>}
+  </div>;
 }

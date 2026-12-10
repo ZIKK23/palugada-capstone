@@ -28,7 +28,7 @@ function Forecast({ forecast }: { forecast: AdminOperations['forecast'] }) {
   const currentPage = Math.min(page, totalPages);
   const visible = matches.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  return <section id="prakiraan" className={styles.section} aria-labelledby="section-prakiraan">
+  return <section id="prakiraan-besok" className={styles.section} aria-labelledby="section-prakiraan">
     <div className={styles.sectionHead}>
       <div>
         <h2 id="section-prakiraan" className={styles.sectionTitle}>Prakiraan penjualan besok</h2>

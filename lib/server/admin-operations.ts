@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { demoId } from '@/lib/marketplace/admin-decision';
 import { jakartaDate, jakartaDayWindow } from '@/lib/marketplace/dates';
 import { checkoutReadiness, type AdminOperations, type TomorrowForecastRow } from '@/lib/marketplace/admin-metrics';
 import { adminDb } from './admin';
@@ -18,14 +19,14 @@ export async function adminOperations(now = Date.now()): Promise<AdminOperations
   const since = today - SALES_DAYS * DAY;
   const [shops, products, services, drivers, applications, movements] = await Promise.all([
     db.collection('bisnis').where('is_active', '==', true)
-      .select('business_name', 'owner_uid', 'is_active', 'deletedAt', 'payment_cash', 'payment_qris',
+      .select('business_name', 'owner_uid', 'is_active', 'deletedAt', 'demo', 'payment_cash', 'payment_qris',
         'qris_image_url', 'fulfillment_pickup', 'fulfillment_delivery', 'delivery_fee')
       .limit(MAX_CATALOG + 1).get(),
     db.collection('produk').where('is_active', '==', true)
       .select('business_id', 'product_name', 'deletedAt', 'stock_available', 'min_stock', 'unit', 'inventoryStartedAt', 'demo')
       .limit(MAX_CATALOG + 1).get(),
     db.collection('jasa').where('is_active', '==', true)
-      .select('business_id', 'deletedAt').limit(MAX_CATALOG + 1).get(),
+      .select('business_id', 'deletedAt', 'demo').limit(MAX_CATALOG + 1).get(),
     db.collection('ojek').where('active', '==', true).count().get(),
     db.collection('seller_applications').where('status', '==', 'menunggu').count().get(),
     // Pakai indeks waktu yang sudah ada. Baca proyeksi minimal dan batasi biaya Spark.
@@ -36,8 +37,8 @@ export async function adminOperations(now = Date.now()): Promise<AdminOperations
     throw new MarketplaceError('Katalog melebihi batas pembacaan ringkasan operasional. Buka daftar UMKM untuk melihat detail.', 503);
   }
 
-  const shopMap = new Map(shops.docs.filter(doc => !doc.get('deletedAt')).map(doc => [doc.id, doc.data()]));
-  const productMap = new Map(products.docs.filter(doc => !doc.get('deletedAt') && shopMap.has(doc.get('business_id')))
+  const shopMap = new Map(shops.docs.filter(doc => !doc.get('deletedAt') && doc.get('demo') !== true && !demoId(doc.id)).map(doc => [doc.id, doc.data()]));
+  const productMap = new Map(products.docs.filter(doc => !doc.get('deletedAt') && doc.get('demo') !== true && !demoId(doc.id) && shopMap.has(doc.get('business_id')))
     .map(doc => [doc.id, doc.data()]));
   const sales = new Map<string, { earliest: number; units: number }>();
   const forecastLimited = movements.size > MAX_MOVEMENTS;
@@ -86,7 +87,7 @@ export async function adminOperations(now = Date.now()): Promise<AdminOperations
     activeShops: shopMap.size,
     readyShops,
     activeProducts: productMap.size,
-    activeServices: services.docs.filter(doc => !doc.get('deletedAt') && shopMap.has(doc.get('business_id'))).length,
+    activeServices: services.docs.filter(doc => !doc.get('deletedAt') && doc.get('demo') !== true && !demoId(doc.id) && shopMap.has(doc.get('business_id'))).length,
     activeDrivers: drivers.data().count,
     lowStock,
     forecastShortage,

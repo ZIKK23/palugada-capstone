@@ -4,6 +4,15 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-11 — Redesain dasbor keputusan bisnis
+
+- Halaman /admin menampilkan lima KPI, perbandingan periode setara dalam WIB, kunjungan serta interaksi, prioritas tindak lanjut, peringkat, kategori, dan aktivitas operasional.
+- Filter area dan kategori memakai padanan katalog. Diskon GMV kategori dialokasikan proporsional per baris yang dapat diverifikasi. Kasus demo yang dikenali dikeluarkan dari statistik.
+- Pencarian menelusuri UMKM, produk, dan jasa dalam cakupan. Laporan CSV mengunduh agregat yang sama dengan dasbor. Prakiraan penjualan besok tetap tersedia pada panel pendukung.
+- Konversi menunggu pengaitan sesi dengan transaksi. Sumber dan satuan tiap metrik dijelaskan dalam [panduan analitik admin](docs/admin-dashboard-analytics.md).
+
+---
+
 ## 2026-12-11 — Dasbor analitik superadmin dan prakiraan penjualan
 
 - Dasbor menggabungkan tren pesanan dan GMV, antrean QRIS dan pengembalian, pengajuan toko, kesiapan checkout, katalog aktif, serta persediaan. Tautan tindak lanjut mengarahkan admin ke menu terkait.

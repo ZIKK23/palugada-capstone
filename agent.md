@@ -284,6 +284,7 @@ Aksi superadmin atas katalog toko berpemilik: `admin.produk.deactivate`, `admin.
 | 2026-12-11 | @google-cloud/firestore | ^8.7.1 | Firestore server dengan kredensial WIF |
 | 2026-12-11 | @vercel/functions | ^3.13.0 | Runtime Cache untuk katalog publik |
 | 2026-12-11 | lib/server/admin-operations.ts | - | Ringkasan operasional dan prakiraan untuk superadmin |
+| 2026-12-11 | lib/server/admin-decision.ts | - | Agregasi Firestore dan tindak lanjut dasbor superadmin |
 
 ---
 

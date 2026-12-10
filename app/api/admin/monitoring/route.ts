@@ -1,4 +1,5 @@
 import { MarketplaceError } from '@/lib/server/marketplace';
+import { decisionDashboard } from '@/lib/server/admin-decision';
 import { cachedPlatformMetrics } from '@/lib/server/admin-monitoring';
 import { cachedAdminOperations } from '@/lib/server/admin-operations';
 import { requireSession } from '@/lib/server/session';
@@ -10,6 +11,9 @@ export async function GET(request: Request) {
     const session = await requireSession(request, ['superadmin']);
     if (session instanceof Response) return session;
     const params = new URL(request.url).searchParams;
+    if (params.get('view') === 'decision') {
+      return Response.json(await decisionDashboard(params), { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     if (params.get('view') === 'operations') {
       return Response.json(await cachedAdminOperations(), { headers: NO_STORE });
     }

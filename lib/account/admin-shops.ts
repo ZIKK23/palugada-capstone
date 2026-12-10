@@ -1,5 +1,6 @@
 'use client';
 
+import type { DecisionDashboard, DecisionFilters } from '@/lib/marketplace/admin-decision';
 import { accountFetch } from '@/lib/account/client';
 import type { AdminOperations, ReadinessGap, TrendDay } from '@/lib/marketplace/admin-metrics';
 // Hanya tipe: dihapus saat kompilasi, kode server tidak ikut ke browser.
@@ -36,6 +37,11 @@ async function call<T>(url: string): Promise<T> {
 export const getPlatformMetrics = (days: MetricRange) => call<PlatformMetrics>(`/api/admin/monitoring?days=${days}`);
 
 export const getAdminOperations = () => call<AdminOperations>('/api/admin/monitoring?view=operations');
+
+export function getDecisionDashboard(filters: DecisionFilters) {
+  const params = new URLSearchParams({ view: 'decision', ...filters });
+  return call<DecisionDashboard>('/api/admin/monitoring?' + params.toString());
+}
 
 export interface ShopAggregate {
   orders30: number;

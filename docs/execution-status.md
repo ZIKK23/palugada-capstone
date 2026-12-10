@@ -1,5 +1,9 @@
 # Status eksekusi plan
 
+## Redesain Dasbor Admin
+
+Halaman /admin memiliki perbandingan GMV dan pesanan, saringan tanggal, wilayah dan kategori, pencarian serta CSV agregat. Perhitungan menggunakan Firestore melalui endpoint superadmin yang sudah ada. Kunjungan tidak dipakai untuk menyimpulkan konversi. Cakupan kesiapan, stok, pengajuan, dan aktivitas operasional ditampilkan menurut sumbernya. Lihat [definisi dan batas data](admin-dashboard-analytics.md).
+
 ## 10 Desember 2026
 
 - **Pengecekan tampilan baru `/toko`** di dev server lokal yang terhubung ke `palugada-nonprod`, memakai akun seller:

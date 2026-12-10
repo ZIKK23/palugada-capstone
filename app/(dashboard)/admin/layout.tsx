@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
@@ -22,6 +22,7 @@ import {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, role, loading, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -46,24 +47,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const NAV_ITEMS = [
-    { href: '/admin', icon: <LayoutDashboard size={18} />, label: 'Dashboard' },
-    { href: '/admin/pengajuan', icon: <UserPlus size={18} />, label: 'Pengajuan Seller' },
-    { href: '/admin/marketplace', icon: <Bike size={18} />, label: 'Ojek' },
-    { href: '/admin/umkm', icon: <Store size={18} />, label: 'UMKM/Penyedia Jasa' },
-    { href: '/admin/kategori', icon: <Tag size={18} />, label: 'Kategori' },
-    { href: '/admin/ulasan', icon: <MessageSquare size={18} />, label: 'Ulasan & Rating' },
-    { href: '/admin/seo', icon: <Search size={18} />, label: 'SEO & Meta Tag' },
+  const sections = [
+    { title: 'Pengelolaan bisnis', items: [
+      { href: '/admin', icon: <LayoutDashboard size={17} />, label: 'Dashboard' },
+      { href: '/admin/pengajuan', icon: <UserPlus size={17} />, label: 'Pengajuan Seller' },
+      { href: '/admin/umkm', icon: <Store size={17} />, label: 'UMKM / Penyedia Jasa' },
+      { href: '/admin/kategori', icon: <Tag size={17} />, label: 'Kategori' },
+    ] },
+    { title: 'Operasional', items: [
+      { href: '/admin/marketplace', icon: <Bike size={17} />, label: 'Ojek' },
+      { href: '/admin/ulasan', icon: <MessageSquare size={17} />, label: 'Ulasan & Rating' },
+    ] },
+    { title: 'Analitik', items: [
+      { href: '/admin/seo', icon: <Search size={17} />, label: 'SEO & Meta Tag' },
+    ] },
   ];
 
   return (
-    <div className={styles.shell}>
+    <div className={[styles.shell, pathname === '/admin' ? styles.decisionShell : ''].join(' ')}>
       {/* ===== HAMBURGER BUTTON (mobile only) ===== */}
       <button
         id="admin-hamburger-btn"
         className={styles.hamburger}
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        aria-label="Toggle navigation menu"
+        aria-label="Buka atau tutup navigasi"
+        aria-expanded={sidebarOpen}
+        aria-controls="sidebar-admin"
       >
         {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
@@ -78,7 +87,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       {/* ===== SIDEBAR ===== */}
-      <aside className={`${styles.sidebar} ${sidebarOpen ? styles.open : ''}`}>
+      <aside id="sidebar-admin" className={`${styles.sidebar} ${sidebarOpen ? styles.open : ''}`}>
         <div className={styles.sidebarTop}>
           {/* Brand */}
           <div className={styles.brand}>
@@ -94,21 +103,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <p className={styles.brandSub}>Admin Panel</p>
 
           {/* Nav */}
-          <nav className={styles.nav} aria-label="Admin navigation">
-            <span className={styles.navSection}>Menu</span>
-            {NAV_ITEMS.map((item) => (
-              // Link (bukan <a>): pindah menu tanpa memuat ulang halaman, jadi cache analitik /admin tetap terpakai.
-              <Link
-                key={item.href}
-                href={item.href}
-                className={styles.navItem}
-                id={`admin-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <span className={styles.navIcon}>{item.icon}</span>
-                {item.label}
-              </Link>
-            ))}
+          <nav className={styles.nav} aria-label="Navigasi admin">
+            {sections.map(section => <div key={section.title} className={styles.navGroup}>
+              <span className={styles.navSection}>{section.title}</span>
+              {section.items.map(item => {
+                const active = pathname === item.href || (item.href !== '/admin' && pathname.startsWith(item.href + '/'));
+                return <Link key={item.href} href={item.href} className={styles.navItem}
+                  aria-current={active ? 'page' : undefined} onClick={() => setSidebarOpen(false)}>
+                  <span className={styles.navIcon}>{item.icon}</span>
+                  {item.label}
+                </Link>;
+              })}
+            </div>)}
           </nav>
         </div>
 
@@ -144,7 +150,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* ===== MAIN ===== */}
-      <main className={styles.main}>
+      <main className={[styles.main, pathname === '/admin' ? styles.decisionMain : ''].join(' ')}>
         {children}
       </main>
     </div>
