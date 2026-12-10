@@ -1,6 +1,6 @@
 # Checklist rilis prod (`ecommerce-banjarsari`)
 
-Disusun 29 November 2026, diperbarui 2 Desember 2026. Kode siap rilis ada di `main`. Langkah di bawah dijalankan pemilik project, berurutan. Jangan lanjut ke langkah berikutnya kalau verifikasi langkah sebelumnya gagal.
+Disusun 29 November 2026, diperbarui 10 Desember 2026. Kode siap rilis ada di `main`. Pada 10 Desember (`31a86c2`), 213 tes lulus (59 rules, 112 server, 42 unit), dan TypeScript serta build juga lulus. Langkah di bawah dijalankan pemilik project, berurutan. Jangan lanjut ke langkah berikutnya kalau verifikasi langkah sebelumnya gagal.
 
 ## 1. Sebelum rilis (nonprod)
 
@@ -8,7 +8,8 @@ Disusun 29 November 2026, diperbarui 2 Desember 2026. Kode siap rilis ada di `ma
   `firebase deploy --only firestore:rules,firestore:indexes --project palugada-nonprod`
 - [x] Gladi Fase 8a di nonprod (lulus 1 Desember; Tolak hanya dicakup tes server, lihat [hasil UAT](uat-nonprod.md#fase-8a-1-desember-2026)): superadmin buka `/admin/umkm` → **Tetapkan penjual** pada UMKM tanpa pemilik → periksa email → ketik ulang nama toko → kirim. Akun email/password harus memverifikasi email dulu (Profil → Kirim email verifikasi); akun Google sudah terverifikasi. Login sebagai akun tujuan → Profil → **Terima** → menu Toko Saya muncul. Coba juga Batalkan undangan dan Tolak.
 - [ ] Cek Profil → **Alamat pengantaran** (tambah, ubah, hapus) dan detail produk menampilkan Pengiriman/Pembayaran.
-- [ ] Sisa UAT: login Google, CRUD jasa seller, reset password, kategori, SEO, tampilan `/toko`, estimasi inventaris dengan penjualan.
+- [ ] Sisa UAT: login Google, CRUD jasa seller, reset password, kategori, dan SEO.
+- [ ] Tampilan baru `/toko` (9 Desember: CRUD pop-up, Setting Toko, estimasi 14 hari dan Buat PO di Penjualan, paginasi 10 baris). Pada 10 Desember semua halaman sudah dibuka di nonprod pada lebar 440 px, sedangkan Produk dan Setting Toko juga dicek pada 1280 px. Tidak ada error ([catatan](uat-nonprod.md#tampilan-baru-toko-10-desember-2026)). Yang belum: menyimpan lewat pop-up, upload logo dan QRIS, menyimpan PO dari Buat PO, dan mencocokkan angka estimasi dengan penjualan.
 - [ ] Perapian tampilan 1 Desember: simpan dan hapus Ojek lewat pop-up, daftar kesiapan checkout per poin di `/admin/umkm`, dan tombol utama hijau tua di `/toko` ([catatan](uat-nonprod.md#perapian-tampilan-panel-dan-pop-up-ojek-1-desember-2026)).
 - [ ] Gladi rilis dengan salinan data prod terbaru, termasuk `scripts/migrate-fase1.mjs`.
 
@@ -52,5 +53,5 @@ Disusun 29 November 2026, diperbarui 2 Desember 2026. Kode siap rilis ada di `ma
 
 - Katalog publik masih membaca seluruh katalog aktif setiap kali cache dimuat ulang (paling lama 15 menit sekali per instance, atau setelah data katalog berubah). Di paket gratis, batasnya sekitar ±500 dokumen aktif. Pemilik siap membayar baca tambahan (Blaze), jadi ini bukan penghalang rilis: pasang budget alert di Billing, dan paginasi query (butuh rombak pencarian dan filter di halaman pembeli) dikerjakan bila biaya baca mulai terasa.
 - Daftar pesanan dibatasi 50 terbaru; pesanan tunai tidak kedaluwarsa otomatis.
-- Lint masih 30 error dan 13 warning di berkas lama (admin dan komponen peta); tidak memengaruhi build.
+- Lint `app components lib tests context` masih 25 error dan 12 warning (10 Desember), semuanya di berkas lama: admin, profil, komponen peta, dan komponen bersama. Tidak ada di `/toko`, dan build tidak terpengaruh.
 - Menu Produk dan Jasa superadmin sudah dipangkas (1 Desember). Katalog UMKM lama baru dikelola seller setelah tokonya punya pemilik lewat Tetapkan penjual.

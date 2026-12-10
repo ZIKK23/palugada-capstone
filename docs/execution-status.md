@@ -1,5 +1,15 @@
 # Status eksekusi plan
 
+## 10 Desember 2026
+
+- **Pengecekan tampilan baru `/toko`** di dev server lokal yang terhubung ke `palugada-nonprod`, memakai akun seller:
+  - Semua halaman `/toko` terbuka tanpa error console, dan tidak ada yang melebar ke samping pada 440 px.
+  - Modal Tambah Produk di ponsel, serta Buat PO yang membuka dan mengisi form Purchase Order, berjalan. Tidak ada data yang disimpan.
+  - Detail dan yang belum dicoba ada di [hasil UAT](uat-nonprod.md#tampilan-baru-toko-10-desember-2026).
+- **Perbaikan (`d20a5a4`):** Setting Toko tidak lagi melebar ke samping di desktop. Input file tersembunyi untuk logo dan QRIS sebelumnya selebar layar.
+- **Tes:** 213 tes lulus (59 rules, 112 server, 42 unit). TypeScript dan build juga lulus. Dengan ini Rules dan endpoint sudah diuji ulang untuk kode terbaru (Fase 9).
+- **Lint** `app components lib tests context`: 25 error dan 12 warning, semuanya di berkas lama. Tidak ada di `/toko`.
+
 ## 9 Desember 2026
 
 - **Perapian UI panel seller (`/toko`)** (hanya tampilan dan alur antarmuka; API, Rules, struktur data, dan `/admin` tidak berubah):
@@ -44,15 +54,15 @@ Fase 0–8, tampilan baru pembeli dan toko, serta penghematan baca analitik ada 
 - Kuota baca nonprod habis sekitar pukul 20.16 WIB; penyebab utamanya diperkirakan dashboard admin yang membaca ulang sampai 1.000 event tiap menit. Sekarang hanya event baru yang diambil; lulus tes dan dicoba di emulator.
 - Daftar katalog halaman publik memakai cache server 5 menit yang langsung dibuang saat data diubah, dan tetap tampil saat kuota habis. Di emulator, 15 kunjungan ulang menghasilkan 0 baca.
 
-### Yang masih terbuka (diperbarui 1 Desember 2026)
+### Yang masih terbuka (diperbarui 10 Desember 2026)
 
 | Bagian | Yang belum |
 |---|---|
 | Data lama | Penautan (Fase 8a) lulus UAT nonprod 1 Desember, tetapi UMKM lama di prod belum ditautkan ke pemiliknya. Menu Produk dan Jasa lama sudah dipangkas; begitu toko ditautkan, katalognya otomatis dikelola seller. |
 | Pesanan | Job Cloud Scheduler tiap jam belum dipasang; skripnya `scripts/setup-expire-scheduler.ps1`, dijalankan setelah rilis prod. Pesanan tunai tidak kedaluwarsa. Daftar pesanan dibatasi 50 terbaru. |
-| Inventaris dan keuangan | Estimasi dengan penjualan belum UAT; bisa dicek mulai 26 November (H6). |
+| Inventaris dan keuangan | Estimasi 14 hari kini ada di Penjualan. Pada 10 Desember tabelnya tampil di nonprod dengan empat produk dan tombol Buat PO, tetapi angkanya belum dicocokkan dengan penjualan (H6). |
 | Katalog | Satu muat ulang cache masih membaca seluruh katalog aktif dan kartu hanya ditampilkan bertahap di browser. Dengan cache 15 menit, batas paket gratis sekitar ±500 dokumen aktif; pemilik siap membayar baca tambahan, jadi paginasi query bukan penghalang rilis. |
-| Belum diuji di nonprod | Tampilan baru `/toko`, pembacaan analitik admin, dan cache katalog (dicoba di emulator), login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
+| Belum diuji di nonprod | Menyimpan data lewat tampilan baru `/toko` (pop-up CRUD, Setting Toko termasuk upload logo/QRIS, PO dari Buat PO); halamannya sudah dibuka pada 10 Desember. Juga pembacaan analitik admin, dan cache katalog (dicoba di emulator), login Google, persetujuan pengajuan ber-area (lulus di emulator), CRUD jasa seller, reset password, kategori, dan SEO. |
 | Rilis prod | Hosting: Firebase App Hosting. Admin SDK memakai identitas server tanpa kunci (kode `admin.ts` selesai 29 November; role IAM belum diberikan). Backup dan rollback, migrasi, serta rules, indeks, dan aplikasi dalam satu rilis. Password admin lama di prod perlu diganti. Penghematan baca analitik dan katalog ikut rilis. Setelah rilis, pantau grafik baca prod. Langkahnya di [checklist rilis](release-checklist.md). |
 
 Data uji UAT masih ada di nonprod; daftarnya di [hasil UAT](uat-nonprod.md).

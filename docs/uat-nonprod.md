@@ -148,9 +148,9 @@ Toko uji: Bengkel Afung. Pembelian, jurnal, dan audit yang dibuat tidak bisa dih
 ## Sudah diketahui, jangan dicatat sebagai temuan baru
 
 - Pesanan tunai tidak kedaluwarsa otomatis.
-- Metode ambil/antar belum tampil di detail produk.
-- Alamat hanya dikelola di keranjang.
-- Menu UMKM, Produk, dan Jasa masih ada di superadmin.
+- Menu UMKM masih ada di superadmin. Menu Produk dan Jasa sudah dipangkas pada 1 Desember.
+
+Dua catatan lama sudah tidak berlaku sejak 29 November: detail produk kini menampilkan opsi ambil/antar, dan alamat juga bisa dikelola di Profil. Keduanya belum dicoba di nonprod (lihat [checklist rilis](release-checklist.md)).
 - Gambar QRIS dari seller tidak kedaluwarsa. Yang punya tenggat 24 jam adalah pesanan QRIS yang belum dibayar. Logika penutupannya lulus di tes emulator. Pada 29 November endpoint `expire-orders` dipanggil sekali ke nonprod dengan `CRON_SECRET` sementara: 200, `{"expired":0,"skipped":0}` (tidak ada pesanan lewat tenggat saat itu), dan 401 tanpa token. Scheduler tidak dipasang di nonprod; job tiap jam dipasang langsung di prod sebagai langkah terakhir rilis.
 
 ## Temuan
@@ -256,3 +256,26 @@ Tidak dicoba di browser:
 - Tombol utama di `/toko`, karena butuh login seller.
 
 Silakan cek ketiganya sekilas saat UAT berikutnya.
+
+## Tampilan baru `/toko`, 10 Desember 2026
+
+Ini pengecekan untuk perubahan tampilan 9 Desember (`ee7f453`, `2766732`, `adb86e0`). Dicek di browser (`localhost:3000`) terhadap `palugada-nonprod`, dengan akun seller yang login sendiri. Tidak ada data yang disimpan atau diubah.
+
+| Langkah | Hasil |
+|---|---|
+| Buka Ringkasan, Produk, Jasa, Penjualan, Promo, Kontak, Inventaris, Pembelian, dan Setting Toko pada 440 px | Lulus: semua terbuka tanpa error console dan tanpa geser horizontal |
+| Produk pada 440 px dan 1280 px | Lulus: kartu di ponsel, tabel lebar penuh di desktop; tombol + Tambah Produk hijau tua |
+| Pop-up Tambah Produk di ponsel | Lulus: tampil sebagai bottom sheet selebar layar, scroll latar terkunci, Esc menutup dan membuka kunci scroll |
+| Penjualan: Estimasi Kebutuhan (14 Hari) | Lulus: tabel tampil dengan empat produk, masing-masing punya tombol Buat PO |
+| Buat PO | Lulus: `/toko/pembelian` membuka pop-up Purchase Order yang terisi vendor, produk, jumlah, satuan, dan referensi "Estimasi kebutuhan penjualan 14 hari". Ditutup tanpa menyimpan |
+| Daftar Pesanan dan Mutasi Stok | Lulus: Daftar Pesanan menampilkan 10 baris; Inventaris punya tombol Sebelumnya/Berikutnya |
+| Setting Toko pada 1280 px | Gagal, lalu diperbaiki di `d20a5a4`: halaman melebar ke 1599 px karena input file logo dan QRIS selebar layar. Setelah diperbaiki, lebarnya sama dengan layar pada 1280 px dan 375 px |
+
+Bulatan "N" di pojok kanan atas yang menutupi tombol tutup pop-up adalah ikon dev tools Next.js. Ikon itu hanya muncul di mode dev, jadi bukan temuan.
+
+Belum dicoba:
+- Menyimpan, mengubah, dan menonaktifkan lewat pop-up Produk, Jasa, Promo, dan Kontak.
+- Menyimpan Setting Toko, termasuk upload logo dan QRIS.
+- Menyimpan PO dari Buat PO, lalu menerima barangnya.
+- Mencocokkan angka estimasi dengan penjualan selesai 14 hari terakhir (H6).
+- Paginasi Daftar Pesanan dengan lebih dari 10 pesanan.
