@@ -27,8 +27,23 @@ const initial: Form = { name: '', type: 'fixed', amount: 0, starts: '', ends: ''
 const localDateTime = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const period = (time: number) => new Date(time).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
+// Sama dengan aturan potongan di lib/marketplace/promotions.ts: berlaku bila aktif dan startsAt <= sekarang < endsAt.
+type PromoStatus = 'berlaku' | 'terjadwal' | 'berakhir' | 'nonaktif';
+const promoStatus = (promo: Promotion, now: number): PromoStatus =>
+  !promo.active ? 'nonaktif' : promo.endsAt <= now ? 'berakhir' : promo.startsAt > now ? 'terjadwal' : 'berlaku';
+const STATUS_LABEL: Record<PromoStatus, string> = {
+  berlaku: 'Berlaku',
+  terjadwal: 'Terjadwal',
+  berakhir: 'Berakhir',
+  nonaktif: 'Nonaktif',
+};
+// "Aktif" = masih bisa dipakai pembeli sekarang atau nanti; promo yang sudah berakhir ikut Nonaktif.
+const isActiveStatus = (status: PromoStatus) => status === 'berlaku' || status === 'terjadwal';
+
 export default function SellerPromos() {
   const [data, setData] = useState<Data | null>(null);
+  // Waktu saat data dimuat, dipakai untuk label status promo.
+  const [loadedAt, setLoadedAt] = useState(0);
   const [form, setForm] = useState<Form>(initial);
   const [modalOpen, setModalOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -41,7 +56,7 @@ export default function SellerPromos() {
   useEffect(() => {
     let active = true;
     marketplaceRequest<Data>('seller-promos')
-      .then(result => { if (active) setData(result); })
+      .then(result => { if (active) { setData(result); setLoadedAt(Date.now()); } })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : 'Gagal memuat promo.'); });
     return () => { active = false; };
   }, []);
@@ -84,6 +99,7 @@ export default function SellerPromos() {
         endsAt: new Date(ends).getTime(),
       });
       setData(await marketplaceRequest<Data>('seller-promos'));
+      setLoadedAt(Date.now());
       setForm(initial);
       setModalOpen(false);
       setSaved(form.id ? 'Perubahan promo berhasil disimpan.' : 'Promo baru berhasil ditambahkan.');
@@ -99,23 +115,29 @@ export default function SellerPromos() {
     [data],
   );
 
+  const statuses = useMemo(
+    () => new Map((data?.promotions ?? []).map(promo => [promo.id, promoStatus(promo, loadedAt)])),
+    [data, loadedAt],
+  );
+
   const counts = useMemo(() => {
     const list = data?.promotions ?? [];
-    const activeCount = list.filter(promo => promo.active).length;
+    const activeCount = list.filter(promo => isActiveStatus(statuses.get(promo.id) ?? 'nonaktif')).length;
     return { all: list.length, active: activeCount, inactive: list.length - activeCount };
-  }, [data]);
+  }, [data, statuses]);
 
   const filteredPromos = useMemo(() => {
     const list = data?.promotions ?? [];
     const keyword = search.trim().toLowerCase();
     return list.filter(promo => {
-      if (statusFilter === 'active' && !promo.active) return false;
-      if (statusFilter === 'inactive' && promo.active) return false;
+      const isActive = isActiveStatus(statuses.get(promo.id) ?? 'nonaktif');
+      if (statusFilter === 'active' && !isActive) return false;
+      if (statusFilter === 'inactive' && isActive) return false;
       if (!keyword) return true;
       const prodNames = promo.productIds.map(id => productMap.get(id) ?? '').join(' ').toLowerCase();
       return promo.name.toLowerCase().includes(keyword) || prodNames.includes(keyword);
     });
-  }, [data, search, statusFilter, productMap]);
+  }, [data, search, statusFilter, productMap, statuses]);
 
   const allSelected = Boolean(data?.products.length) && form.productIds.length === (data?.products.length ?? 0);
 
@@ -241,9 +263,11 @@ export default function SellerPromos() {
                         </span>
                       </td>
                       <td data-label="Status">
-                        <span className={styles.tag} data-tone={promo.active ? undefined : 'off'}>
-                          {promo.active ? 'Aktif sesuai periode' : 'Nonaktif'}
-                        </span>
+                        {(() => {
+                          const status = statuses.get(promo.id) ?? 'nonaktif';
+                          const tone = status === 'berlaku' ? undefined : status === 'terjadwal' ? 'aqua' : 'off';
+                          return <span className={styles.tag} data-tone={tone}>{STATUS_LABEL[status]}</span>;
+                        })()}
                       </td>
                       <td>
                         <div className={styles.actions}>

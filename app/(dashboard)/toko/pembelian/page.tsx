@@ -112,9 +112,12 @@ const PurchasingWorkspace = () => {
 
   const pending = useRef<{ key: string; body: string } | null>(null);
   const autoOpenedPo = useRef(false);
-  const wantNewPo = searchParams.get('newPo') === '1';
-  const prefillProductId = searchParams.get('productId') ?? '';
-  const prefillQtyParam = searchParams.get('qty') ?? '';
+  // Dibaca sekali saat halaman dibuka: parameter ini dihapus dari alamat setelah form PO terbuka.
+  const [{ wantNewPo, prefillProductId, prefillQtyParam }] = useState(() => ({
+    wantNewPo: searchParams.get('newPo') === '1',
+    prefillProductId: searchParams.get('productId') ?? '',
+    prefillQtyParam: searchParams.get('qty') ?? '',
+  }));
 
   useEffect(() => {
     let active = true;
@@ -159,6 +162,10 @@ const PurchasingWorkspace = () => {
               : createEmptyLine(),
           ]);
           setPoModalOpen(true);
+          // Supaya muat ulang atau tombol Kembali tidak membuka form PO yang sama lagi.
+          const url = new URL(window.location.href);
+          ['newPo', 'productId', 'qty'].forEach(key => url.searchParams.delete(key));
+          window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
         }
       })
       .catch(err => {

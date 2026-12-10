@@ -174,6 +174,6 @@ export default function TokoLayout({ children }: { children: React.ReactNode }) 
         <button type="button" className={shell.logoutBtn} onClick={() => { void logout(); router.replace('/'); }}><LogOut size={15} aria-hidden />Keluar</button>
       </div>
     </aside>
-    <div className={shell.main}>{children}</div>
+    <div className={`${shell.main} ${styles.shellMain}`}>{children}</div>
   </div>;
 }

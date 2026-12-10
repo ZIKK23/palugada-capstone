@@ -326,6 +326,9 @@
 .workspace .switchBtn:disabled { opacity: .5; cursor: not-allowed; }
 
 /* Sticky Save Bar */
+/* `.main` panel admin memakai overflow-x: auto, yang membuatnya jadi wadah scroll dan mematikan sticky.
+   Clip memotong luapan tanpa membuat wadah scroll; kelas digandakan supaya menang atas `.main`. */
+.shellMain.shellMain { overflow-x: clip; }
 .saveBar { position: sticky; bottom: 16px; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 14px 20px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); box-shadow: 0 10px 30px rgba(1, 48, 32, .14); }
 .saveBar[data-dirty=true] { border-color: var(--color-primary); }
 .saveBarText { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
