@@ -1,7 +1,7 @@
 # Plan Eksekusi PRD — PALUGADA Marketplace
 
 > Disusun 2026-11-11 dari `PRD.md` v0.1 dan kondisi kode saat itu.
-> Status 1 Desember 2026: K1–K12 sudah dijawab, Fase 0–8a selesai di kode dan Fase 8a lulus UAT nonprod, Fase 9 tinggal langkah rilis. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md).
+> Status 10 Desember 2026: K1–K12 sudah dijawab, Fase 0–8a selesai di kode dan Fase 8a lulus UAT nonprod. Fase 9 tinggal sisa UAT nonprod dan langkah rilis. Sisa pekerjaan ada di [status eksekusi](docs/execution-status.md) dan [checklist rilis](docs/release-checklist.md).
 
 ## 1. Keputusan yang sudah diambil
 
@@ -32,7 +32,7 @@
 | Publik + belanja (katalog, cart, checkout, Pesanan Saya, Ojek) | `app/(public)/` | public |
 | Akun (login, register, profil, Mulai Berjualan) | `app/(akun)/` | dashboard |
 | Seller "Toko Saya" | `app/(dashboard)/toko/` | dashboard |
-| Superadmin | `app/(dashboard)/admin/` (menu UMKM, Produk, dan Jasa belum dipangkas) | dashboard |
+| Superadmin | `app/(dashboard)/admin/` (menu Produk dan Jasa dipangkas 1 Desember; menu UMKM tetap untuk toko lama dan Tetapkan penjual) | dashboard |
 | Endpoint server | `app/api/` | - |
 | Logika server | `lib/server/`: admin SDK, verifikasi sesi, aturan pesanan/stok/jurnal | - |
 
@@ -67,17 +67,17 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 
 ## 5. Fase pengerjaan
 
-### Progres 1 Desember 2026
+### Progres 10 Desember 2026
 
 | Tahap | Progres |
 |---|---|
 | Fase 0–3 | Di `main`. Rules dan 9 indeks aktif di nonprod. |
-| Tampilan | Pembeli: awalnya mengikuti Capstone-Banjarsari `59ae9f3`, lalu didesain ulang bergaya toko online. Toko seller mengikuti panel admin. Keduanya di `main`. |
+| Tampilan | Pembeli: awalnya mengikuti Capstone-Banjarsari `59ae9f3`, lalu didesain ulang bergaya toko online. Toko seller mengikuti panel admin, lalu dirapikan 9 Desember: CRUD lewat pop-up, Setting Toko bergaya kartu, estimasi 14 hari dan Buat PO di Penjualan, serta paginasi 10 baris. Halamannya sudah dibuka di nonprod pada 10 Desember; menyimpan data lewat tampilan baru belum di-UAT. Semua di `main`. |
 | Fase 4–5 | Di `main` (`af289bb`, `c80195f`) dan lulus UAT nonprod. |
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
-| Fase 8 | Di `main`. Halaman Ojek superadmin diperluas 1 Desember (pemilih jam, ringkasan klik) dan lulus UAT nonprod. Menu katalog lama superadmin dipertahankan sampai UMKM lama tertaut ke pemiliknya. |
+| Fase 8 | Di `main`. Halaman Ojek superadmin diperluas 1 Desember (pemilih jam, ringkasan klik) dan lulus UAT nonprod. Menu Produk dan Jasa superadmin dipangkas 1 Desember. Katalog toko berpemilik dikelola seller; superadmin hanya bisa menonaktifkan dengan alasan dan membuka kunci. Menu UMKM tetap ada untuk toko lama yang belum punya pemilik. |
 | Fase 8a | Kode dan tes selesai 29 November; lulus UAT nonprod 1 Desember. |
-| Fase 9 | Build, 149 tes otomatis, UAT nonprod, uji ponsel 390 px, penghematan baca, dan Admin SDK tanpa kunci (kode) selesai. IAM, gladi rilis, rilis prod, scheduler, dan paginasi query katalog masih terbuka; lihat [checklist rilis](docs/release-checklist.md). |
+| Fase 9 | Build, UAT nonprod alur utama, uji ponsel 390 px, penghematan baca, dan Admin SDK tanpa kunci (kode) selesai. Rules dan endpoint diuji ulang 10 Desember: 213 tes lulus (59 rules, 112 server, 42 unit). Yang masih terbuka: sisa UAT nonprod, IAM dan Doppler prod, gladi rilis, rilis prod, dan scheduler; lihat [checklist rilis](docs/release-checklist.md). Paginasi query katalog bukan penghalang rilis. |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
 
@@ -118,13 +118,13 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** pengajuan yang belum disetujui tidak memberi akses seller; persetujuan mengaktifkan Toko Saya hanya untuk akun yang benar.
 
-### Fase 3 — Toko Saya: produk dan setting toko  ✅ lulus UAT 2026-11-25 (jasa dan reset password tidak termasuk UAT; menu lama superadmin belum dipangkas)
+### Fase 3 — Toko Saya: produk dan setting toko  ✅ lulus UAT 2026-11-25 (jasa dan reset password tidak termasuk UAT; menu Produk dan Jasa superadmin dipangkas 2026-12-01)
 **Tujuan:** PRD 8.2 (bagian produk) dan 8.8.
 - Kerangka `app/(dashboard)/toko/` dengan navigasi mirip panel admin, ramah ponsel.
 - CRUD produk milik sendiri (memakai ulang form admin yang ada), ditambah stok awal, batas minimum, harga modal. Kategori hanya dipilih, tidak diubah.
 - Setting toko: identitas, area, logo, metode pembayaran (tunai/QRIS + unggah gambar QRIS), opsi pemenuhan (ambil/antar). Perubahan tercatat di audit.
 - Reset password lewat alur Firebase Auth.
-- Menu UMKM/Produk/Jasa di superadmin dipindahkan atau dihapus setelah seller bisa mengelola sendiri.
+- Menu UMKM/Produk/Jasa di superadmin dipindahkan atau dihapus setelah seller bisa mengelola sendiri. (2026-12-01: Produk dan Jasa dihapus; UMKM tetap sampai toko lama punya pemilik, lihat Fase 8.)
 
 **Selesai jika:** seller tidak bisa membuka atau mengubah produk toko lain, termasuk lewat URL atau permintaan langsung.
 
@@ -168,8 +168,8 @@ Urutan mengikuti ketergantungan: tiap fase butuh fase sebelumnya, kecuali yang d
 
 **Selesai jika:** angka dashboard dan buku besar sama untuk periode yang sama; pembelian tidak menghasilkan entri ganda saat tindakan diulang.
 
-### Fase 8 — Superadmin dan Ojek  🟡 Ojek, moderasi, dan metrik selesai
-*Belum:* menu operasional lama (UMKM, Produk, Jasa) masih ada sampai UMKM lama tertaut ke pemiliknya.
+### Fase 8 — Superadmin dan Ojek  🟡 Ojek, moderasi, dan metrik selesai; menu Produk dan Jasa dipangkas 2026-12-01
+*Belum:* menu UMKM masih menulis katalog toko lama yang belum punya pemilik. Begitu toko ditautkan lewat Fase 8a, katalognya otomatis dikelola seller. Di prod, penautan baru bisa dilakukan setelah rilis.
 
 **Tujuan:** PRD 7.5 dan 9. Bagian Ojek mandiri dan bisa dimajukan kapan saja setelah Fase 1.
 - Ojek: CRUD di superadmin, halaman publik dengan tombol WhatsApp, tanpa cart/checkout.
@@ -200,9 +200,9 @@ Tes server: pratinjau tanpa perubahan data, email tidak ditemukan, akun sudah se
 
 **Selesai jika:** toko lama hanya berpindah ke pemilik setelah superadmin mengonfirmasi dan pemilik akun menerima; undangan yang salah bisa dibatalkan sebelum diterima; semua langkah tercatat di audit.
 
-### Fase 9 — Penguatan dan rilis ke prod  🟡 uji ponsel dan UAT nonprod selesai
-- Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi); aksesibilitas dasar.
-- Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko.
+### Fase 9 — Penguatan dan rilis ke prod  🟡 uji ponsel, UAT nonprod alur utama, dan uji ulang Rules selesai
+- Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi; bukan penghalang rilis karena pemilik siap membayar baca tambahan); aksesibilitas dasar.
+- ✅ (2026-12-10) Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko: 59 tes rules dan 112 tes server lulus di emulator.
 - Admin SDK di App Hosting tanpa kunci service account (keputusan 2026-11-29):
   - ✅ (kode 2026-11-29) Kode: di produksi tanpa kunci, `lib/server/admin.ts` memakai identitas server (Application Default Credentials) dengan `initializeApp({ projectId })`, bukan error. Pengaman project tetap: project yang dilaporkan server harus sama dengan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Di laptop tetap memakai file kunci. Diff di-review khusus auth.
   - IAM: akun layanan App Hosting (`firebase-app-hosting-compute@ecommerce-banjarsari.iam.gserviceaccount.com`) diberi role Cloud Datastore User dan Firebase Authentication Admin.
