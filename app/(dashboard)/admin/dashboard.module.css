@@ -688,3 +688,223 @@
     font-size: 11px;
   }
 }
+
+.dashboardSections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dashboardSections a {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 9px 13px;
+  color: var(--color-primary);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.dashboardSections a:hover,
+.operationPriorities a:hover {
+  background: var(--surface-2);
+}
+
+.transactionDetails,
+.operationGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.transactionDetails > div,
+.operationMetric {
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.transactionDetails dt,
+.operationMetric span {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.transactionDetails dd,
+.operationMetric strong {
+  margin: 6px 0 0;
+  color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-size: clamp(16px, 2.2vw, 23px);
+  overflow-wrap: anywhere;
+}
+
+.operationMetric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.operationMetric svg,
+.forecastPriority {
+  color: var(--color-primary);
+}
+
+.operationPriorities {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.operationPriorities a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.operationPriorities a svg {
+  flex-shrink: 0;
+}
+
+.operationPriorities small,
+.forecastTable small,
+.forecastTable th a {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.operationError,
+.forecastControls,
+.forecastPaging {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.forecastMethod {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  line-height: 1.55;
+  font-size: 13px;
+}
+
+.forecastSearch {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 190px;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.forecastSearch input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--surface);
+}
+
+.forecastCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.forecastCheck input {
+  accent-color: var(--color-primary);
+}
+
+.forecastTableWrap {
+  overflow-x: auto;
+  margin-top: 14px;
+}
+
+.forecastTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.forecastTable th,
+.forecastTable td {
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.forecastMobileLabel {
+  display: none;
+}
+
+.forecastPaging {
+  justify-content: flex-end;
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.forecastPaging button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+@media (max-width: 680px) {
+  .operationGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .forecastTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .forecastTable,
+  .forecastTable tbody,
+  .forecastTable tr {
+    display: block;
+  }
+
+  .forecastTable tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .forecastTable th,
+  .forecastTable td {
+    display: block;
+    padding: 5px 0;
+    border: 0;
+  }
+
+  .forecastMobileLabel {
+    display: inline-block;
+    margin-right: 6px;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+}

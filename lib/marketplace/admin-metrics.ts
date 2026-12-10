@@ -105,3 +105,38 @@ export function checkoutReadiness(shop: ReadinessShop, hasStockedProduct: boolea
   if (shop.is_active !== true) missing.push('toko_nonaktif');
   return { ready: missing.length === 0, missing };
 }
+
+export interface TomorrowForecastRow {
+  id: string;
+  shopId: string;
+  name: string;
+  shop: string;
+  unit: string;
+  demo: boolean;
+  available: number | null;
+  minimum: number;
+  sold: number;
+  expected: number | null;
+  coveredDays: number;
+  shortage: boolean;
+}
+
+export interface AdminOperations {
+  generatedAt: number;
+  activeShops: number;
+  readyShops: number;
+  activeProducts: number;
+  activeServices: number;
+  activeDrivers: number;
+  pendingApplications: number;
+  lowStock: number;
+  forecastShortage: number;
+  forecast: {
+    date: string;
+    from: string;
+    through: string;
+    minDays: number;
+    limited: boolean;
+    rows: TomorrowForecastRow[];
+  };
+}

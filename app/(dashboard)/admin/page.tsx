@@ -9,6 +9,7 @@ import type { DashboardStats, EventType } from '@/lib/firestore/analytics';
 import type { PopularItem } from '@/lib/marketplace/popular-items';
 import { getPlatformMetrics, type MetricRange, type PlatformMetrics } from '@/lib/account/admin-shops';
 import { money } from '@/lib/marketplace/contracts';
+import OperationsOverview from './OperationsOverview';
 import TrendChart, { type TrendSeries } from './TrendChart';
 import styles from './dashboard.module.css';
 
@@ -260,7 +261,7 @@ function TransactionSection() {
   const busy = !metrics;
 
   return (
-    <section className={styles.section} aria-labelledby="section-transaksi">
+    <section id="transaksi" className={styles.section} aria-labelledby="section-transaksi">
       <div className={styles.sectionHead}>
         <div>
           <h2 id="section-transaksi" className={styles.sectionTitle}>Transaksi</h2>
@@ -291,9 +292,15 @@ function TransactionSection() {
             <StatCard label="Pesanan" value={metrics?.orders.toLocaleString('id-ID') ?? '—'} loading={busy} />
             <StatCard label="GMV" value={metrics ? money(metrics.gmv) : '—'} loading={busy} />
             <StatCard label="Batal / kedaluwarsa" value={metrics?.cancelled.toLocaleString('id-ID') ?? '—'} loading={busy} />
-            <StatCard label="Seller aktif" value={metrics?.activeSellers.toLocaleString('id-ID') ?? '—'} loading={busy} />
+            <StatCard label="Penjual aktif" value={metrics?.activeSellers.toLocaleString('id-ID') ?? '—'} loading={busy} />
           </div>
 
+          {metrics && <dl className={styles.transactionDetails}>
+            <div><dt>Pesanan selesai</dt><dd>{metrics.completed.toLocaleString('id-ID')}</dd></div>
+            <div><dt>Rata-rata nilai barang per pesanan lunas</dt><dd>{metrics.paidOrders ? money(Math.round(metrics.gmv / metrics.paidOrders)) : '—'}</dd></div>
+            <div><dt>Bukti QRIS menunggu pemeriksaan</dt><dd>{metrics.pendingProof.toLocaleString('id-ID')}</dd></div>
+            <div><dt>Pengembalian dana menunggu</dt><dd>{metrics.pendingRefund.toLocaleString('id-ID')}</dd></div>
+          </dl>}
           <div className={styles.card}>
             <div className={styles.cardHead} style={{ flexWrap: 'wrap', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -382,13 +389,21 @@ export default function AdminDashboardPage() {
       {/* ===== HEADER ===== */}
       <div className={styles.header}>
         <div>
-          <h1 className={styles.title}>Monitoring Dashboard</h1>
+          <h1 className={styles.title}>Analitik PALUGADA</h1>
+          <p className={styles.sectionNote}>Pantau transaksi dan aktivitas toko untuk menentukan prioritas hari ini.</p>
         </div>
       </div>
 
+      <nav className={styles.dashboardSections} aria-label="Bagian analitik">
+        <a href="#transaksi">Transaksi</a>
+        <a href="#operasional">Operasional</a>
+        <a href="#prakiraan">Prakiraan besok</a>
+        <a href="#minat-pengunjung">Minat pengunjung</a>
+      </nav>
       <TransactionSection />
+      <OperationsOverview />
 
-      <section className={styles.section} aria-labelledby="section-minat">
+      <section id="minat-pengunjung" className={styles.section} aria-labelledby="section-minat">
       <div className={styles.sectionHead}>
         <div>
           <h2 id="section-minat" className={styles.sectionTitle}>Minat pengunjung</h2>

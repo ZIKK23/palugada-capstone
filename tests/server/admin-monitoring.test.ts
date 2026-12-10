@@ -16,6 +16,7 @@ const { platformMetrics, shopAggregates, cachedShopAggregates, shopDetail, deact
 const { GET: GET_DETAIL } = await import('@/app/api/admin/umkm/[id]/route');
 const { POST: POST_ACTION } = await import('@/app/api/admin/umkm/[id]/[action]/route');
 const { GET } = await import('@/app/api/admin/monitoring/route');
+const { adminOperations } = await import('@/lib/server/admin-operations');
 const { GET: GET_UMKM } = await import('@/app/api/admin/umkm/route');
 const { jakartaDayWindow } = await import('@/lib/marketplace/dates');
 const { catalogState } = await import('@/lib/firestore/catalog-cache');
@@ -48,7 +49,7 @@ describe('platformMetrics', () => {
     expect(result).toMatchObject({ days: 7, orders: 7, gmv: 10000 + 15000 + 10000, cancelled: 3 });
     expect(result.trend).toHaveLength(7);
     expect(result.end - result.start).toBe(7 * DAY);
-    expect(Object.keys(result).sort()).toEqual(['activeSellers', 'cancelled', 'days', 'end', 'gmv', 'orders', 'start', 'trend']);
+    expect(result).toMatchObject({ completed: 3, paidOrders: 3, pendingProof: 0, pendingRefund: 1 });
     // 30 hari menjangkau pesanan 10 hari lalu
     expect((await platformMetrics(30)).orders).toBe(9);
   });
@@ -93,11 +94,60 @@ describe('GET /api/admin/monitoring', () => {
     expect(ok.status).toBe(200);
     expect(ok.headers.get('Cache-Control')).toBe('no-store');
     expect(await ok.json()).toMatchObject({ days: 7, orders: 1, gmv: 10000 });
+    const view = url + '?view=operations';
+    expect((await GET(new Request(view))).status).toBe(401);
+    const seller = await signUp('monitor-seller@example.invalid', 'seller');
+    expect((await GET(new Request(view, { headers: seller }))).status).toBe(403);
+    const operations = await GET(new Request(view, { headers: admin }));
+    expect(operations.status).toBe(200);
+    expect(operations.headers.get('Cache-Control')).toBe('no-store');
+    expect(await operations.json()).toMatchObject({ activeShops: 0, forecast: { rows: [] } });
     const bad = await GET(new Request(url + '?days=14', { headers: admin }));
     expect(bad.status).toBe(400);
   });
 });
 
+
+describe('ringkasan operasional dan prakiraan besok', () => {
+  it('menyaring pergerakan, memakai hari WIB yang selesai, dan menandai riwayat pendek', async () => {
+    const now = Date.parse('2026-12-11T01:00:00+07:00');
+    const { start: today } = jakartaDayWindow(1, now);
+    const shop = { is_active: true, owner_uid: 'pemilik', payment_cash: true, fulfillment_pickup: true };
+    const product = { business_id: 'shop-a', is_active: true, stock_available: 1, min_stock: 1, unit: 'bungkus' };
+    const sale = { productId: 'kopi', business_id: 'shop-a', action: 'order_completed', createdAt: today - DAY, quantity: 28 };
+    const fixture = {
+      'bisnis/shop-a': { ...shop, business_name: 'Toko A' },
+      'bisnis/legacy': { ...shop, owner_uid: null },
+      'bisnis/off': { ...shop, is_active: false },
+      'produk/kopi': { ...product, product_name: 'Kopi', inventoryStartedAt: today - 20 * DAY, cost_price: 7300 },
+      'produk/baru': { ...product, product_name: 'Teh', stock_available: 10, inventoryStartedAt: today - 2 * DAY },
+      'produk/lama': { ...product, product_name: 'Jahe', stock_available: 8 },
+      'produk/terhapus': { ...product, deletedAt: now },
+      'produk/toko-nonaktif': { ...product, business_id: 'off' },
+      'jasa/foto': { business_id: 'shop-a', is_active: true },
+      'ojek/aktif': { active: true },
+      'seller_applications/baru': { status: 'menunggu' },
+      'seller_applications/lama': { status: 'disetujui' },
+      'stock_movements/selesai': sale,
+      'stock_movements/legacy': { ...sale, productId: 'lama', createdAt: today - 14 * DAY, quantity: 14 },
+      'stock_movements/batal': { ...sale, action: 'order_released', quantity: 500 },
+      'stock_movements/hari-ini': { ...sale, createdAt: today, quantity: 500 },
+      'stock_movements/sebelum-jendela': { ...sale, createdAt: today - 14 * DAY - 1, quantity: 500 },
+      'stock_movements/salah-toko': { ...sale, business_id: 'off', quantity: 500 },
+    };
+    await Promise.all(Object.entries(fixture).map(([path, value]) => db.doc(path).set(value)));
+    const overview = await adminOperations(now);
+    expect(overview).toMatchObject({
+      activeShops: 2, readyShops: 1, activeProducts: 3, activeServices: 1, activeDrivers: 1,
+      pendingApplications: 1, forecastShortage: 1, lowStock: 1,
+      forecast: { date: '2026-12-12', from: '2026-11-27', through: '2026-12-10', limited: false },
+    });
+    expect(overview.forecast.rows[0]).toMatchObject({ id: 'kopi', sold: 28, expected: 2, available: 1, shortage: true });
+    expect(overview.forecast.rows.find(row => row.id === 'baru')).toMatchObject({ expected: null, coveredDays: 2 });
+    expect(overview.forecast.rows.find(row => row.id === 'lama')).toMatchObject({ expected: 1, coveredDays: 14 });
+    expect(JSON.stringify(overview)).not.toMatch(/cost_price|owner_uid|qris_image_url/);
+  });
+});
 describe('shopAggregates', () => {
   const readyShop = { is_active: true, owner_uid: 'u', payment_cash: true, fulfillment_pickup: true };
   const product = (business_id: string, extra: Record<string, unknown> = {}) =>

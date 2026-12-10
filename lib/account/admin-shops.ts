@@ -1,7 +1,7 @@
 'use client';
 
 import { accountFetch } from '@/lib/account/client';
-import type { ReadinessGap, TrendDay } from '@/lib/marketplace/admin-metrics';
+import type { AdminOperations, ReadinessGap, TrendDay } from '@/lib/marketplace/admin-metrics';
 // Hanya tipe: dihapus saat kompilasi, kode server tidak ikut ke browser.
 import type { ShopDetail } from '@/lib/server/admin-monitoring';
 
@@ -19,6 +19,10 @@ export interface PlatformMetrics {
   gmv: number;
   cancelled: number;
   activeSellers: number;
+  completed: number;
+  paidOrders: number;
+  pendingProof: number;
+  pendingRefund: number;
   trend: TrendDay[];
 }
 
@@ -30,6 +34,8 @@ async function call<T>(url: string): Promise<T> {
 }
 
 export const getPlatformMetrics = (days: MetricRange) => call<PlatformMetrics>(`/api/admin/monitoring?days=${days}`);
+
+export const getAdminOperations = () => call<AdminOperations>('/api/admin/monitoring?view=operations');
 
 export interface ShopAggregate {
   orders30: number;

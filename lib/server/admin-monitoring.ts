@@ -3,7 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { adminAuth, adminDb } from './admin';
 import { docId, MarketplaceError } from './marketplace';
 import type { Session } from './session';
-import { jakartaDayWindow } from '@/lib/marketplace/dates';
+import { jakartaDate, jakartaDayWindow } from '@/lib/marketplace/dates';
 import { catalogState } from '@/lib/firestore/catalog-cache';
 import { addToTrend, checkoutReadiness, emptyTrend, isCancelled, orderGmv, shopCheckoutOptions, type ReadinessGap } from '@/lib/marketplace/admin-metrics';
 
@@ -21,7 +21,18 @@ export async function platformMetrics(days: number) {
   ]);
   if (orders.size > MAX_ORDERS) throw new MarketplaceError('Pilih rentang lebih pendek untuk memuat seluruh pesanan.');
   const trend = emptyTrend(start, end);
-  for (const doc of orders.docs) addToTrend(trend, doc.data());
+  let completed = 0;
+  let pendingProof = 0;
+  let pendingRefund = 0;
+  let paidOrders = 0;
+  for (const doc of orders.docs) {
+    const data = doc.data();
+    addToTrend(trend, data);
+    if (data.fulfillmentStatus === 'selesai') completed++;
+    if (data.paymentStatus === 'bukti_dikirim' && !isCancelled(data)) pendingProof++;
+    if (data.paymentStatus === 'refund_pending') pendingRefund++;
+    if (data.paymentStatus === 'lunas' && !isCancelled(data)) paidOrders++;
+  }
   const series = [...trend.values()];
   return {
     days, start, end,
@@ -29,8 +40,27 @@ export async function platformMetrics(days: number) {
     gmv: series.reduce((sum, day) => sum + day.gmv, 0),
     cancelled: series.reduce((sum, day) => sum + day.cancelled, 0),
     activeSellers: activeSellers.data().count,
+    completed, pendingProof, pendingRefund, paidOrders,
     trend: series,
   };
+}
+
+const metricsCache = new Map<number, {
+  date: string;
+  until: number;
+  promise: ReturnType<typeof platformMetrics>;
+}>();
+
+export function cachedPlatformMetrics(days: number): ReturnType<typeof platformMetrics> {
+  if (![7, 30, 90].includes(days)) return platformMetrics(days);
+  const now = Date.now();
+  const date = jakartaDate(now);
+  const cached = metricsCache.get(days);
+  if (cached && cached.date === date && now < cached.until) return cached.promise;
+  const entry = { date, until: now + 2 * 60_000, promise: platformMetrics(days) };
+  metricsCache.set(days, entry);
+  entry.promise.catch(() => { if (metricsCache.get(days) === entry) metricsCache.delete(days); });
+  return entry.promise;
 }
 
 export interface ShopAggregate {

@@ -4,6 +4,14 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-11 — Dasbor analitik superadmin dan prakiraan penjualan
+
+- Dasbor menggabungkan tren pesanan dan GMV, antrean QRIS dan pengembalian, pengajuan toko, kesiapan checkout, katalog aktif, serta persediaan. Tautan tindak lanjut mengarahkan admin ke menu terkait.
+- Prakiraan penjualan untuk besok memakai rata-rata unit yang dicatat saat pesanan selesai, dari paling banyak 14 hari kalender sebelum hari ini pada WIB. Produk memerlukan tujuh hari riwayat. Data yang dipakai untuk estimasi dan stok tersedia diperlihatkan per produk.
+- Ringkasan operasional memakai koleksi serta indeks Firestore yang sudah tersedia. Endpoint memeriksa sesi superadmin dan memakai pembacaan dengan proyeksi, batas dokumen, dan cache server singkat. Respons tidak memuat foto QRIS, harga modal, atau identitas pembeli.
+
+---
+
 ## 2026-12-11 — Persiapan hosting Vercel
 
 - Hosting disiapkan di `sin1` (Singapura) karena Firestore produksi berada di Jakarta. Firebase Auth dan Firestore tetap memakai project dan paket Spark yang sama. Production dan Preview dipisah lewat konfigurasi project serta kondisi WIF.
