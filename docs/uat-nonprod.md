@@ -273,9 +273,41 @@ Ini pengecekan untuk perubahan tampilan 9 Desember (`ee7f453`, `2766732`, `adb86
 
 Bulatan "N" di pojok kanan atas yang menutupi tombol tutup pop-up adalah ikon dev tools Next.js. Ikon itu hanya muncul di mode dev, jadi bukan temuan.
 
+### Lanjutan: menyimpan data lewat tampilan baru
+
+Data ditulis ke nonprod. Semua data uji diberi nama berakhiran "Pop-up 10Des".
+
+| Langkah | Hasil |
+|---|---|
+| Produk: simpan form kosong | Lulus: browser menahan karena nama dan kategori wajib |
+| Produk: tambah "UAT Pop-up 10Des" (Rp 2.500, modal Rp 1.000, stok awal 3, min 1, tidak tampil) | Lulus: pop-up tertutup, pesan "Perubahan berhasil disimpan.", jumlah jadi 5 produk |
+| Produk: edit harga ke Rp 3.000 dan tampilkan, lalu nonaktifkan lagi | Lulus: form Edit terisi data lama tanpa kolom stok awal; status dan filter Aktif/Nonaktif ikut berubah |
+| Produk: cari "pop-up" | Lulus: hanya produk uji yang tampil |
+| Jasa: tambah "UAT Jasa Pop-up 10Des" (harga tetap Rp 15.000, tidak tampil) | Lulus |
+| Jasa: ubah ke Rentang dengan minimum lebih besar dari maksimum | Lulus: server menolak (400), pesan tampil di dalam pop-up, isian tidak hilang |
+| Jasa: perbaiki rentang ke Rp 20.000 – Rp 25.000 | Lulus |
+| Promo: tambah "UAT Promo Pop-up 10Des" (Rp 500, produk uji, tidak aktif) | Lulus: pemilih produk menampilkan "1 dari 5 produk dipilih" |
+| Promo: ubah ke 5% | Lulus |
+| Kontak: Riwayat Buyer Uji PALUGADA | Lulus: 9 pesanan dengan tautan ke detail di Penjualan |
+| Kontak: tambah vendor "UAT Vendor Pop-up 10Des", lalu arsipkan | Lulus: nomor disimpan sebagai 62…, kontak pindah ke filter Arsip |
+| Setting Toko: upload logo dan QRIS uji, lalu Batalkan | Lulus: logo dikompres ke WebP, QRIS disimpan utuh sebagai PNG, pratinjau berganti, bilah simpan menampilkan "Ada perubahan belum disimpan"; Batalkan mengembalikan gambar asli |
+| Setting Toko: ongkir Rp 5.000 → Rp 5.500, simpan, muat ulang, lalu kembalikan | Lulus: nilai tersimpan setelah muat ulang dan sudah dikembalikan ke Rp 5.000 |
+| Buat PO untuk produk uji dari tabel estimasi | Lulus: form terisi, termasuk harga satuan Rp 1.000 dari harga modal |
+| Simpan PO lalu Terima Barang | Lulus: konfirmasi menyebut stok +1 dan pengeluaran Rp 1.000; stok produk uji 3 → 4, mutasi tercatat, buku besar mencatat Pembelian #0d1b6249 Rp 1.000 kas keluar |
+| Estimasi 14 hari (H6) | Lulus: jendela 26 November – 9 Desember; semua "terjual 0", cocok karena tiga pesanan selesai terjadi 25 November. Cadangan UAT Kopi 2 dan UAT Kue 1 cocok dengan dua pesanan yang masih menunggu |
+| Paginasi Mutasi Stok | Lulus: 29 mutasi, 10 per halaman; Sebelumnya/Berikutnya nonaktif di ujung |
+
+Temuan:
+
+| # | Yang terjadi | Dampak |
+|---|---|---|
+| 1 | Bilah simpan Setting Toko tidak menempel saat halaman di-scroll, baik di 440 px maupun 1280 px. Pembungkus panel (`admin-module` main) memakai `overflow: auto` tetapi tidak ikut di-scroll, sehingga `position: sticky` tidak berpengaruh. Setelah mengganti logo di bagian atas, tombol Simpan baru terlihat setelah scroll ke bawah | Sedang |
+| 2 | Setelah PO dari Buat PO tersimpan, alamat masih berisi `newPo=1&productId=…`. Memuat ulang halaman membuka lagi form PO yang sudah terisi, sehingga PO ganda bisa terbuat tanpa sengaja | Kecil |
+| 3 | Promo yang periodenya sudah lewat ("UAT Diskon 10%", berakhir 28 November) masih berlabel "Aktif sesuai periode" dan dihitung di filter Aktif | Kecil |
+
 Belum dicoba:
-- Menyimpan, mengubah, dan menonaktifkan lewat pop-up Produk, Jasa, Promo, dan Kontak.
-- Menyimpan Setting Toko, termasuk upload logo dan QRIS.
-- Menyimpan PO dari Buat PO, lalu menerima barangnya.
-- Mencocokkan angka estimasi dengan penjualan selesai 14 hari terakhir (H6).
-- Paginasi Daftar Pesanan dengan lebih dari 10 pesanan.
+- Menyimpan logo dan QRIS baru sampai tersimpan di server, supaya gambar toko uji tidak berubah. Jalur simpannya sama dengan isian lain yang sudah lulus.
+- Paginasi Daftar Pesanan, karena pesanan toko uji tepat 10.
+- Estimasi dengan penjualan yang tidak nol, karena tidak ada pesanan selesai di 14 hari terakhir.
+
+**Data uji yang ditambahkan:** produk "UAT Pop-up 10Des" (nonaktif, stok 4), jasa "UAT Jasa Pop-up 10Des" (nonaktif), promo "UAT Promo Pop-up 10Des" (nonaktif), kontak vendor "UAT Vendor Pop-up 10Des" (diarsipkan), dan PO #0d1b6249 yang sudah diterima beserta jurnal kas keluar Rp 1.000.
