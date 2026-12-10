@@ -4,6 +4,13 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-10 — Setting Toko tidak lagi melebar ke samping di desktop
+
+- **Perbaikan (`d20a5a4`):** di layar desktop (1280px), halaman Setting Toko bisa digeser ke samping (lebar 1599px untuk layar 1265px). Penyebabnya dua input file tersembunyi untuk upload logo dan QRIS: aturan `.workspace :is(input, select, textarea) { width: 100% }` mengalahkan `.hiddenFile { width: 1px }`, sehingga input itu selebar layar. Selektornya diubah jadi `.workspace .hiddenFile` di [toko.module.css](app/(dashboard)/toko/toko.module.css).
+- **Verifikasi:** dicek di dev server. Lebar halaman kini sama dengan layar di desktop (1280px) dan ponsel (375px), tanpa error console. Tombol "Ubah logo" dan "Ganti QRIS" masih tersambung ke input file-nya; upload belum dicoba.
+
+---
+
 ## 2026-12-09 — Perapian UI seller (`/toko`): CRUD pop-up, Setting Toko ala Google, estimasi di Penjualan, dan batas 10 mutasi
 
 Diminta pemilik (hanya tampilan dan alur UI sisi seller `/toko`; API, Rules, struktur data Firestore, dan `/admin` tidak berubah).
