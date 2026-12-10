@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Transaction } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import { docId, MarketplaceError } from './marketplace';
 import type { Order } from '@/lib/marketplace/contracts';
@@ -31,6 +32,7 @@ export async function sellerBusiness(session: Session): Promise<string> {
 export async function listOrders(session: Session, seller: boolean, status: string | null = null) {
   const db = adminDb();
   const value = seller ? await sellerBusiness(session) : session.uid;
+  await expireOverdueOrders({ field: seller ? 'businessId' : 'buyerId', value });
   const open = openStatuses.filter(item => status === 'aktif' || status === item);
   if (seller && open.length) {
     // Semua pesanan terbuka, supaya daftarnya sama dengan jumlah di ringkasan. Diurutkan di sini agar tidak butuh indeks baru.
@@ -193,22 +195,35 @@ async function applyOrderAction(id: string, action: OrderAction, reason: string,
   });
 }
 
-export async function expireOverdueOrders() {
-  const pending = await adminDb().collection('orders')
+type ExpirationScope = { field: 'businessId' | 'buyerId'; value: string };
+
+export async function overdueOrderIds(scope?: ExpirationScope, transaction?: Transaction) {
+  let query = adminDb().collection('orders')
     .where('fulfillmentStatus','==','menunggu')
     .where('paymentStatus','in',['menunggu','ditolak'])
     .where('paymentDeadlineAt','>',0).where('paymentDeadlineAt','<=',Date.now())
-    .orderBy('paymentDeadlineAt').limit(50).get();
+    .orderBy('paymentDeadlineAt');
+  if (scope) query = query.where(scope.field,'==',scope.value);
+  query = query.limit(scope ? 10 : 50);
+  const pending = transaction ? await transaction.get(query) : await query.get();
+  return pending.docs.map(order => order.id);
+}
+
+export async function expireOrderIds(ids: string[]) {
   let expired = 0;
   let skipped = 0;
-  for (const order of pending.docs) {
+  for (const id of ids) {
     try {
-      await applyOrderAction(order.id,'kedaluwarsa','Pembayaran melewati tenggat.',undefined,null,null);
+      await applyOrderAction(id,'kedaluwarsa','Pembayaran melewati tenggat.',undefined,null,null);
       expired++;
     } catch (error) {
-      if (!(error instanceof MarketplaceError) || error.status !== 409) throw error;
+      if (!(error instanceof MarketplaceError) || (error.status !== 409 && error.status !== 404)) throw error;
       skipped++;
     }
   }
   return { expired, skipped };
+}
+
+export async function expireOverdueOrders(scope?: ExpirationScope) {
+  return expireOrderIds(await overdueOrderIds(scope));
 }

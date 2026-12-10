@@ -37,8 +37,7 @@ const ANALYTICS_COL = 'analytics_events';
 /** Rentang tren terpanjang di dasbor dan metrik Ojek. */
 export const TREND_DAYS = 90;
 /**
- * Masa simpan event. Kebijakan TTL Firestore pada `expireAt` (firestore.indexes.json)
- * menghapus event setelah tanggal ini; jangan lebih pendek dari TREND_DAYS.
+ * Masa simpan event. Cron menghapus event yang melewati expireAt.
  */
 const RETENTION_MS = TREND_DAYS * 86_400_000;
 

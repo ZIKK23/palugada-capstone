@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import type { Session } from '@/lib/server/session';
 import type { CheckoutSelection } from '@/lib/marketplace/contracts';
@@ -470,5 +470,59 @@ describe('marketplace order transactions', () => {
     expect(cart.status).toBe(200);
     const order = await POST(new Request(url+'checkout',{method:'POST',headers,body:JSON.stringify(attempt('auth-route'))}),params('checkout'));
     expect(order.status).toBe(201);
+  });
+});
+
+describe('pemeliharaan Spark', () => {
+  it('melepaskan stok toko saat checkout dan mengabaikan pesanan lain atau yang belum jatuh tempo', async () => {
+    await setCartItem('pembeli-baru','p-a',1);
+    const old = await db.doc('produk/p-a').get();
+    await old.ref.update({ stock_available: 0, stock_reserved: 1 });
+    const pending = { paymentMethod: 'qris', paymentStatus: 'menunggu', fulfillmentStatus: 'menunggu' };
+    await Promise.all([
+      db.doc('orders/expired-in-shop').set({ ...pending, id:'expired-in-shop', buyerId:'pembeli-lama', businessId:'shop-a',
+        items:[{productId:'p-a',quantity:1}], paymentDeadlineAt:Date.now()-10000 }),
+      db.doc('orders/future-in-shop').set({ ...pending, id:'future-in-shop', buyerId:'pembeli-lama', businessId:'shop-a',
+        items:[{productId:'p-a',quantity:1}], paymentDeadlineAt:Date.now()+300000 }),
+      db.doc('orders/other-shop').set({ ...pending, id:'other-shop', buyerId:'pembeli-lama', businessId:'shop-b',
+        items:[{productId:'p-b',quantity:1}], paymentDeadlineAt:Date.now()-10000 }),
+    ]);
+    const result = await checkout('pembeli-baru',attempt('new-after-expiry'));
+    expect(result.orderIds).toHaveLength(1);
+    expect((await db.doc('orders/expired-in-shop').get()).get('fulfillmentStatus')).toBe('kedaluwarsa');
+    expect((await db.doc('orders/future-in-shop').get()).get('fulfillmentStatus')).toBe('menunggu');
+    expect((await db.doc('orders/other-shop').get()).get('fulfillmentStatus')).toBe('menunggu');
+    expect((await db.doc('produk/p-a').get()).get('stock_reserved')).toBe(1);
+  });
+
+  it('dua daftar pelanggan serentak hanya melepas cadangan sekali', async () => {
+    const buyer = session('pembeli');
+    await db.doc('produk/p-a').update({ stock_available:0, stock_reserved:1 });
+    await db.doc('orders/expired-for-buyer').set({ id:'expired-for-buyer', buyerId:buyer.uid, businessId:'shop-a',
+      items:[{productId:'p-a',quantity:1}], createdAt:Date.now()-20000, paymentDeadlineAt:Date.now()-10000,
+      paymentMethod:'qris', paymentStatus:'ditolak', fulfillmentStatus:'menunggu' });
+    await Promise.all([listOrders(buyer,false), listOrders(buyer,false)]);
+    expect((await db.doc('produk/p-a').get()).data()).toMatchObject({ stock_available:1,stock_reserved:0 });
+    expect((await db.collection('orders/expired-for-buyer/history').get()).size).toBe(1);
+  });
+
+  it('menghapus event lewat tenggat dan menyimpan batas harian', async () => {
+    const { pruneAnalyticsEvents } = await import('@/lib/server/analytics-retention');
+    const now = Timestamp.fromMillis(Date.UTC(2026,11,11,12));
+    const expired = Timestamp.fromMillis(now.toMillis()-1);
+    await Promise.all([
+      db.doc('analytics_events/old1').set({ expireAt:expired }),
+      db.doc('analytics_events/old2').set({ expireAt:expired }),
+      db.doc('analytics_events/current').set({ expireAt:Timestamp.fromMillis(now.toMillis()+5000) }),
+      db.doc('analytics_events/legacy').set({ event_type:'VIEW' }),
+      db.doc('maintenance/analyticsRetention').set({ day:'2026-12-11', deleted:997 }),
+    ]);
+    const results = await Promise.all([pruneAnalyticsEvents(now),pruneAnalyticsEvents(now)]);
+    expect(results.reduce((sum,value)=>sum+value.deleted,0)).toBe(1);
+    expect((await db.doc('maintenance/analyticsRetention').get()).get('deleted')).toBe(998);
+    expect((await db.doc('analytics_events/current').get()).exists).toBe(true);
+    expect((await db.doc('analytics_events/legacy').get()).exists).toBe(true);
+    const later = Timestamp.fromMillis(now.toMillis()+86_400_000);
+    expect((await pruneAnalyticsEvents(later)).deleted).toBe(2);
   });
 });

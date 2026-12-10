@@ -18,7 +18,7 @@ const ENV_KEYS = [
 // File dipakai bila ada (laptop). Di hosting, file tidak ada sehingga
 // nilai diambil dari environment variables yang diatur di dashboard hosting.
 const envFile = `.env.${FIREBASE_ENV}`;
-const fileVars = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
+const fileVars = process.env.VERCEL !== '1' && existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
 const privateName = /(?:^|_)(?:KEY|APIKEY|SECRET|TOKEN|PASSWORD|PASSPHRASE|CREDENTIALS?|SERVICE_ACCOUNT|DATABASE_(?:URL|URI)|CONNECTION_STRING)(?:_|$)/i;
 const invalidPublicNames = Object.entries({ ...fileVars, ...process.env })
   .filter(([name, value]) => value && /^(NEXT_PUBLIC_|VITE_)/.test(name) && privateName.test(name))
@@ -30,6 +30,12 @@ if (invalidPublicNames.length) {
 const firebaseEnv = Object.fromEntries(
   ENV_KEYS.map((key) => [key, fileVars[key] ?? process.env[key] ?? '']),
 );
+if (process.env.VERCEL === '1') {
+  const expected = process.env.VERCEL_ENV === 'production' ? 'ecommerce-banjarsari' : 'palugada-nonprod';
+  if (firebaseEnv.NEXT_PUBLIC_FIREBASE_PROJECT_ID !== expected || process.env.GCP_PROJECT_ID !== expected) {
+    throw new Error('[firebase] Project Vercel tidak sesuai dengan lingkungan deployment.');
+  }
+}
 const localDemo = process.env.NODE_ENV === 'development' && process.env.PALUGADA_LOCAL_EMULATOR === '1';
 if (localDemo) {
   firebaseEnv.NEXT_PUBLIC_FIREBASE_PROJECT_ID = 'demo-palugada';

@@ -1,4 +1,4 @@
-import { FirestoreError, type exchangeFirestore, type FirestoreRequest } from './wire';
+import { FirestoreError, type exchangeFirestore, type FirestoreRequest, type WireDocument } from './wire';
 
 // ============================================================
 // Cache pembacaan katalog di server (halaman publik).
@@ -6,13 +6,13 @@ import { FirestoreError, type exchangeFirestore, type FirestoreRequest } from '.
 // Firestore menghitung tiap dokumen, jadi satu kunjungan beranda berarti
 // membaca seluruh katalog aktif. Hasilnya dipakai ulang selama LIST_MS dan
 // dibuang bila penanda versinya berubah (catalog-version.ts).
-// Isi disimpan di memori proses karena gambar Base64 bisa melewati batas
-// 2 MB milik cache Next; cache Next hanya menyimpan penandanya.
+// Cache memori menjadi lapisan pertama. Vercel dapat berbagi daftar melalui cache runtime.
 // ============================================================
 
 type Result = Awaited<ReturnType<typeof exchangeFirestore>>;
 interface Entry { stamp: string; until: number; value: Promise<Result>; last?: { data: Result; at: number } }
-interface CatalogState { entries: Map<string, Entry>; version?: () => Promise<string> }
+interface CatalogState { entries: Map<string, Entry>; version?: () => Promise<string>;
+  sharedRead?: (key: string, version: string, load: () => Promise<{ documents: WireDocument[] }>) => Promise<{ documents: WireDocument[] }> }
 
 // Perubahan lewat endpoint sudah membuang cache (catalog-version.ts), jadi batas waktu ini
 // hanya jaring pengaman. 15 menit: satu instance membaca katalog paling banyak 96x sehari.
@@ -40,9 +40,16 @@ export async function cachedCatalogRead(project: string, input: FirestoreRequest
   if (entry && entry.stamp === stamp && now < entry.until) return entry.value;
 
   const last = entry?.last && now - entry.last.at < STALE_MS ? entry.last : undefined;
+  const { sharedRead } = catalogState;
+  const retrieve = input.operation === 'query' && stamp && sharedRead
+    ? () => sharedRead(key, stamp, async () => {
+      const result = await load();
+      return { documents: result.documents ?? [] };
+    })
+    : load;
   const next: Entry = {
     stamp, until: now + (input.operation === 'query' ? LIST_MS : DOCUMENT_MS), last,
-    value: load().then((data) => {
+    value: retrieve().then((data) => {
       next.last = { data, at: Date.now() };
       return data;
     }, (error) => {

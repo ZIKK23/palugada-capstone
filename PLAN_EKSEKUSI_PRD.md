@@ -77,7 +77,7 @@ Nama field detail dikonfirmasi ke lu di awal fase yang bersangkutan.
 | Fase 6–7 | Kode lengkap. Alur utama lulus UAT; sisa UAT ditulis di tiap fase. |
 | Fase 8 | Di `main`. Halaman Ojek superadmin diperluas 1 Desember (pemilih jam, ringkasan klik) dan lulus UAT nonprod. Menu Produk dan Jasa superadmin dipangkas 1 Desember. Katalog toko berpemilik dikelola seller; superadmin hanya bisa menonaktifkan dengan alasan dan membuka kunci. Menu UMKM tetap ada untuk toko lama yang belum punya pemilik. |
 | Fase 8a | Kode dan tes selesai 29 November; lulus UAT nonprod 1 Desember. |
-| Fase 9 | Build, UAT nonprod alur utama, uji ponsel 390 px, penghematan baca, dan Admin SDK tanpa kunci (kode) selesai. Rules dan endpoint diuji ulang 10 Desember: 213 tes lulus (59 rules, 112 server, 42 unit). Yang masih terbuka: sisa UAT nonprod, IAM dan Doppler prod, gladi rilis, rilis prod, dan scheduler; lihat [checklist rilis](docs/release-checklist.md). Paginasi query katalog bukan penghalang rilis. |
+| Fase 9 | Build, UAT nonprod alur utama, uji ponsel, dan tes emulator tercatat. Migrasi Vercel menyiapkan Admin SDK melalui WIF, cache katalog bersama, dan cron harian. Preview, verifikasi WIF, dan rilis produksi mengikuti [checklist](docs/release-checklist.md). |
 
 Ringkasan hasil dan definisi data ada di [status eksekusi](docs/execution-status.md).
 
@@ -203,11 +203,10 @@ Tes server: pratinjau tanpa perubahan data, email tidak ditemukan, akun sudah se
 ### Fase 9 — Penguatan dan rilis ke prod  🟡 uji ponsel, UAT nonprod alur utama, dan uji ulang Rules selesai
 - Uji mobile-first semua alur utama; paginasi daftar besar (katalog saat ini memuat seluruh koleksi; bukan penghalang rilis karena pemilik siap membayar baca tambahan); aksesibilitas dasar.
 - ✅ (2026-12-10) Uji ulang Rules dan endpoint terhadap akses lintas role dan lintas toko: 59 tes rules dan 112 tes server lulus di emulator.
-- Admin SDK di App Hosting tanpa kunci service account (keputusan 2026-11-29):
-  - ✅ (kode 2026-11-29) Kode: di produksi tanpa kunci, `lib/server/admin.ts` memakai identitas server (Application Default Credentials) dengan `initializeApp({ projectId })`, bukan error. Pengaman project tetap: project yang dilaporkan server harus sama dengan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`. Di laptop tetap memakai file kunci. Diff di-review khusus auth.
-  - IAM: akun layanan App Hosting (`firebase-app-hosting-compute@ecommerce-banjarsari.iam.gserviceaccount.com`) diberi role Cloud Datastore User dan Firebase Authentication Admin.
-  - Doppler prod tidak berisi `FIREBASE_SERVICE_ACCOUNT_JSON`; kunci prod lama dicabut setelah rilis terverifikasi.
-  - Uji saat gladi rilis di App Hosting: login, Pesanan Saya, approve pengajuan (custom claims), checkout, dan `expire-orders` jalan tanpa kunci.
+- Deployment Vercel di `sin1` memakai Firebase Spark terpisah untuk Production dan Preview.
+  - WIF memisahkan akses menurut lingkungan. Edge membaca rahasia runtime dari Sensitive Environment Variables.
+  - Cache katalog bersama per region, kedaluwarsa QRIS saat checkout atau buka daftar pesanan, dan retensi analitik lewat cron harian.
+  - Preview menguji login, Pesanan Saya, approve pengajuan (custom claims), checkout, cache, dan `expire-orders`. Lihat [rencana migrasi](docs/plans/migrasi-vercel.md).
 - Gladi rilis di nonprod dengan salinan data prod terbaru.
 - Rilis: backup prod → deploy Rules dan indeks → jalankan skrip migrasi → deploy aplikasi → pasang scheduler tiap jam (`scripts/setup-expire-scheduler.ps1 -Apply`) → verifikasi.
 
@@ -218,7 +217,7 @@ Semua sudah dijawab.
 | # | Keputusan | Keterangan | Menahan |
 |---|---|---|---|
 | K1 | ✅ **Dijawab: Base64 dulu** untuk logo pengajuan. QRIS dan bukti bayar diputuskan ulang di Fase 4. | Fase 4: keduanya juga Base64 di dokumen Firestore. | - |
-| K2 | ✅ **Dijawab ulang 2026-11-29: Firebase App Hosting** (`apphosting.yaml`), menggantikan Vercel. | Rahasia server dibaca dari Doppler (lihat README); Admin SDK memakai identitas server tanpa kunci (Fase 9). Scheduler pesanan kedaluwarsa memakai Cloud Scheduler dan dipasang paling akhir saat rilis. | - |
+| K2 | Disetujui kembali 11 Desember 2026: Vercel untuk aplikasi, Firebase Spark untuk Auth dan Firestore. | Server memakai OIDC/WIF dan rahasia Vercel. Cron harian menjadi cadangan kedaluwarsa QRIS dan menangani retensi analitik tanpa TTL. | [Checklist rilis](docs/release-checklist.md) |
 | K3 | ✅ **Dijawab:** superadmin menautkan UMKM lama ke akun pemilik saat menyetujui pengajuan (Fase 2). | - | - |
 | K4 | ✅ **Dijawab 2026-11-12:** seller mengelola produk dan jasa milik tokonya, tanpa checkout jasa. | Disetujui user. | - |
 | K5 | ✅ **Dijawab 2026-11-12:** WhatsApp/marketplace tetap berdampingan dengan keranjang. | Disetujui user. | - |

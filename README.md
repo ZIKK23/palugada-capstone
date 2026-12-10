@@ -34,7 +34,9 @@ tidak menyentuh nonprod atau prod.
 ```bash
 npm run test:rules
 npm run test:server
-npx vitest run tests/unit
+npm run test:unit
+npx tsc --noEmit
+npm run build
 ```
 
 ## Konfigurasi Firebase
@@ -44,41 +46,46 @@ nonprod. Untuk `npm run dev`, isi `FIREBASE_API_KEY` di `.env.local`.
 Simpan file JSON service account lokal di luar repository dan atur
 `FIREBASE_SERVICE_ACCOUNT_PATH` untuk fitur yang memakai Firebase Admin.
 
-Untuk hosting, pilih konfigurasi Doppler terpisah per lingkungan dan buat
-service token baca-saja untuk konfigurasi tersebut. Atur `DOPPLER_TOKEN` sebagai
-rahasia runtime server di hosting. Simpan `FIREBASE_API_KEY` dan `CRON_SECRET`
-di Doppler. Di App Hosting, Firebase Admin memakai identitas server (tanpa kunci
-service account); akun layanan App Hosting butuh role Cloud Datastore User dan
-Firebase Authentication Admin. Langkah rilis ada di
-[docs/release-checklist.md](docs/release-checklist.md). Isi
-`APP_ORIGIN` dengan origin HTTPS situs dan `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-dengan ID proyek Firebase.
+## Hosting Vercel
 
-[apphosting.yaml](apphosting.yaml) menyiapkan Firebase App Hosting untuk prod dan tidak
-berisi nilai rahasia. Prod akan di-hosting di Firebase App Hosting (K2) dan belum dirilis.
+Vercel menjalankan aplikasi di `sin1` (Singapura), dekat Firestore produksi di
+Jakarta. Firestore dan Firebase Authentication tetap di Firebase Spark.
+Production memakai `ecommerce-banjarsari`. Preview dan Development memakai
+`palugada-nonprod`. Atur kedua ID project serta konfigurasi WIF di Vercel
+mengikuti [contoh environment](.env.example) dan [checklist rilis](docs/release-checklist.md).
 
-Pesanan QRIS yang lewat tenggat dibatalkan oleh job Cloud Scheduler tiap jam yang
-memanggil `/api/maintenance/expire-orders`. Job hanya ada di prod. Sebagai langkah terakhir rilis, pasang
-dengan `.\scripts\setup-expire-scheduler.ps1` (rencana) lalu tambahkan `-Apply`.
-Skrip butuh `gcloud` yang sudah login dan `CRON_SECRET` yang sama dengan Doppler prod.
+| Variabel | Production | Preview dan Development |
+| --- | --- | --- |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `GCP_PROJECT_ID` | `ecommerce-banjarsari` | `palugada-nonprod` |
+| `NEXT_PUBLIC_SITE_URL` | `https://palugada.banjarsarigarut.id` | URL staging tetap atau URL lokal |
+| `APP_ORIGIN` | `https://palugada.banjarsarigarut.id` | Kosong pada Preview |
+| `GCP_PROJECT_NUMBER`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `GCP_SERVICE_ACCOUNT_EMAIL` | WIF produksi | WIF nonprod |
 
-Untuk masuk lewat Google, simpan `FIREBASE_GOOGLE_CLIENT_ID` dan
-`FIREBASE_GOOGLE_CLIENT_SECRET` di Doppler. Daftarkan URL
-`${APP_ORIGIN}/api/account/google` sebagai redirect URI di Google Cloud,
-dan aktifkan provider Google serta domain situs di Firebase Authentication.
+Route Handler Edge membaca `FIREBASE_API_KEY` dan kredensial OAuth dari
+Sensitive Environment Variables. Simpan juga `CRON_SECRET` sebagai variabel
+sensitif. Gunakan `NEXT_PUBLIC_` hanya untuk ID project dan URL publik.
+Firebase Admin memakai token OIDC Vercel melalui Workload Identity Federation
+(WIF). Pengaturan Vercel menggunakan pertukaran token jangka pendek. Doppler
+tetap tersedia untuk lingkungan hosting lama selama masa rollback.
 
-Browser tidak memakai client SDK Firebase; browser memanggil endpoint Edge dengan
-cookie HttpOnly. Endpoint meneruskan
-operasi Firestore memakai sesi pengguna agar Firestore Security Rules tetap
-berlaku. Operasi Firebase Admin yang memerlukan Node.js berjalan di backend.
-Integrasi pihak ketiga yang kelak ditambahkan harus membaca rahasia dari
-Doppler melalui backend. Gunakan prefiks publik hanya untuk nilai yang boleh
-dibaca siapa saja.
+Untuk Google OAuth, aktifkan provider Google dan domain yang diizinkan di
+Firebase Authentication. Daftarkan `${APP_ORIGIN}/api/account/google`
+sebagai redirect URI untuk domain produksi. Untuk Preview, daftarkan URL
+callback dari host uji yang stabil dan biarkan `APP_ORIGIN` kosong.
+
+Browser memanggil endpoint Edge melalui sesi cookie HttpOnly. Edge meneruskan
+permintaan Firestore dengan sesi pengguna sehingga Firebase Security Rules
+tetap berlaku. Operasi Firebase Admin berjalan di backend Node.js.
+
+Pesanan QRIS lewat tenggat diproses saat checkout atau saat daftar pesanan
+terkait dibuka. Cron produksi memanggil `/api/maintenance/expire-orders` setiap
+hari sekitar pukul 03.15 WIB untuk menyapu pesanan lain dan menghapus event
+analitik lewat masa simpan. Vercel Hobby menjadwalkan cron dalam rentang satu jam.
 
 Project dengan paket gratis Firestore dibatasi 50 ribu baca per hari. Bila habis,
 data yang belum tersimpan di cache server gagal dimuat ("Data Firebase belum dapat
 diproses.") sampai kuota direset (tengah malam waktu Pasifik).
-Daftar katalog di halaman publik disimpan 15 menit. Pakai emulator di bawah untuk terus bekerja.
+Daftar katalog publik memakai cache Vercel per region selama 15 menit dan diperbarui setelah perubahan katalog. Pakai emulator di bawah untuk terus bekerja bila kuota habis.
 
 ## Demo checkout dan Ojek
 

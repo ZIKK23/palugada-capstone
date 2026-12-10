@@ -4,6 +4,16 @@ Mencatat perubahan per fase dari [PLAN_EKSEKUSI_PRD.md](PLAN_EKSEKUSI_PRD.md). E
 
 ---
 
+## 2026-12-11 — Persiapan hosting Vercel
+
+- Hosting disiapkan di `sin1` (Singapura) karena Firestore produksi berada di Jakarta. Firebase Auth dan Firestore tetap memakai project dan paket Spark yang sama. Production dan Preview dipisah lewat konfigurasi project serta kondisi WIF.
+- Firebase Admin mengambil token jangka pendek lewat Vercel OIDC dan Google WIF. Endpoint Edge membaca rahasia dari Sensitive Environment Variables Vercel. Doppler tersedia untuk rollback hosting lama.
+- Katalog publik memakai Runtime Cache regional dengan versi yang diganti saat katalog diperbarui. Hasil query besar dipecah menjadi beberapa bagian agar muat dalam cache.
+- Checkout dan daftar pesanan memproses QRIS lewat tenggat dalam lingkup toko atau pembeli. Cron harian menyapu pesanan lain dan membersihkan hingga 998 event analitik kedaluwarsa per hari. Konfigurasi TTL, App Hosting, dan skrip Cloud Scheduler dikeluarkan dari repo.
+- Konfigurasi WIF di cloud, UAT Preview dan cutover produksi mengikuti [checklist rilis](docs/release-checklist.md).
+
+---
+
 ## 2026-12-10 — Perbaikan temuan UAT `/toko`
 
 Hasil UAT menyimpan data lewat tampilan baru `/toko` di nonprod ([catatan](docs/uat-nonprod.md#tampilan-baru-toko-10-desember-2026)). Perbaikan ada di `a22207d`; API, Rules, dan CSS `/admin` tidak berubah.

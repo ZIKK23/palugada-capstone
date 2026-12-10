@@ -1,4 +1,5 @@
 import 'server-only';
+import { expireOrderIds, overdueOrderIds } from './orders';
 import { createHash } from 'node:crypto';
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
@@ -257,7 +258,7 @@ export async function checkout(uid: string, input: Record<string, unknown>) {
   const user = db.doc(`users/${uid}`);
   const requestRef = db.doc(`checkout_requests/${key}`);
 
-  return db.runTransaction(async tx => {
+  const reserve = (checkExpiry: boolean) => db.runTransaction(async tx => {
     const previous = await tx.get(requestRef);
     if (previous.exists) {
       if (previous.get('fingerprint') !== fingerprint) throw new MarketplaceError('Konfirmasi berbeda dari permintaan sebelumnya.', 409);
@@ -266,6 +267,15 @@ export async function checkout(uid: string, input: Record<string, unknown>) {
     const cart = await tx.get(user.collection('cart_items').limit(MAX_ITEMS + 1));
     if (cart.empty || cart.size > MAX_ITEMS) throw new MarketplaceError('Keranjang kosong atau melebihi batas.', 409);
     const products = await tx.getAll(...cart.docs.map(item => db.doc(`produk/${item.id}`)));
+    if (checkExpiry) {
+      // Ambil lingkup dari dokumen produk pada keranjang milik pembeli.
+      const shopIds = [...new Set(products.map(product => docId(product.get('business_id'))))];
+      if (shopIds.length !== selections.size || shopIds.some(id => !selections.has(id))) {
+        throw new MarketplaceError('Isi keranjang berubah. Tinjau kembali pembagian toko.', 409);
+      }
+      const overdue = (await Promise.all(shopIds.map(value => overdueOrderIds({ field: 'businessId', value }, tx)))).flat();
+      if (overdue.length) return { overdue } as const;
+    }
     const productCosts = await tx.getAll(...products.map(product=>product.ref.collection('internal').doc('finance')));
     const costsById = new Map(productCosts.map(cost=>[cost.ref.parent.parent!.id,cost.get('cost_price')]));
     const unitsById = new Map(cart.docs.map(item => [item.id, quantity(item.get('quantity'))]));
@@ -370,4 +380,10 @@ export async function checkout(uid: string, input: Record<string, unknown>) {
     tx.create(requestRef, { fingerprint, orderIds, createdAt: now });
     return { orderIds };
   });
+  const first = await reserve(true);
+  if (first.orderIds) return { orderIds: first.orderIds };
+  await expireOrderIds(first.overdue);
+  const second = await reserve(false);
+  if (!second.orderIds) throw new MarketplaceError('Ulangi konfirmasi pesanan.', 409);
+  return { orderIds: second.orderIds };
 }

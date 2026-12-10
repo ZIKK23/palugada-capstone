@@ -4,6 +4,9 @@ type Secret = 'FIREBASE_API_KEY' | 'FIREBASE_GOOGLE_CLIENT_ID' | 'FIREBASE_GOOGL
 const cache = new Map<Secret, {value: string; until: number}>();
 
 export async function managedSecret(name: Secret) {
+  if (process.env.VERCEL === '1') {
+    return name === 'FIREBASE_SERVICE_ACCOUNT_JSON' ? undefined : process.env[name] || undefined;
+  }
   const token = process.env.DOPPLER_TOKEN;
   if (!token) {
     if (process.env.NODE_ENV === 'development') return process.env[name] || undefined;

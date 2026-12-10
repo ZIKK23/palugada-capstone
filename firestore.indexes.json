@@ -16,6 +16,14 @@
       { "fieldPath": "fulfillmentStatus", "order": "ASCENDING" }, { "fieldPath": "paymentStatus", "order": "ASCENDING" },
       { "fieldPath": "paymentDeadlineAt", "order": "ASCENDING" }
     ]},
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "businessId", "order": "ASCENDING" }, { "fieldPath": "fulfillmentStatus", "order": "ASCENDING" },
+      { "fieldPath": "paymentStatus", "order": "ASCENDING" }, { "fieldPath": "paymentDeadlineAt", "order": "ASCENDING" }
+    ]},
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "buyerId", "order": "ASCENDING" }, { "fieldPath": "fulfillmentStatus", "order": "ASCENDING" },
+      { "fieldPath": "paymentStatus", "order": "ASCENDING" }, { "fieldPath": "paymentDeadlineAt", "order": "ASCENDING" }
+    ]},
     { "collectionGroup": "purchases", "queryScope": "COLLECTION", "fields": [
       { "fieldPath": "business_id", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }
     ]},
@@ -36,7 +44,5 @@
       { "fieldPath": "is_active", "order": "ASCENDING" }, { "fieldPath": "owner_uid", "order": "ASCENDING" }
     ]}
   ],
-  "fieldOverrides": [
-    { "collectionGroup": "analytics_events", "fieldPath": "expireAt", "ttl": true, "indexes": [] }
-  ]
+  "fieldOverrides": []
 }

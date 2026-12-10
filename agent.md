@@ -280,6 +280,9 @@ Aksi superadmin atas katalog toko berpemilik: `admin.produk.deactivate`, `admin.
 | 2026-07-02 | Google Auth & Register      | -        | Integrasi Google Sign-in & Register Page  |
 | 2026-11-11 | `vitest` (dev)              | 4.1.12   | Test runner untuk tes Firestore Rules (Fase 1) |
 | 2026-11-11 | `@firebase/rules-unit-testing` (dev) | 5.0.2 | Tes Rules di Firebase Emulator (versi 6 butuh firebase 13) |
+| 2026-12-11 | @vercel/oidc, google-auth-library | ^5.1.0, ^10.9.1 | Pertukaran token WIF Vercel ke Google Cloud |
+| 2026-12-11 | @google-cloud/firestore | ^8.7.1 | Firestore server dengan kredensial WIF |
+| 2026-12-11 | @vercel/functions | ^3.13.0 | Runtime Cache untuk katalog publik |
 
 ---
 
@@ -345,7 +348,7 @@ Struktur dan cara kerja tiap fitur ada di `RINGKASAN_PROJECT.md`.
 - ✅ Selalu catat perubahan tech stack di tabel Tech Stack Log
 - ✅ Selalu referensikan UI prototype di `screens/` saat membangun halaman
 - ✅ Selalu gunakan TypeScript dengan type yang proper
-- ✅ Simpan rahasia lokal di `.env.local` dan rahasia hosting di Doppler.
+- ✅ Simpan rahasia lokal di `.env.local` dan rahasia hosting Vercel di Sensitive Environment Variables.
 
 ---
 

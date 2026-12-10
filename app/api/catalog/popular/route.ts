@@ -1,4 +1,4 @@
-import '@/lib/firestore/catalog-version';
+import '@/lib/firestore/catalog-shared';
 import { getBusinesses, getProducts, getServices } from '@/lib/firestore/data-loader';
 import { popularItems } from '@/lib/marketplace/popular-items';
 

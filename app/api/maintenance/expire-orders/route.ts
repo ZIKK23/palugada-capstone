@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { expireOverdueOrders } from '@/lib/server/orders';
+import { pruneAnalyticsEvents } from '@/lib/server/analytics-retention';
 import { prepareAdmin } from '@/lib/server/admin';
 import { managedSecret } from '@/lib/edge/secrets';
 
@@ -12,7 +13,8 @@ export async function GET(request: Request) {
   }
   try {
     await prepareAdmin();
-    return Response.json(await expireOverdueOrders());
+    const [orders, analytics] = await Promise.all([expireOverdueOrders(), pruneAnalyticsEvents()]);
+    return Response.json({ ...orders, analytics }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return Response.json({error:'Pemrosesan pesanan belum tersedia.'},{status:503});
   }

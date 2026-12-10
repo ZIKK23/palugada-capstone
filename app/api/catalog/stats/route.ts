@@ -1,4 +1,4 @@
-import '@/lib/firestore/catalog-version';
+import '@/lib/firestore/catalog-shared';
 import { getBusinesses, getCategories } from '@/lib/firestore/data-loader';
 
 export const dynamic = 'force-dynamic';

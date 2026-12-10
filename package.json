@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:unit": "vitest run tests/unit",
     "pretest:rules": "node scripts/stop-emulators.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-palugada \"vitest run tests/rules\"",
     "posttest:rules": "node scripts/stop-emulators.mjs",
@@ -15,8 +16,12 @@
     "posttest:server": "node scripts/stop-emulators.mjs"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^8.7.1",
+    "@vercel/functions": "^3.13.0",
+    "@vercel/oidc": "^5.1.0",
     "firebase": "^12.15.0",
     "firebase-admin": "^14.1.0",
+    "google-auth-library": "^10.9.1",
     "lucide-react": "^1.28.0",
     "next": "16.2.9",
     "react": "19.2.4",

@@ -8,22 +8,8 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { managedSecret } from '@/lib/edge/secrets';
 import { emulatorHost } from '@/lib/firebase-emulator';
 
-// ============================================================
-// Firebase Admin SDK (khusus server: Route Handler, Server Action, skrip).
-//
-// Kredensial dibaca dari file env yang SAMA dengan yang dipilih FIREBASE_ENV
-// di next.config.ts (.env.nonprod / .env.prod), lalu dari environment hosting:
-//   FIREBASE_SERVICE_ACCOUNT_PATH  path ke file JSON service account
-//   FIREBASE_SERVICE_ACCOUNT_JSON  isi JSON service account (opsional di hosting)
-//
-// Di produksi tanpa kunci (App Hosting), server memakai identitasnya sendiri
-// (Application Default Credentials). Akun layanan App Hosting butuh role
-// Cloud Datastore User dan Firebase Authentication Admin.
-//
-// Pengaman: project service account / project server harus sama dengan
-// NEXT_PUBLIC_FIREBASE_PROJECT_ID, supaya server tidak diam-diam menulis ke
-// project lain (misalnya prod) saat browser memakai nonprod.
-// ============================================================
+// Pilihan runtime: emulator, WIF Vercel, file kunci pengembangan, atau ADC rollback.
+import { createVercelCredentials } from './vercel-credentials';
 
 function readServerEnv(key: string): string | undefined {
   if (process.env[key]) return process.env[key];
@@ -60,6 +46,7 @@ function createAdminApp(account?: AdminAccount): App {
     return initializeApp({projectId:'demo-palugada'});
   }
 
+  if (process.env.VERCEL === '1') throw new Error('[firebase-admin] Panggil prepareAdmin sebelum memakai WIF.');
   if (!account && process.env.NODE_ENV === 'production') throw new Error('Firebase Admin belum diinisialisasi.');
   account ??= loadServiceAccount();
   const accountProject = account.projectId ?? account.project_id;
@@ -106,10 +93,17 @@ function createKeylessApp(serverProject: string | undefined): App {
 }
 
 let preparing: Promise<void> | null = null;
+let vercelFirestore: Firestore | undefined;
 
 async function initAdmin(): Promise<void> {
   if (emulatorHost('FIRESTORE_EMULATOR_HOST') && emulatorHost('FIREBASE_AUTH_EMULATOR_HOST')) {
     createAdminApp();
+    return;
+  }
+  if (process.env.VERCEL === '1') {
+    const { projectId, credential, firestore } = createVercelCredentials();
+    initializeApp({ projectId, credential });
+    vercelFirestore = firestore;
     return;
   }
   const secret = await managedSecret('FIREBASE_SERVICE_ACCOUNT_JSON');
@@ -138,5 +132,5 @@ export function adminAuth(): Auth {
 }
 
 export function adminDb(): Firestore {
-  return getFirestore(createAdminApp());
+  return vercelFirestore ?? getFirestore(createAdminApp());
 }

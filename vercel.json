@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "crons": [
+    { "path": "/api/maintenance/expire-orders", "schedule": "15 20 * * *" }
+  ],
+  "functions": {
+    "app/api/maintenance/expire-orders/route.ts": { "maxDuration": 60 }
+  }
+}
