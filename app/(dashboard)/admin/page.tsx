@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -11,7 +11,8 @@ import { getDecisionDashboard } from '@/lib/account/admin-shops';
 import { decisionWindow, percentChange, standardDecisionDates, type DecisionDashboard, type DecisionFilters, type DecisionRank } from '@/lib/marketplace/admin-decision';
 import { money } from '@/lib/marketplace/contracts';
 import TrendChart from './TrendChart';
-import OperationsOverview from './OperationsOverview';
+import OperationsOverview, { Forecast } from './OperationsOverview';
+import type { AdminOperations } from '@/lib/marketplace/admin-metrics';
 import { downloadDecisionReport } from './decision-report';
 import styles from './decision.module.css';
 
@@ -277,30 +278,48 @@ function ActivityPanel({ data, retry }: { data: DecisionDashboard['operations'];
   </article>;
 }
 
+const sourceEvent = 'palugada-dashboard-source';
+const sourceKey = 'palugada-dashboard-data-source';
+const subscribeSource = (callback: () => void) => {
+  window.addEventListener(sourceEvent, callback);
+  return () => window.removeEventListener(sourceEvent, callback);
+};
+const serverSource = () => 'initial' as const;
+function browserSource() {
+  const localhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  if (process.env.NODE_ENV !== 'development' || !localhost) return 'firebase';
+  return window.sessionStorage.getItem(sourceKey) === 'firebase' ? 'local-firebase' : 'demo';
+}
+
 export default function AdminDashboardPage() {
   const router = useRouter();
+  const source = useSyncExternalStore(subscribeSource, browserSource, serverSource);
+  const demo = source === 'demo';
   const [filters, setFilters] = useState<DecisionFilters>(() => ({ ...standardDecisionDates(30), area: '', category: '' }));
   const [preset, setPreset] = useState('30');
   const [draft, setDraft] = useState(() => standardDecisionDates(30));
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ key: string; dashboard?: DecisionDashboard; error?: string } | null>(null);
+  const [state, setState] = useState<{ key: string; source: typeof source; dashboard?: DecisionDashboard & { demoForecast?: AdminOperations['forecast'] }; error?: string } | null>(null);
   const [keyword, setKeyword] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const dates = useRef<HTMLDetailsElement>(null);
-  const forecastPanel = useRef<HTMLDetailsElement>(null);
-  const key = JSON.stringify([filters, attempt]);
+  const key = JSON.stringify([filters, attempt, source]);
 
   useEffect(() => {
+    if (source === 'initial') return;
     let active = true;
-    getDecisionDashboard(filters).then(dashboard => {
-      if (active) setState({ key, dashboard });
+    const data = demo
+      ? import('@/lib/marketplace/admin-decision-demo').then(({ buildDemoDashboard }) => buildDemoDashboard(filters))
+      : getDecisionDashboard(filters);
+    data.then(dashboard => {
+      if (active) setState({ key, source, dashboard });
     }).catch((error: Error) => {
-      if (active) setState({ key, error: error.message });
+      if (active) setState({ key, source, error: error.message });
     });
     return () => { active = false; };
-  }, [filters, key]);
+  }, [demo, filters, key, source]);
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -314,6 +333,7 @@ export default function AdminDashboardPage() {
 
   const current = state?.key === key ? state : null;
   const dashboard = current?.dashboard;
+  const options = state?.source === source ? state.dashboard : undefined;
   const retry = () => setAttempt(count => count + 1);
   const input = keyword.trim().toLocaleLowerCase('id');
   const results = input && dashboard ? dashboard.search.filter(item =>
@@ -330,7 +350,20 @@ export default function AdminDashboardPage() {
     setFilters(before => ({ ...before, ...next }));
     if (dates.current) dates.current.open = false;
   }
-  return <div className={styles.dashboard}>
+  function toggleSource() {
+    window.sessionStorage.setItem(sourceKey, demo ? 'firebase' : 'demo');
+    setFilters(before => ({ ...before, area: '', category: '' }));
+    setKeyword('');
+    setShowForecast(false);
+    window.dispatchEvent(new Event(sourceEvent));
+  }
+  return <div className={styles.dashboard} onClickCapture={event => {
+    const target = event.target;
+    if (demo && target instanceof Element) {
+      const link = target.closest('a');
+      if (link?.getAttribute('href')?.startsWith('/')) event.preventDefault();
+    }
+  }}>
     <header className={styles.header}>
       <div className={styles.title}><h1>Dashboard Admin</h1><p>Performa marketplace dan prioritas operasional PALUGADA.</p></div>
       <div className={styles.controls}>
@@ -375,20 +408,28 @@ export default function AdminDashboardPage() {
         <label className={styles.selectControl}><MapPin size={16} aria-hidden />
           <select aria-label="Filter wilayah" value={filters.area} onChange={event => setFilters({ ...filters, area: event.target.value })}>
             <option value="">Semua wilayah</option>
-            {state?.dashboard?.areas.map(area => <option key={area}>{area}</option>)}
+            {options?.areas.map(area => <option key={area}>{area}</option>)}
           </select>
         </label>
         <label className={styles.selectControl}><Layers size={16} aria-hidden />
           <select aria-label="Filter kategori" value={filters.category} onChange={event => setFilters({ ...filters, category: event.target.value })}>
             <option value="">Semua kategori</option>
-            {state?.dashboard?.categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            {options?.categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <button type="button" className={styles.primary} disabled={!dashboard} onClick={() => dashboard && downloadDecisionReport(dashboard)}>
+        <button type="button" className={styles.primary} disabled={!dashboard || demo} onClick={() => dashboard && downloadDecisionReport(dashboard)}>
           <Download size={16} aria-hidden /> Unduh laporan
         </button>
       </div>
     </header>
+
+    {(demo || source === 'local-firebase') && <div className={styles.sourceBar}>
+      <p><strong>{demo ? 'Mode demo ? Data simulasi' : 'Data Firebase'}</strong>
+        {demo && <span> Contoh untuk presentasi. Tautan pengelolaan dan unduhan laporan tersedia di mode Firebase.</span>}</p>
+      <button type="button" className={styles.primary} onClick={toggleSource}>
+        {demo ? 'Kembali ke data Firebase' : 'Tampilkan data demo'}
+      </button>
+    </div>}
 
     {current?.error ? <Failure text={current.error} retry={retry} /> : !dashboard ? <div className={styles.loading} role="status">
       <span className={styles.visuallyHidden}>Memuat dasbor admin</span>
@@ -424,7 +465,7 @@ export default function AdminDashboardPage() {
       <div className={styles.primaryGrid}>
         <SalesPanel data={dashboard.commerce} selected={filters} previous={dashboard.previous} retry={retry} />
         <TrafficPanel data={dashboard.traffic} filters={filters} retry={retry} />
-        <Alerts dashboard={dashboard} onForecast={() => { if (forecastPanel.current) forecastPanel.current.open = true; }} />
+        <Alerts dashboard={dashboard} onForecast={() => setShowForecast(true)} />
       </div>
       <div className={styles.detailGrid}>
         <ShopRanks data={dashboard.commerce} retry={retry} />
@@ -433,9 +474,9 @@ export default function AdminDashboardPage() {
         <JourneyPanel traffic={dashboard.traffic} retry={retry} />
         <ActivityPanel data={dashboard.operations} retry={retry} />
       </div>
-      <details id="prakiraan" ref={forecastPanel} className={styles.forecast} onToggle={event => setShowForecast(event.currentTarget.open)}>
-        <summary><span>Prakiraan Penjualan Besok</span><span className={styles.muted}>Seluruh platform <ChevronRight size={15} aria-hidden /></span></summary>
-        {showForecast && <OperationsOverview />}
+      <details key={source} id="prakiraan" open={showForecast} className={styles.forecast} onToggle={event => setShowForecast(event.currentTarget.open)}>
+        <summary><span>Prakiraan Penjualan Besok</span><span className={styles.muted}>{demo ? '14 hari terakhir ? Simulasi' : 'Seluruh platform'} <ChevronRight size={15} aria-hidden /></span></summary>
+        {showForecast && (dashboard.demoForecast ? <Forecast forecast={dashboard.demoForecast} /> : <OperationsOverview />)}
       </details>
     </>}
   </div>;

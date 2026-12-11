@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { accountFetch } from '@/lib/account/client';
 import { compressToWebPBase64 } from '@/lib/imageUtils';
 import { money } from '@/lib/marketplace/contracts';
+import ProductPreview from '@/components/marketplace/ProductPreview';
 import CrudModal from './CrudModal';
 import ShopSettings from './ShopSettings';
 import ShopSummary from './ShopSummary';
@@ -452,7 +453,10 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
                         <tr key={item.id} data-selected={editing === item.id}>
                           <td>
                             <div className={styles.cell}>
-                              {item.thumbnail_url ? (
+                              {kind === 'produk' ? (
+                                <ProductPreview className={styles.thumb} src={String(item.thumbnail_url ?? '')}
+                                  name={String(item[nameKey])} category={catName} width={40} height={40} alt="" />
+                              ) : item.thumbnail_url ? (
                                 <Image className={styles.thumb} src={String(item.thumbnail_url)} width={40} height={40} unoptimized alt="" />
                               ) : (
                                 <span className={styles.thumb}><ImageIcon size={18} aria-hidden /></span>
@@ -790,7 +794,11 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
               <div className={styles.formSection}>
                 <span className={styles.formSectionTitle}>Foto &amp; Status</span>
                 <div className={styles.uploadBox}>
-                  {form.thumbnail_url ? (
+                  {kind === 'produk' ? (
+                    <ProductPreview className={styles.uploadPreview} src={String(form.thumbnail_url)}
+                      name={String(form.product_name)} category={categoryMap.get(String(form.category_id))}
+                      width={88} height={88} alt="Pratinjau foto produk" />
+                  ) : form.thumbnail_url ? (
                     <Image
                       className={styles.uploadPreview}
                       src={String(form.thumbnail_url)}
@@ -813,6 +821,7 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
                         onChange={e => void upload('thumbnail_url', e.target.files?.[0])}
                       />
                     </label>
+                    {kind === 'produk' && !form.thumbnail_url && <span className={styles.uploadHint}>Ilustrasi katalog hingga foto diunggah.</span>}
                     <span className={styles.uploadHint}>Format PNG/JPEG/WebP maks. 5 MB (otomatis dikompres).</span>
                     {Boolean(form.thumbnail_url) && (
                       <div>

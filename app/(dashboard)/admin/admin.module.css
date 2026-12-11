@@ -5,7 +5,7 @@
 /* Shell */
 .shell {
   display: grid;
-  grid-template-columns: 240px 1fr;
+  grid-template-columns: 205px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -261,7 +261,7 @@
 
 @media (min-width: 769px) and (max-width: 1024px) {
   .shell {
-    grid-template-columns: 200px 1fr;
+    grid-template-columns: 200px minmax(0, 1fr);
   }
 
   .sidebar {
@@ -340,10 +340,6 @@
 
 .decisionMain {
   padding: 20px 17px 28px;
-}
-
-@media (min-width: 1025px) {
-  .decisionShell { grid-template-columns: 205px minmax(0, 1fr); }
 }
 
 @media (max-width: 768px) {

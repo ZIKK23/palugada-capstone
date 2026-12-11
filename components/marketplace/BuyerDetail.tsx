@@ -14,6 +14,7 @@ import { money } from '@/lib/marketplace/contracts';
 import { whatsappLink } from '@/lib/marketplace/storefront';
 import { BuyerCard, type BuyerItem } from './BuyerCatalog';
 import CategoryIcon from './CategoryIcon';
+import ProductPreview from './ProductPreview';
 import ShopLogo from './ShopLogo';
 import Stepper from './Stepper';
 import styles from './storefront.module.css';
@@ -67,7 +68,9 @@ export default function BuyerDetail({ product,service,business,related }: Detail
     <Link className={styles.breadcrumb} href={`/katalog?type=${type}`}><ChevronLeft size={18} aria-hidden/>Kembali ke katalog</Link>
     <div className={styles.detailGrid}>
       <div className={styles.detailArt}>
-        {item.thumbnail_url ? <Image src={item.thumbnail_url} alt={name} fill sizes="(max-width: 760px) 100vw, 480px" unoptimized/>
+        {product ? <ProductPreview src={item.thumbnail_url} name={name} alt={name} fill
+          sizes="(max-width: 760px) 100vw, 480px" labelClassName={styles.illustrationLabel}/>
+          : item.thumbnail_url ? <Image src={item.thumbnail_url} alt={name} fill sizes="(max-width: 760px) 100vw, 480px" unoptimized/>
           : <CategoryIcon category={name} kind={type} size={96}/>}
       </div>
       <section className={styles.detailPanel} aria-label="Informasi pembelian">

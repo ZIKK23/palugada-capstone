@@ -9,6 +9,7 @@ import { AREAS } from '@/lib/marketplace/areas';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import { notifyCart } from '@/lib/marketplace/storefront';
 import CategoryIcon from './CategoryIcon';
+import ProductPreview from './ProductPreview';
 import Toast, { type ToastState } from './Toast';
 import styles from './storefront.module.css';
 
@@ -54,7 +55,9 @@ export function BuyerCard({item}: {item: BuyerItem}) {
   }
   return <article className={styles.card}>
     <div className={styles.cardArt}>
-      {item.image ? <Image src={item.image} alt="" fill unoptimized sizes="(max-width: 760px) 50vw, 200px"/>
+      {product ? <ProductPreview src={item.image} name={item.name} category={item.category} alt="" fill
+        sizes="(max-width: 760px) 50vw, 200px" labelClassName={styles.illustrationLabel}/>
+        : item.image ? <Image src={item.image} alt="" fill unoptimized sizes="(max-width: 760px) 50vw, 200px"/>
         : <CategoryIcon category={item.category} kind={item.kind} size={48}/>}
       {!product && <span className={styles.tag}>Jasa</span>}
       {soldOut && <span className={styles.soldOut}>Stok habis</span>}

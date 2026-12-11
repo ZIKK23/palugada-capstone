@@ -16,7 +16,7 @@ const shortTimestamp = (value: number) => new Intl.DateTimeFormat('id-ID', {
 }).format(value);
 const PAGE_SIZE = 10;
 
-function Forecast({ forecast }: { forecast: AdminOperations['forecast'] }) {
+export function Forecast({ forecast }: { forecast: AdminOperations['forecast'] }) {
   const [keyword, setKeyword] = useState('');
   const [shortageOnly, setShortageOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -67,7 +67,7 @@ function Forecast({ forecast }: { forecast: AdminOperations['forecast'] }) {
               {visible.map(row => <tr key={row.id}>
                 <th scope="row">
                   <strong>{row.name}</strong>
-                  <Link href={'/admin/umkm/' + encodeURIComponent(row.shopId)}>{row.shop}</Link>
+                  {row.demo ? <small>{row.shop}</small> : <Link href={'/admin/umkm/' + encodeURIComponent(row.shopId)}>{row.shop}</Link>}
                   {row.demo && <small>Data demo</small>}
                 </th>
                 <td><span className={styles.forecastMobileLabel}>Terjual</span>{number(row.sold)} {row.unit}

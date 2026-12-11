@@ -64,7 +64,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   ];
 
   return (
-    <div className={[styles.shell, pathname === '/admin' ? styles.decisionShell : ''].join(' ')}>
+    <div className={styles.shell}>
       {/* ===== HAMBURGER BUTTON (mobile only) ===== */}
       <button
         id="admin-hamburger-btn"

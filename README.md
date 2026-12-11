@@ -87,6 +87,20 @@ data yang belum tersimpan di cache server gagal dimuat ("Data Firebase belum dap
 diproses.") sampai kuota direset (tengah malam waktu Pasifik).
 Daftar katalog publik memakai cache Vercel per region selama 15 menit dan diperbarui setelah perubahan katalog. Pakai emulator di bawah untuk terus bekerja bila kuota habis.
 
+## Demo dasbor admin
+
+Clone cabang `main`, siapkan konfigurasi lokal sesuai bagian Firebase, lalu
+jalankan `npm install` dan `npm run dev`. Buka
+[localhost:3000/admin](http://localhost:3000/admin) dan masuk sebagai superadmin
+nonproduksi. Akun dan izin dikelola di Firebase.
+
+Mode demo tampil otomatis pada server pengembangan localhost. Data dibuat oleh
+`lib/marketplace/admin-decision-demo.ts` dan tidak perlu diimpor ke database.
+Periode 7, 30, dan 90 hari membaca histori yang sama. Prakiraan besok memakai
+penjualan selesai dan lunas dari 14 hari penuh terakhir dalam WIB.
+Klik **Kembali ke data Firebase** untuk kembali ke dasbor terintegrasi.
+Tidak ada berkas data tambahan atau Java yang dibutuhkan untuk mode ini.
+
 ## Demo checkout dan Ojek
 
 Jalankan Firebase Auth dan Firestore Emulator dengan proyek `demo-palugada`.

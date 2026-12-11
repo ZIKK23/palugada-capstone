@@ -851,3 +851,17 @@ button.panelLink:hover { text-decoration: underline; }
 @media (max-width: 610px) {
   .primaryGrid > article:last-child { order: -1; }
 }
+
+.sourceBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-block: 10px;
+  background: #e7f3eb;
+  border-radius: 8px;
+  color: #184233;
+}
+.sourceBar p { margin: 0; }

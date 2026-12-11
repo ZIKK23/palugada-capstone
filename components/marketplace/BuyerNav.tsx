@@ -82,8 +82,6 @@ export default function BuyerNav() {
       </div>
       <div className={styles.navLinks}>
         <Suspense fallback={<PrimaryLinks/>}><PrimaryLinksWithQuery/></Suspense>
-        {role === 'superadmin' && <Link className={styles.roleLink} href="/admin">Panel admin</Link>}
-        {role === 'seller' && <Link className={styles.roleLink} href="/toko">Toko Saya</Link>}
         <span><MapPin aria-hidden size={16}/>Banjarsari, Garut</span>
       </div>
     </header>
