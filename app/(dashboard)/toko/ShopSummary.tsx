@@ -94,7 +94,7 @@ const ShopSummary = () => {
     { href:'/toko/penjualan?status=menunggu', label:'Pesanan baru', value:data.newOrders, note:'Menunggu diproses' },
     { href:'/toko/penjualan?status=aktif', label:'Pesanan aktif', value:data.activeOrders, note:'Baru sampai diantar' },
     { href:'/toko?tab=produk', label:'Produk aktif', value:data.activeProducts, note:'Tampil di katalog' },
-    { href:'/toko/inventaris?stok=menipis', label:'Stok menipis', value:data.lowStock, note:data.lowStock ? 'Perlu ditambah' : 'Stok aman', warn:data.lowStock > 0 },
+    { href:'/toko?tab=produk', label:'Stok menipis', value:data.lowStock, note:data.lowStock ? 'Perlu ditambah' : 'Stok aman', warn:data.lowStock > 0 },
   ] : [];
   const totals = data?.ledger?.totals;
   const cash = totals ? [

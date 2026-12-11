@@ -13,7 +13,7 @@ const app = initializeApp({projectId:'demo-palugada'},'marketplace-test');
 const db = getFirestore(app);
 vi.mock('@/lib/server/admin',() => ({adminDb:()=>db,adminAuth:()=>getAuth(app),prepareAdmin:async()=>{}}));
 const { cartOverview, checkout, previewCheckout, setCartItem, saveAddress } = await import('@/lib/server/marketplace');
-const { updateOrder, orderDetail, listOrders, expireOverdueOrders } = await import('@/lib/server/orders');
+const { buyerOrderUpdates, updateOrder, orderDetail, listOrders, expireOverdueOrders } = await import('@/lib/server/orders');
 const { savePromotion } = await import('@/lib/server/seller-promotions');
 const { listContacts, saveContact } = await import('@/lib/server/seller-contacts');
 const { inventoryOverview, mutateInventory } = await import('@/lib/server/inventory');
@@ -199,6 +199,7 @@ describe('marketplace order transactions', () => {
     const seller = session('seller-a','seller');
     await expect(updateOrder(seller,id,{action:'proses'},true)).rejects.toMatchObject({status:409});
     await updateOrder(session('buyer-a'),id,{action:'bukti',proof:image},false);
+    expect(await buyerOrderUpdates('buyer-a')).toEqual({revision:0});
     await updateOrder(seller,id,{action:'terima_qris'},true);
     await updateOrder(seller,id,{action:'proses'},true);
     await updateOrder(seller,id,{action:'batal',reason:'Pembatalan oleh toko'},true);
@@ -207,6 +208,8 @@ describe('marketplace order transactions', () => {
     await expect(updateOrder(seller,id,{action:'refund',reason:'Pengembalian manual terverifikasi'},true)).rejects.toMatchObject({status:409});
     expect((await db.collection('ledger_entries').get()).size).toBe(2);
     expect((await db.doc('orders/'+id).get()).get('paymentStatus')).toBe('dikembalikan');
+    expect(await buyerOrderUpdates('buyer-a')).toEqual({revision:4});
+    expect(await buyerOrderUpdates('buyer-b')).toEqual({revision:0});
   });
 
   it('requires cash confirmation and completes by consuming reserved stock',async () => {
@@ -356,7 +359,7 @@ describe('marketplace order transactions', () => {
 
   it('reverses a manual expense once, keeps the original, and rejects other sources and shops',async () => {
     const seller = session('seller-a','seller');
-    const {id} = await addExpense(seller,{key:'expense-request-123456',amount:500,account:'operasional',description:'Biaya kemasan'});
+    const {id} = await addExpense(seller,{key:'expense-request-123456',amount:500,account:'bahan_baku',description:'Biaya bahan baku'});
     const before = (await db.doc('ledger_entries/'+id).get()).data();
     await expect(reverseExpense(seller,{id,reason:'x'})).rejects.toMatchObject({status:400});
     await expect(reverseExpense(session('seller-b','seller'),{id,reason:'Salah jumlah'})).rejects.toMatchObject({status:404});

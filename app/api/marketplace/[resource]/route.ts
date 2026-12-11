@@ -1,7 +1,7 @@
 import { refreshCatalog } from '@/lib/firestore/catalog-version';
 import { requireSession } from '@/lib/server/session';
 import { asRecord, cartOverview, checkout, listAddresses, MarketplaceError, previewCheckout, removeAddress, saveAddress, setCartItem } from '@/lib/server/marketplace';
-import { listOrders, orderDetail, updateOrder } from '@/lib/server/orders';
+import { buyerOrderUpdates, listOrders, orderDetail, updateOrder } from '@/lib/server/orders';
 import { listPromotions, savePromotion } from '@/lib/server/seller-promotions';
 import { listContacts, saveContact } from '@/lib/server/seller-contacts';
 import { inventoryOverview, mutateInventory } from '@/lib/server/inventory';
@@ -15,6 +15,7 @@ async function handle(request: Request, {params}: {params: Promise<{resource: st
     if (session instanceof Response) return session;
     const id = new URL(request.url).searchParams.get('id');
     if (request.method === 'GET') {
+      if (resource === 'order-updates') return Response.json(await buyerOrderUpdates(session.uid), { headers: { 'Cache-Control': 'private, no-store' } });
       if (resource === 'cart') return Response.json(await cartOverview(session.uid));
       if (resource === 'addresses') return Response.json({ addresses: await listAddresses(session.uid) });
       if (resource === 'seller-promos') return Response.json(await listPromotions(session));

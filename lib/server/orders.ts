@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Transaction } from 'firebase-admin/firestore';
+import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { adminDb } from './admin';
 import { docId, MarketplaceError } from './marketplace';
 import type { Order } from '@/lib/marketplace/contracts';
@@ -27,6 +27,11 @@ export async function sellerBusiness(session: Session): Promise<string> {
   const business = await db.doc(`bisnis/${businessId}`).get();
   if (business.get('owner_uid') !== session.uid) throw new MarketplaceError('Akses toko ditolak.', 403);
   return businessId;
+}
+
+export async function buyerOrderUpdates(uid: string) {
+  const document = await adminDb().collection('buyer_order_updates').doc(uid).get();
+  return { revision: document.get('revision') ?? 0 };
 }
 
 export async function listOrders(session: Session, seller: boolean, status: string | null = null) {
@@ -186,6 +191,9 @@ async function applyOrderAction(id: string, action: OrderAction, reason: string,
       });
     }
     tx.update(ref,{...changes,updatedAt:now});
+    if (sellerId && order.buyerId) {
+      tx.set(db.collection('buyer_order_updates').doc(order.buyerId), { revision: FieldValue.increment(1) }, { merge: true });
+    }
     tx.create(ref.collection('history').doc(), {
       action, actorId: uid ?? 'system', createdAt: now, reason: reason || null,
       paymentStatus: changes.paymentStatus ?? order.paymentStatus,

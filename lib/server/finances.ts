@@ -7,7 +7,7 @@ import { docId, MarketplaceError } from './marketplace';
 import { openStatuses, sellerBusiness } from './orders';
 import type { Session } from './session';
 
-const allowedExpenseAccounts = ['operasional','transportasi','lainnya'];
+const allowedExpenseAccounts = ['bahan_baku','operasional','transportasi','lainnya'];
 const day = 86_400_000;
 
 function date(value: string, label: string) {

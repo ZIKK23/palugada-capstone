@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, Coins, Download, FileClock,
-  Info, Layers, MapPin, Search, ShoppingBag, Store, Target, type LucideIcon,
+  Info, Layers, MapPin, Search, ShoppingBag, Store, type LucideIcon,
 } from 'lucide-react';
 import { getDecisionDashboard } from '@/lib/account/admin-shops';
 import { decisionWindow, percentChange, standardDecisionDates, type DecisionDashboard, type DecisionFilters, type DecisionRank } from '@/lib/marketplace/admin-decision';
@@ -302,6 +302,7 @@ export default function AdminDashboardPage() {
   const [state, setState] = useState<{ key: string; source: typeof source; dashboard?: DecisionDashboard & { demoForecast?: AdminOperations['forecast'] }; error?: string } | null>(null);
   const [keyword, setKeyword] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [showForecast, setShowForecast] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const dates = useRef<HTMLDetailsElement>(null);
@@ -339,8 +340,6 @@ export default function AdminDashboardPage() {
   const results = input && dashboard ? dashboard.search.filter(item =>
     (item.name + ' ' + item.context).toLocaleLowerCase('id').includes(input)).slice(0, 7) : [];
   const commerce = dashboard?.commerce.data;
-  const previousSessions = dashboard?.traffic.data?.previousSessions;
-  const sessions = dashboard?.traffic.data?.sessions;
   const pending = dashboard?.operations.data;
   const latest = standardDecisionDates(1).to;
   function applyDays(days: number) {
@@ -359,9 +358,13 @@ export default function AdminDashboardPage() {
   }
   return <div className={styles.dashboard} onClickCapture={event => {
     const target = event.target;
-    if (demo && target instanceof Element) {
-      const link = target.closest('a');
-      if (link?.getAttribute('href')?.startsWith('/')) event.preventDefault();
+    if (target instanceof Element) {
+      const href = target.closest('a')?.getAttribute('href');
+      if (demo && href?.startsWith('/')) event.preventDefault();
+      if (href && ['#kategori', '#kunjungan', '#peringkat', '#aktivitas'].includes(href)) {
+        const details = document.getElementById('rincian-analitik');
+        if (details instanceof HTMLDetailsElement) details.open = true;
+      }
     }
   }}>
     <header className={styles.header}>
@@ -437,6 +440,13 @@ export default function AdminDashboardPage() {
       <div className={styles.primaryGrid} aria-hidden>{Array.from({ length: 3 }, (_, i) => <div key={i} className={styles.skeletonPanel} />)}</div>
     </div> : <>
       <div className={styles.caption}>Data diperiksa {datetimeWib(dashboard.capturedAt)} WIB · {dayRange(filters)} · Hari penuh</div>
+      <section className={styles.summaryCard} aria-labelledby="ringkasan-admin">
+        <h2 id="ringkasan-admin">Ringkasan dasbor</h2>
+        <p>{commerce ? <>Selama periode ini, ada <strong>{number(commerce.current.orders)} pesanan</strong>.
+          Nilai barang dari transaksi lunas mencapai <strong>{money(commerce.current.gmv)}</strong>.</>
+          : 'Ringkasan transaksi belum bisa dimuat.'}</p>
+        {dashboard.alerts.length > 0 && <p>Prioritas saat ini <a href="#tindak-lanjut">{dashboard.alerts[0].label}</a>.</p>}
+      </section>
       <div className={styles.kpiGrid}>
         <Kpi icon={Coins} title="Nilai Transaksi (GMV)" href="#tren-penjualan" value={commerce ? money(commerce.current.gmv) : '—'}
           hint="Subtotal barang lunas setelah diskon. Ongkir, pesanan batal, dan pengembalian dana dikecualikan."
@@ -452,28 +462,26 @@ export default function AdminDashboardPage() {
           hint="UMKM dengan publikasi aktif saat ini, sesuai filter area dan katalog.">
           <span>{number(dashboard.catalog.ready)} siap checkout{commerce ? ' · ' + number(commerce.current.tradingShops) + ' bertransaksi' : ''}</span>
         </Kpi>
-        <Kpi icon={Target} title="Tingkat Konversi" href="#kunjungan" value={<span className={styles.unavailable}>Data belum cukup</span>}
-          hint="Konversi membutuhkan hubungan antara sesi dan pesanan. Checkout saat ini belum menyimpan hubungan tersebut.">
-          <span>{sessions === undefined ? 'Sesi belum tersedia' : number(sessions) + ' sesi platform'}
-            {sessions !== undefined && typeof previousSessions === 'number' ? ' · ' + number(previousSessions) + ' sebelumnya' : ''}</span>
-        </Kpi>
         <Kpi icon={FileClock} title="Pengajuan Menunggu" href="/admin/pengajuan" value={pending ? number(pending.pending) : '—'}
           priority={!!pending?.pending} hint="Antrean sekarang. Filter area berlaku, tanpa filter kategori atau waktu.">
           <span>{pending?.oldest ? 'Tertua ' + datetimeWib(pending.oldest) : 'Antrean saat ini'}</span>
         </Kpi>
       </div>
-      <div className={styles.primaryGrid}>
+      <div className={styles.overviewGrid}>
         <SalesPanel data={dashboard.commerce} selected={filters} previous={dashboard.previous} retry={retry} />
-        <TrafficPanel data={dashboard.traffic} filters={filters} retry={retry} />
         <Alerts dashboard={dashboard} onForecast={() => setShowForecast(true)} />
       </div>
-      <div className={styles.detailGrid}>
-        <ShopRanks data={dashboard.commerce} retry={retry} />
-        <ItemRanks commerce={dashboard.commerce} traffic={dashboard.traffic} retry={retry} />
-        <CategoryPanel data={dashboard.commerce} retry={retry} />
-        <JourneyPanel traffic={dashboard.traffic} retry={retry} />
-        <ActivityPanel data={dashboard.operations} retry={retry} />
-      </div>
+      <details id="rincian-analitik" className={styles.forecast} open={showDetails} onToggle={event => setShowDetails(event.currentTarget.open)}>
+        <summary><span>Rincian analitik</span><span className={styles.muted}>Kunjungan, peringkat, kategori, dan aktivitas <ChevronRight size={15} aria-hidden /></span></summary>
+        <TrafficPanel data={dashboard.traffic} filters={filters} retry={retry} />
+        <div className={styles.detailGrid}>
+          <ShopRanks data={dashboard.commerce} retry={retry} />
+          <ItemRanks commerce={dashboard.commerce} traffic={dashboard.traffic} retry={retry} />
+          <CategoryPanel data={dashboard.commerce} retry={retry} />
+          <JourneyPanel traffic={dashboard.traffic} retry={retry} />
+          <ActivityPanel data={dashboard.operations} retry={retry} />
+        </div>
+      </details>
       <details key={source} id="prakiraan" open={showForecast} className={styles.forecast} onToggle={event => setShowForecast(event.currentTarget.open)}>
         <summary><span>Prakiraan Penjualan Besok</span><span className={styles.muted}>{demo ? '14 hari terakhir ? Simulasi' : 'Seluruh platform'} <ChevronRight size={15} aria-hidden /></span></summary>
         {showForecast && (dashboard.demoForecast ? <Forecast forecast={dashboard.demoForecast} /> : <OperationsOverview />)}

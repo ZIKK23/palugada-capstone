@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ClipboardPlus } from 'lucide-react';
 import { marketplaceRequest } from '@/lib/marketplace/client';
 import type { InventoryOverviewData } from '@/lib/marketplace/inventory';
 import styles from '../toko.module.css';
@@ -67,14 +65,14 @@ const SalesForecast = ({ refreshKey = 0 }: SalesForecastProps) => {
         </div>
         {data && (
           <p>
-            Dasar estimasi: penjualan selesai {day(data.salesWindow.start)} – {day(data.salesWindow.end - 1)} (14 hari kalender terakhir, WIB, tanpa hari ini).
-            Rata-rata = terjual ÷ hari histori. Target = rata-rata × {data.targetDays} hari. Tambah = target − stok tersedia. Angka ini perkiraan tambahan untuk membantu keputusan pembelian.
+            Dasar estimasi: penjualan selesai {day(data.salesWindow.start)} â€“ {day(data.salesWindow.end - 1)} (14 hari kalender terakhir, WIB, tanpa hari ini).
+            Rata-rata = terjual Ã· hari histori. Target = rata-rata Ã— {data.targetDays} hari. Tambah = target âˆ’ stok tersedia. Angka ini perkiraan tambahan untuk membantu keputusan pembelian.
           </p>
         )}
       </div>
 
       {error && <p role="alert" className={styles.empty}>{error}</p>}
-      {!data && !error && <p role="status" className={styles.empty}>Memuat estimasi penjualan…</p>}
+      {!data && !error && <p role="status" className={styles.empty}>Memuat estimasi penjualanâ€¦</p>}
       {data && (
         forecastProducts.length > 0 ? (
           <div className={styles.tableScroll}>
@@ -87,13 +85,10 @@ const SalesForecast = ({ refreshKey = 0 }: SalesForecastProps) => {
                   <th>Minimum</th>
                   <th>Target</th>
                   <th>Saran Tambah</th>
-                  <th><span aria-hidden>Aksi</span></th>
                 </tr>
               </thead>
               <tbody>
                 {forecastProducts.map(product => {
-                  const suggestedQty = Math.max(1, Math.ceil(product.recommendation));
-                  const poHref = `/toko/pembelian?newPo=1&productId=${encodeURIComponent(product.id)}&qty=${suggestedQty}`;
                   return (
                     <tr key={product.id}>
                       <td>
@@ -101,7 +96,7 @@ const SalesForecast = ({ refreshKey = 0 }: SalesForecastProps) => {
                           <strong>{product.name}</strong>{' '}
                           {product.low && <span className={styles.tag} data-tone="warn">Stok menipis</span>}
                           <p>
-                            Terjual {product.sold} {product.unit} · rata-rata {decimal(product.average)} {product.unit}/hari
+                            Terjual {product.sold} {product.unit} Â· rata-rata {decimal(product.average)} {product.unit}/hari
                             {product.averageDays > 0 && ` (dibagi ${product.averageDays} hari)`}
                           </p>
                           {product.coveredDays < 14 && (
@@ -121,18 +116,7 @@ const SalesForecast = ({ refreshKey = 0 }: SalesForecastProps) => {
                       <td data-label="Minimum" className={styles.num}>{product.minimum}</td>
                       <td data-label="Target" className={styles.num}>{product.target} {product.unit}</td>
                       <td data-label="Saran Tambah" className={styles.num}>{product.recommendation} {product.unit}</td>
-                      <td>
-                        <div className={styles.actions}>
-                          <Link
-                            href={poHref}
-                            className={styles.ghostBtn}
-                            aria-label={`Buat Purchase Order untuk ${product.name}`}
-                          >
-                            <ClipboardPlus size={14} aria-hidden />
-                            Buat PO
-                          </Link>
-                        </div>
-                      </td>
+
                     </tr>
                   );
                 })}

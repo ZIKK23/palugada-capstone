@@ -322,3 +322,5 @@
 @keyframes sheet { from { transform: translateY(100%); } }
 @keyframes drawer { from { transform: translateX(100%); } }
 @keyframes fade { from { opacity: 0; } }
+
+.orderDot { position: absolute; top: -1px; right: -4px; width: 10px; height: 10px; border: 1px solid #fff; border-radius: 50%; background: #dc2626; }

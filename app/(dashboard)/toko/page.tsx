@@ -13,6 +13,9 @@ import ShopSettings from './ShopSettings';
 import ShopSummary from './ShopSummary';
 import styles from './toko.module.css';
 
+// Inventaris dan pembelian tetap tersedia melalui URL langsung.
+const SHOW_MRP = false;
+
 type Kind = 'produk' | 'jasa';
 type StatusFilter = 'all' | 'active' | 'inactive';
 type Value = string | number | boolean;
@@ -321,7 +324,7 @@ const Workspace = ({ kind, publishId }: WorkspaceProps) => {
         <p role="status">Memuat toko…</p>
       ) : (
         <div className={styles.stack}>
-          {kind === 'produk' && inventoryGoods.length > 0 && (
+          {SHOW_MRP && kind === 'produk' && inventoryGoods.length > 0 && (
             <section className={styles.tableWrap} data-cards="true" aria-label="Barang jadi dari inventaris">
               <div className={styles.tableHead}>
                 <div className={styles.cardHead}>

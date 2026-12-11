@@ -865,3 +865,14 @@ button.panelLink:hover { text-decoration: underline; }
   color: #184233;
 }
 .sourceBar p { margin: 0; }
+
+.summaryCard { padding: 16px; margin-block: 12px; border-radius: 10px; background: #e8f5ed; color: #173c2f; }
+.summaryCard h2 { margin: 0 0 6px; font-size: 1rem; }
+.summaryCard p { margin: 4px 0; }
+.summaryCard a { text-decoration: underline; }
+.overviewGrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-block: 12px; }
+.dashboard .kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 768px) {
+  .overviewGrid { grid-template-columns: minmax(0, 1fr); }
+  .dashboard .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -53,6 +53,46 @@ export default function BuyerNav() {
     const stop = onCartChange(load);
     return () => { active = false; stop(); };
   },[uid,shopper]);
+  const [orderUpdate, setOrderUpdate] = useState<{ uid: string; unread: boolean } | null>(null);
+  useEffect(() => {
+    if (!uid || !shopper) return;
+    const key = 'palugada-order-updates:' + uid;
+    let active = true;
+    let inFlight = false;
+    let lastRevision = 0;
+    function reconcile(revision: number) {
+      let seen = 0;
+      try {
+        seen = Number(window.localStorage.getItem(key)) || 0;
+        if (pathname === '/pesanan') window.localStorage.setItem(key, String(Math.max(revision, seen)));
+      } catch { /* Pembatasan penyimpanan browser tidak menghalangi melihat pesanan. */ }
+      setOrderUpdate({ uid: uid!, unread: pathname !== '/pesanan' && revision > seen });
+    }
+    function check() {
+      if (document.visibilityState !== 'visible' || inFlight) return;
+      inFlight = true;
+      void marketplaceRequest<{ revision: number }>('order-updates')
+        .then(({ revision }) => {
+          if (active) { lastRevision = revision; reconcile(revision); }
+        })
+        .catch(() => { /* Lanjutkan pengecekan pada kesempatan berikutnya. */ })
+        .finally(() => { inFlight = false; });
+    }
+    const sync = (event: StorageEvent) => { if (event.key === key) reconcile(lastRevision); };
+    check();
+    const timer = window.setInterval(check, 120_000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('storage', sync);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('storage', sync);
+    };
+  }, [pathname, shopper, uid]);
+  const unread = shopper && pathname !== '/pesanan' && orderUpdate?.uid === uid && orderUpdate?.unread;
+  const ordersLabel = unread ? 'Pesanan, ada pembaruan' : 'Pesanan';
+  const orderDot = unread && <span className={styles.orderDot} aria-hidden />;
   const account = user ? '/profile' : '/login';
   const count = shopper ? cartCount : 0;
   const cartLabel = count ? `Keranjang, ${count} produk` : 'Keranjang';
@@ -75,7 +115,7 @@ export default function BuyerNav() {
         <div className={styles.navTools}>
           {role === 'superadmin' && <Link href="/admin"><LayoutDashboard size={22} aria-hidden/><span>Panel admin</span></Link>}
           {role === 'seller' && <Link href="/toko"><Store size={22} aria-hidden/><span>Toko Saya</span></Link>}
-          <Link href="/pesanan"><ClipboardList size={22} aria-hidden/><span>Pesanan</span></Link>
+          <Link href="/pesanan" aria-label={ordersLabel}><i><ClipboardList size={22} aria-hidden/>{orderDot}</i><span>Pesanan</span></Link>
           <Link href="/keranjang" aria-label={cartLabel}><i><ShoppingCart size={22} aria-hidden/>{badge}</i><span>Keranjang</span></Link>
           <Link href={account}><UserRound size={22} aria-hidden/><span>{user ? 'Akun' : 'Masuk'}</span></Link>
         </div>
@@ -87,8 +127,8 @@ export default function BuyerNav() {
     </header>
     <nav className={styles.mobileBottom} aria-label="Navigasi ponsel">
       {mobile.map(({href,label,Icon,current}) => <Link href={href} key={label} aria-current={current ? 'page' : undefined}
-        aria-label={label === 'Keranjang' ? cartLabel : undefined}>
-        <i><Icon size={22} aria-hidden/>{label === 'Keranjang' && badge}</i>{label}
+        aria-label={label === 'Keranjang' ? cartLabel : label === 'Pesanan' ? ordersLabel : undefined}>
+        <i><Icon size={22} aria-hidden/>{label === 'Keranjang' && badge}{label === 'Pesanan' && orderDot}</i>{label}
       </Link>)}
     </nav>
   </>;

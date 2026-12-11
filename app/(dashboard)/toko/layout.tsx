@@ -5,9 +5,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  Boxes,
-  ChevronDown,
-  ChevronRight,
   ClipboardList,
   Contact,
   Home,
@@ -18,7 +15,6 @@ import {
   Settings,
   ShoppingBag,
   TicketPercent,
-  Truck,
   Wallet,
   Wrench,
   X,
@@ -37,12 +33,8 @@ const topNavItems = [
   { href: '/toko/kontak', label: 'Kontak', Icon: Contact },
 ];
 
-const supplyChainItems = [
-  { href: '/toko/inventaris', label: 'Inventaris', Icon: Boxes },
-  { href: '/toko/pembelian', label: 'Pembelian', Icon: ClipboardList },
-];
-
 const bottomNavItems = [
+  { href: '/toko/pengeluaran', label: 'Catat Pengeluaran', Icon: ClipboardList },
   { href: '/toko/keuangan', label: 'Keuangan', Icon: Wallet },
   { href: '/toko?tab=settings', label: 'Setting Toko', Icon: Settings },
 ];
@@ -55,9 +47,6 @@ const ShopNav = ({ onNavigate }: ShopNavProps) => {
   const pathname = usePathname();
   const tab = useSearchParams().get('tab');
   const current = pathname === '/toko' && tab && tab !== 'ringkasan' ? `/toko?tab=${tab}` : pathname;
-  const inSupplyChain = supplyChainItems.some(item => pathname.startsWith(item.href));
-  const [scmOpen, setScmOpen] = useState(true);
-  const expanded = scmOpen || inSupplyChain;
 
   return (
     <nav className={shell.nav} aria-label="Navigasi toko">
@@ -74,39 +63,6 @@ const ShopNav = ({ onNavigate }: ShopNavProps) => {
           {label}
         </Link>
       ))}
-
-      <div className={styles.navGroup}>
-        <button
-          type="button"
-          className={styles.navGroupBtn}
-          data-active={inSupplyChain}
-          aria-expanded={expanded}
-          onClick={() => setScmOpen(open => !open)}
-        >
-          <span className={styles.navGroupLabel}>
-            <span className={shell.navIcon}><Truck size={18} aria-hidden /></span>
-            <span>Manajemen Rantai Pasok</span>
-          </span>
-          {expanded ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
-        </button>
-        {expanded && (
-          <div className={styles.navSub}>
-            {supplyChainItems.map(({ href, label, Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={onNavigate}
-                className={styles.navSubItem}
-                data-active={pathname.startsWith(href)}
-                aria-current={pathname.startsWith(href) ? 'page' : undefined}
-              >
-                <span className={shell.navIcon}><Icon size={16} aria-hidden /></span>
-                {label}
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
 
       {bottomNavItems.map(({ href, label, Icon }) => (
         <Link
